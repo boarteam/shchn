@@ -37,15 +37,18 @@ The code is in three parts. `src/core/` is everything above that doesn't depend 
 | `src/core/model/` | `ModelStore` holds entities with internal ids; edit operations (`ops.ts`) are the only way it changes; YAML in and out |
 | `src/core/extract/` | The system prompt, the streaming Claude call (`OpsSource`), the incremental JSON reader, per-model settings and prices |
 | `src/core/engine/` | When to send what: sentence batching, fragment merging, one call at a time, the review pass |
-| `src/core/input/` | Replay, the pause detector, the audio clock, speech-to-text adapters |
+| `src/core/input/` | Replay, the pause detector, the audio clock, speech-to-text adapters, the WAV header both recorders write |
 | `src/core/session.ts` | One session from input to model: engine, speech-to-text, pauses, the auto-pause on silence, the edit log records. The platform passes in its parts: the input, an `AudioSource`, the Claude client, a `Reporter`, where to save |
 | `src/core/report.ts` | Text for progress lines and the end summary |
 | `src/cli/session.ts` | Runs one command as a core session: reads files and stdin, Enter to start, Ctrl+C to stop, writes the model, the log, the transcript and the audio |
 | `src/cli/` (rest) | Options (`cli.ts`), audio capture with the native helper or ffmpeg, the mic check, atomic file writes, the WAV recorder, the terminal view, keys from `.env` |
 | `src/web/worker.ts` | Runs one core session in a Web Worker and reports it to the page as messages (`protocol.ts`). Calls Claude and speech-to-text directly from the browser |
 | `src/web/microphone.ts`, `captureWorklet.ts`, `pcm.ts` | The microphone: the page opens it, an audio worklet turns it into 16 kHz 16-bit frames and sends them through a `MessagePort` straight to the worker. Also decodes recordings |
+| `src/web/codeLoad.ts` | The message for code that loads only when first needed (the worker, the audio worklet, the diagram) and couldn't: the server stopped or the app was updated; reload |
 | `src/web/audioSources.ts` | The worker's `AudioSource`s: the microphone frames from the port, and a recording played at real-time speed |
-| `src/web/` (rest) | The page (React): input, the YAML view (CodeMirror, `YamlView.tsx`), activity, settings and keys kept in `localStorage`; `useSession.ts` starts a worker per session and opens and closes the microphone for it. `vite.config.ts` builds it and adds the content security policy |
+| `src/web/sessionStore.ts`, `sessionWriter.ts` | Saved sessions, in the browser's private file storage (OPFS): a folder each with the CLI's files and a `session.json`. The worker writes them as the session runs (`sessionWriter.ts`); the page lists, opens, imports and exports them |
+| `src/web/Diagram.tsx`, `diagramLayout.ts` | The model as a diagram: cards placed by dagre's layered layout, left to right or top to bottom, whichever fits the panel |
+| `src/web/` (rest) | The page (React): input, the YAML view (CodeMirror, `YamlView.tsx`), Compare (`ScoreBar.tsx`), the Sessions dialog, activity, settings and keys kept in `localStorage`; `useSession.ts` starts a worker per session and opens and closes the microphone for it. `vite.config.ts` builds it and adds the content security policy |
 | `native/` | The macOS capture helper (Swift) |
 | `tools/` | Debugging tools, see [debugging.md](debugging.md) |
 | `test/` | Unit tests, one file per area |
@@ -53,7 +56,7 @@ The code is in three parts. `src/core/` is everything above that doesn't depend 
 A few rules keep this manageable:
 
 - **Nothing in `src/core/` uses Node.** No `node:` imports, `Buffer`, `process` or `fs`; no `window` or `document` either, so core also runs in a Web Worker. `npm run typecheck` enforces it by checking `src/core` on its own, without Node's types ([`src/core/tsconfig.json`](../src/core/tsconfig.json)). What needs Node goes in `src/cli/` and reaches core through an interface, the way `AudioSource` and `waitForSpeaker` do.
-- **In the web app, sessions run in the worker; the page only shows them.** Chrome slows timers in a background tab to once a second or less, which would delay batching; a worker's timers keep their pace. The page never touches a `ModelStore`: it gets the YAML and stats in messages. Keep the messages in `protocol.ts` plain data. Audio follows the same rule: only the page can open the microphone, but the samples go from the audio worklet to the worker through a port, never through the page.
+- **In the web app, sessions run in the worker; the page only shows them.** Chrome slows timers in a background tab to once a second or less, which would delay batching; a worker's timers keep their pace. The page never touches a `ModelStore`: it gets the YAML and stats in messages. Keep the messages in `protocol.ts` plain data. Audio follows the same rule: only the page can open the microphone, but the samples go from the audio worklet to the worker through a port, never through the page. So does saving: the worker writes the session's files, so they're saved while the tab is hidden too.
 - **The model changes only through edit operations.** Adding a kind of change means a new op in `src/core/model/ops.ts` (type, JSON schema, `parseOp`), its handling in `ModelStore`, and a mention in the system prompt.
 - **The engine doesn't know about Claude or audio.** It takes an `OpsSource` and text with timestamps, so its tests use a fake source (`test/engine.test.ts`), and so can any experiment. The session takes one too, which is how `test/session.test.ts` runs live mode with a fake microphone, speech-to-text and Claude.
 - **Every long-running piece must stop cleanly on Ctrl+C.** Test it with `npm run debug:keys`.

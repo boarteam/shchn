@@ -23,6 +23,10 @@ export interface Settings {
   microphoneId: string;
   /** The input tab last used. */
   source: InputSource;
+  /** Save the audio of speech sessions with them. */
+  keepAudio: boolean;
+  /** How the model panel shows the model. */
+  modelView: "yaml" | "diagram";
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -36,6 +40,8 @@ export const DEFAULT_SETTINGS: Settings = {
   pauseAfterSeconds: 20,
   microphoneId: "",
   source: "transcript",
+  keepAudio: false,
+  modelView: "yaml",
 };
 
 export const STT_PROVIDERS: Readonly<Record<SttName, { label: string; console: string }>> = {
@@ -96,4 +102,13 @@ export function loadKey(name: KeyName): string {
 
 export function saveKey(name: KeyName, value: string): void {
   write(`key.${name}`, value.trim() || null);
+}
+
+/** The saved session to reopen when the page loads. */
+export function loadLastSessionId(): string {
+  return read("lastSession") ?? "";
+}
+
+export function saveLastSessionId(id: string): void {
+  write("lastSession", id || null);
 }

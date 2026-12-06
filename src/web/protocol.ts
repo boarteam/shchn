@@ -1,6 +1,7 @@
 import type { ClaudeConfig } from "../core/extract/claude";
 import type { SttName } from "../core/input/stt";
 import type { ReviewSettings, SessionInput } from "../core/session";
+import type { SessionMeta } from "./sessionStore";
 
 // Messages between the page and the session worker (worker.ts). Plain data
 // only: they're copied between threads, except the transferred audio port and
@@ -37,6 +38,8 @@ export interface StartRequest {
   review: ReviewSettings;
   /** Continue from this model instead of an empty one. */
   resumeYaml?: string;
+  /** Save the session in this browser: in a new folder, or added to a saved session when continuing it. */
+  save?: { meta: SessionMeta; keepAudio: boolean };
 }
 
 export type ToWorker =
@@ -62,6 +65,8 @@ export type FromWorker =
   | { type: "microphone-off" }
   /** No speech for a while: the microphone is off until the user resumes. */
   | { type: "paused"; seconds: number }
+  /** The session is being saved, or was: its details as saved. */
+  | { type: "saved"; meta: SessionMeta }
   /** `transcript`: what was heard, for speech sessions. */
   | { type: "done"; summary: string[]; transcript?: string }
   | { type: "failed"; message: string };

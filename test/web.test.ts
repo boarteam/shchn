@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
+import { WAV_HEADER_BYTES, isPcm16Mono, wavHeader } from "../src/core/input/wav";
+import { parseModelYaml } from "../src/core/model/yaml";
 import { MicrophoneAudio, RecordingAudio } from "../src/web/audioSources";
+import { bestLayout, fitScale, layoutDiagram } from "../src/web/diagramLayout";
+import { type SessionMeta, describeModel, folderName, importedRole, newSession, newSessionId, sessionTitle } from "../src/web/sessionStore";
 import { PcmFramer, meterLevel, toInt16 } from "../src/web/pcm";
 import { FreshLines, changedRange } from "../src/web/yamlDiff";
 
@@ -140,5 +144,108 @@ describe("RecordingAudio", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("diagram layout", () => {
+  const view = parseModelYaml(`entities:
+  Client:
+    properties:
+      name: {}
+      orders: { ref: Order, many: true }
+  Order:
+    properties:
+      client: { ref: Client }
+      total: {}
+  Category:
+    properties:
+      parent: { ref: Category }
+      missing: { ref: Nowhere }
+`);
+
+  it("places every entity without overlaps and draws each relation to an existing entity", () => {
+    for (const direction of ["LR", "TB"] as const) {
+      const diagram = layoutDiagram(view, direction);
+      expect(diagram.nodes.map((n) => n.name)).toEqual(["Client", "Order", "Category"]);
+      for (const a of diagram.nodes) {
+        for (const b of diagram.nodes) {
+          if (a === b) continue;
+          const apart = a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
+          expect(apart, `${a.name} and ${b.name} overlap (${direction})`).toBe(true);
+        }
+        expect(a.x + a.width).toBeLessThanOrEqual(diagram.width);
+        expect(a.y + a.height).toBeLessThanOrEqual(diagram.height);
+      }
+      expect(diagram.edges.map((e) => [e.key, e.to, e.many])).toEqual([
+        ["Client.orders", "Order", true],
+        ["Order.client", "Client", false],
+        ["Category.parent", "Category", false],
+      ]);
+      for (const edge of diagram.edges) expect(edge.path).toMatch(/^M [\d.-]+ [\d.-]+ /);
+    }
+  });
+
+  it("starts each relation's line at its row", () => {
+    const diagram = layoutDiagram(view, "LR");
+    const client = diagram.nodes.find((n) => n.name === "Client");
+    const orders = client?.rows.find((r) => r.name === "orders");
+    const edge = diagram.edges.find((e) => e.key === "Client.orders");
+    expect(edge?.path.split(" ")[2]).toBe(String(orders?.y));
+  });
+
+  it("keeps the direction that fits unless the other fits clearly better", () => {
+    const wide = bestLayout(view, 2000, 300);
+    const tall = bestLayout(view, 300, 2000);
+    expect(fitScale(wide.diagram, 2000, 300)).toBeGreaterThanOrEqual(fitScale(layoutDiagram(view, wide.direction === "LR" ? "TB" : "LR"), 2000, 300));
+    expect(fitScale(tall.diagram, 300, 2000)).toBeGreaterThanOrEqual(fitScale(layoutDiagram(view, tall.direction === "LR" ? "TB" : "LR"), 300, 2000));
+    expect(layoutDiagram({ entities: [] }).nodes).toEqual([]);
+  });
+});
+
+describe("saved sessions", () => {
+  const meta = (overrides: Partial<SessionMeta>): SessionMeta => ({ ...newSession("microphone", new Date(2026, 10, 13, 20, 41, 7)), ...overrides });
+
+  it("names sessions so they sort by time", () => {
+    expect(newSessionId(new Date(2026, 10, 13, 20, 41, 7))).toMatch(/^2026-11-13-204107-[a-z0-9]{1,4}$/);
+  });
+
+  it("titles a session by its name, else its entities, else its start", () => {
+    expect(sessionTitle(meta({ name: " Shop " }))).toBe("Shop");
+    expect(sessionTitle(meta({ entities: ["Client", "Order"], stats: { entities: 2, properties: 3, relations: 1 } }))).toBe("Client, Order");
+    expect(sessionTitle(meta({ entities: ["Client"], stats: { entities: 9, properties: 0, relations: 0 } }))).toBe("Client, …");
+    expect(sessionTitle(meta({}))).toMatch(/^Session of /);
+  });
+
+  it("describes a model by its stats and first entities", () => {
+    expect(describeModel("entities:\n  A:\n    properties:\n      b: { ref: B }\n  B: {}\n")).toEqual({
+      stats: { entities: 2, properties: 1, relations: 1 },
+      entities: ["A", "B"],
+    });
+  });
+
+  it("recognizes the command line's files and makes safe folder names", () => {
+    expect(["shop.yaml", "shop.ops.jsonl", "shop.transcript.txt", "shop.audio.wav", "talk.wav", "notes.md"].map(importedRole)).toEqual([
+      "model",
+      "log",
+      "transcript",
+      "audio",
+      "audio",
+      undefined,
+    ]);
+    expect(folderName(meta({ name: 'Shop: v2 / "draft"' }))).toBe("Shop v2 draft");
+    expect(folderName(meta({ name: "" }))).toMatch(/^2026-11-13-204107-/);
+  });
+});
+
+describe("WAV header", () => {
+  it("describes 16-bit mono PCM and can be appended to", () => {
+    const header = wavHeader(32000, 16000);
+    expect(header).toHaveLength(WAV_HEADER_BYTES);
+    const view = new DataView(header.buffer);
+    expect(view.getUint32(4, true)).toBe(36 + 32000);
+    expect(view.getUint32(40, true)).toBe(32000);
+    expect(isPcm16Mono(header, 16000)).toBe(true);
+    expect(isPcm16Mono(header, 48000)).toBe(false);
+    expect(isPcm16Mono(new Uint8Array(10), 16000)).toBe(false);
   });
 });

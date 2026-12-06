@@ -1,5 +1,6 @@
 import { SAMPLE_RATE } from "../core/input/stt/types";
 import type { CaptureOptions } from "./captureWorklet";
+import { CodeLoadError } from "./codeLoad";
 import workletUrl from "./captureWorklet.ts?worker&url";
 import { toInt16 } from "./pcm";
 
@@ -41,7 +42,10 @@ export async function openMicrophone(deviceId: string, events: MicrophoneEvents)
   try {
     // Chrome resamples the microphone to the context's rate, so frames come out at 16 kHz.
     context = new AudioContext({ sampleRate: SAMPLE_RATE, latencyHint: "interactive" });
-    await context.audioWorklet.addModule(workletUrl);
+    // Chrome reports a worklet that didn't load as an AbortError, which would read as a device problem.
+    await context.audioWorklet.addModule(workletUrl).catch(() => {
+      throw new CodeLoadError("the microphone's audio code");
+    });
     const options: CaptureOptions = { targetRate: SAMPLE_RATE, frameMs: FRAME_MS };
     const node = new AudioWorkletNode(context, "pcm-capture", {
       numberOfInputs: 1,
@@ -85,6 +89,7 @@ export async function openMicrophone(deviceId: string, events: MicrophoneEvents)
 
 /** What to tell the user when the microphone can't be opened. */
 export function microphoneProblem(error: unknown): string {
+  if (error instanceof CodeLoadError) return error.message;
   const name = error instanceof DOMException ? error.name : "";
   switch (name) {
     case "NotAllowedError":

@@ -155,8 +155,17 @@ Runs a command in a 120×40 pseudo-terminal and presses keys at the given times.
 
 **Found with:** `debug:session`, by counting calls with 0 edits. **Fix:** fragments under three meaningful words wait for the next phrase, and filler alone ("э-э", "um") is never sent. Replaying the same recording took 16 calls instead of 30, at the same accuracy.
 
+### 8. The web app says the microphone is busy
+
+**Symptom:** in the web app, **Test** and **Start** said "The microphone couldn't be opened: another app may be using it, or the device stopped responding", though nothing else was using it.
+
+**Cause:** the dev server had stopped while the page stayed open. The page loads the microphone's audio worklet from the server each time it opens the microphone, and Chrome reports a worklet that didn't load as an `AbortError`, the same name `getUserMedia` uses for a device it couldn't start. The session worker and the diagram also load only when first needed, and failed with no useful message either.
+
+**Found with:** `curl http://localhost:5173` got no answer; stopping the server with the page open reproduced all three. **Now:** each says it couldn't load from the server and asks for a reload ([`src/web/codeLoad.ts`](../src/web/codeLoad.ts)). An open tab after a new version is deployed gets the same message.
+
 ## Things to know
 
 - **Which commands cost money.** Claude calls: `file`, `replay`, `stdin`, `live`. Speech-to-text time: `live`, `debug:stt`, `debug:stt-check`. Everything else is free. The examples cost cents; an hour of live talk costs about $3–4 of Claude and $0.12 of Soniox.
+- **A background tab doesn't slow web sessions.** Chrome runs a hidden page's timers about once a second, but sessions run in a worker: on the same 64-second recording, calls took a median of 2.1 s with the tab hidden and 2.4 s with it visible, and the model matched the command line's. Test this in Chrome itself by switching tabs; an embedded browser, such as an AI coding tool's built-in one, may never report a tab as hidden.
 - **Keep the interface at 48 kHz.** Some apps (DAWs especially) switch it back to 192 kHz; the mic check catches it.
 - **`ANTHROPIC_BASE_URL`.** The Anthropic SDK honors it. Some environments, such as an AI coding tool's shell, set it to their own value; unset it if requests go somewhere unexpected.

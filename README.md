@@ -60,9 +60,11 @@ Live mode with a microphone waits for Enter before it starts listening. After 20
 npm run web    # then open http://localhost:5173 in Chrome
 ```
 
-The same engine in the browser, built for Chrome. Talk into the microphone, play a recording as if spoken, paste a transcript (or load one of the examples) to have it played at speaking speed, or drop requirements and code files, and watch the YAML take shape with new lines highlighted.
+The same engine in the browser, built for Chrome. Talk into the microphone, play a recording as if spoken, paste a transcript (or load one of the examples) to have it played at speaking speed, or drop requirements and code files. Watch the model take shape as YAML or as a diagram of entities and their relations, with what's new highlighted.
 
-Keys go in Settings: the Anthropic one, and Soniox (or Deepgram) for speech. They're kept in that browser only, and each is sent only to its own service: audio goes straight from the browser to speech-to-text and text straight to Claude, with no server in between. Like `live` in the terminal, the microphone turns off after 20 s without speech (Settings → Auto-pause) until you press **Resume listening**, and sessions keep running in a background tab. Saved sessions come next; for now **Download YAML** and **Download transcript** keep the results.
+Keys go in Settings: the Anthropic one, and Soniox (or Deepgram) for speech. They're kept in that browser only, and each is sent only to its own service: audio goes straight from the browser to speech-to-text and text straight to Claude, with no server in between. Like `live` in the terminal, the microphone turns off after 20 s without speech (Settings → Auto-pause) until you press **Resume listening**, and sessions keep running in a background tab.
+
+Every session is saved in the browser as it runs, in the same files the command line writes (`model.yaml`, `model.ops.jsonl`, `model.transcript.txt`, and `model.audio.wav` if Settings → Keep the audio is on). **Sessions** lists them: open one to look at it or continue it, download its files or save them to a folder for `./shchn replay` and `live --audio`, or import files the command line wrote. The last session reopens when the page loads. **Compare…** scores the model against an expected one, like `--expect`; loading an example compares with its expected model automatically. ⌘↩ (Ctrl+Enter) starts and stops.
 
 `npm run web:build` writes a static site to `dist/web`, which any static host can serve.
 
@@ -81,7 +83,7 @@ replay / stdin / files ┴─► engine ─► Claude ─► edits ─► model 
 - **One call at a time, nothing queues.** Complete sentences are sent as soon as they end; after a pause (reported by speech-to-text) the rest goes too. Fragments shorter than three meaningful words wait for the next phrase, filler alone ("э-э", "um") is never sent, and 1.5 s of quiet sends whatever is left. Text that arrives during a call goes out together with the next one, so a slow call never builds up a backlog.
 - **A review pass** reads the whole transcript every 45 seconds of live input, and once at the end. It merges duplicates, fixes relations and catches what the fast calls missed. Its edits are applied between calls, never in the middle of one.
 - **Pauses release the text.** During continuous speech Soniox holds back confirmed text for about 4.7 s. shchn spots short pauses (~200 ms) in the audio and asks it to confirm what it heard, which cuts that to about 0.2 s.
-- **Speech-to-text** streams over WebSocket. Soniox (`stt-rt-v6`) is the default because it handles Russian with English terms mid-sentence; Deepgram Nova-3 (`--stt deepgram`) is the alternative. Both use the standard WebSocket API, so the same adapters can later run in a browser.
+- **Speech-to-text** streams over WebSocket. Soniox (`stt-rt-v6`) is the default because it handles Russian with English terms mid-sentence; Deepgram Nova-3 (`--stt deepgram`) is the alternative. Both use the standard WebSocket API, so the same adapters run in the web version too.
 - **Claude settings:** `claude-opus-5-5` at `--effort low` by default. A declined request is retried server-side on Anthropic's recommended fallback model (`fallbacks: "default"`).
 
 ## Measuring speed and quality
@@ -114,7 +116,7 @@ To test the full speech path without speaking, stream a recording: `./shchn live
 | `src/core/eval/` | Scoring against an expected model |
 | `src/core/session.ts` | One session from input to model, with the platform's parts passed in |
 | `src/cli/` | The command line: options, audio capture, the mic check, file writers, the WAV recorder, the terminal view |
-| `src/web/` | The web app: the page (React, CodeMirror), the worker that runs sessions, and the audio worklet that captures the microphone |
+| `src/web/` | The web app: the page (React, CodeMirror, the diagram), the worker that runs and saves sessions, and the audio worklet that captures the microphone |
 | `native/` | The macOS microphone helper, compiled on first use |
 | `scripts/` | `set-key.sh`, behind `npm run set-key` |
 | `shchn` | The launcher: runs a single process so Ctrl+C reaches the session (`npm run` doesn't wait) |

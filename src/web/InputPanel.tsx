@@ -1,5 +1,7 @@
-import { type DragEvent, useState } from "react";
+import { type DragEvent, useEffect, useRef, useState } from "react";
+import shopExpected from "../../examples/shop.en.expected.yaml?raw";
 import shopTranscript from "../../examples/shop.en.txt?raw";
+import trackerExpected from "../../examples/tracker.ru.expected.yaml?raw";
 import trackerTranscript from "../../examples/tracker.ru.txt?raw";
 import { MicrophoneTab } from "./MicrophoneTab";
 import type { TextInput } from "./protocol";
@@ -9,10 +11,27 @@ import type { InputSource } from "./settings";
 // spoken), a transcript played at speaking speed, or requirements and code
 // files read at once.
 
-const EXAMPLES = [
-  { name: "Online shop (English)", text: shopTranscript },
-  { name: "Issue tracker (Russian, English terms)", text: trackerTranscript },
+export interface Example {
+  name: string;
+  text: string;
+  /** The hand-written model to score against, and its file name. */
+  expected: string;
+  expectedName: string;
+}
+
+const EXAMPLES: Example[] = [
+  { name: "Online shop (English)", text: shopTranscript, expected: shopExpected, expectedName: "shop.en.expected.yaml" },
+  {
+    name: "Issue tracker (Russian, English terms)",
+    text: trackerTranscript,
+    expected: trackerExpected,
+    expectedName: "tracker.ru.expected.yaml",
+  },
 ];
+
+const MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
+const SHORTCUT = MAC ? "⌘↩" : "Ctrl+Enter";
+const KEYS = MAC ? "Meta+Enter" : "Control+Enter";
 
 interface DocumentFile {
   name: string;
@@ -46,6 +65,12 @@ interface Props {
   wordsPerMinute: number;
   onWordsPerMinute(value: number): void;
   speech: SpeechProps;
+  /** The saved session the model belongs to, to continue it. */
+  sessionTitle?: string;
+  /** Changes when a saved session is opened: continuing it becomes the default. */
+  openedCount: number;
+  /** An example transcript was loaded. */
+  onExample(example: Example): void;
   onStart(input: PanelInput, continueModel: boolean): void;
   onStop(): void;
   onOpenSettings(): void;
@@ -70,6 +95,9 @@ export function InputPanel({
   wordsPerMinute,
   onWordsPerMinute,
   speech,
+  sessionTitle,
+  openedCount,
+  onExample,
   onStart,
   onStop,
   onOpenSettings,
@@ -79,6 +107,9 @@ export function InputPanel({
   const [files, setFiles] = useState<DocumentFile[]>([]);
   const [dragging, setDragging] = useState(false);
   const [continueModel, setContinueModel] = useState(false);
+  useEffect(() => {
+    if (openedCount > 0) setContinueModel(true);
+  }, [openedCount]);
   const running = phase !== "idle";
 
   async function addFiles(list: FileList | null) {
@@ -109,6 +140,23 @@ export function InputPanel({
   }
 
   const startLabel = source !== "microphone" ? "Start" : recording ? "Play recording" : "Start listening";
+
+  // ⌘↩ / Ctrl+Enter starts, and stops a running session (twice ends it at once, like the button).
+  const shortcut = useRef<() => void>(() => {});
+  shortcut.current = () => {
+    if (running) onStop();
+    else if (ready && hasKey) start();
+  };
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey) || event.repeat) return;
+      if (document.querySelector("dialog[open]")) return;
+      event.preventDefault();
+      shortcut.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const settingsLink = (
     <button type="button" className="link" onClick={onOpenSettings}>
       Settings
@@ -174,7 +222,9 @@ export function InputPanel({
                 disabled={running}
                 onChange={(event) => {
                   const example = EXAMPLES[Number(event.target.value)];
-                  if (example) setTranscript(example.text.trim());
+                  if (!example) return;
+                  setTranscript(example.text.trim());
+                  onExample(example);
                 }}
               >
                 <option value="" disabled>
@@ -254,15 +304,22 @@ export function InputPanel({
             disabled={running || !hasModel}
             onChange={(event) => setContinueModel(event.target.checked)}
           />
-          <span>Continue from the current model</span>
+          <span>{sessionTitle ? `Add to this session (${sessionTitle})` : "Continue from the current model"}</span>
         </label>
         {!running && (!hasKey || !ready) ? <p className="hint">{notReady}</p> : null}
         {running ? (
-          <button type="button" className="primary danger" onClick={onStop}>
+          <button type="button" className="primary danger" title={`Stop (${SHORTCUT})`} aria-keyshortcuts={KEYS} onClick={onStop}>
             {phase === "stopping" ? "Stop now" : "Stop"}
           </button>
         ) : (
-          <button type="button" className="primary" disabled={!ready || !hasKey} onClick={start}>
+          <button
+            type="button"
+            className="primary"
+            title={`${startLabel} (${SHORTCUT})`}
+            aria-keyshortcuts={KEYS}
+            disabled={!ready || !hasKey}
+            onClick={start}
+          >
             {startLabel}
           </button>
         )}

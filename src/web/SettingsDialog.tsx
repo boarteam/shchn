@@ -212,6 +212,14 @@ export function SettingsDialog({ open, onClose, keys, onKey, settings, onSetting
             <span>s without speech turns the microphone off (0: never)</span>
           </span>
         </label>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={settings.keepAudio}
+            onChange={(event) => onSettings({ ...settings, keepAudio: event.target.checked })}
+          />
+          <span>Keep the audio with each saved session (about 2 MB a minute), to replay it later with other settings</span>
+        </label>
       </section>
 
       <div className="settings-foot">

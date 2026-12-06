@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useReducer, useRef } from "react";
+import { CodeLoadError } from "./codeLoad";
 import { type Microphone, decodeRecording, micLevel, microphoneProblem, openMicrophone } from "./microphone";
 import type { FromWorker, LiveRequest, ModelStats, StartRequest, TextInput } from "./protocol";
+import { type SessionMeta, sessionTitle } from "./sessionStore";
 
 // The page's side of a session: starts a worker for it and turns the worker's
 // messages into what the page shows. Stop works like Ctrl+C in the terminal:
@@ -34,6 +36,12 @@ export interface SessionState {
   /** What was heard in the last speech session. */
   transcript: string;
   error?: string;
+  /** The saved session the model belongs to, if any. */
+  session?: SessionMeta;
+  /** Changes whenever a session is saved, so lists can refresh. */
+  savedCount: number;
+  /** Changes when a different model is loaded (a saved session opened, or cleared): views start over, highlighting nothing. */
+  modelLoads: number;
 }
 
 /** What to start: like a StartRequest, but the page still has to open the microphone or decode the recording. */
@@ -52,6 +60,10 @@ type Action =
   | { type: "abandoned" }
   | { type: "cancelled" }
   | { type: "resumed" }
+  /** A saved session opened from the list. */
+  | { type: "open"; meta: SessionMeta; yaml: string; stats: ModelStats; transcript: string }
+  /** The current session was renamed or deleted elsewhere. */
+  | { type: "session-changed"; meta: SessionMeta | undefined }
   | { type: "clear" };
 
 const EMPTY_YAML = "entities: {}\n";
@@ -66,6 +78,8 @@ const initialState: SessionState = {
   heard: "",
   summary: [],
   transcript: "",
+  savedCount: 0,
+  modelLoads: 0,
 };
 
 let nextId = 1;
@@ -99,7 +113,25 @@ function reduce(state: SessionState, action: Action): SessionState {
     case "resumed":
       return { ...state, paused: undefined, status: "listening again…" };
     case "clear":
-      return { ...initialState, feed: state.feed };
+      return { ...initialState, feed: state.feed, savedCount: state.savedCount, modelLoads: state.modelLoads + 1 };
+    case "open":
+      return withFeed(
+        {
+          ...initialState,
+          feed: state.feed,
+          savedCount: state.savedCount,
+          modelLoads: state.modelLoads + 1,
+          session: action.meta,
+          yaml: action.yaml,
+          stats: action.stats,
+          transcript: action.transcript,
+        },
+        entries("info", [`opened the saved session “${sessionTitle(action.meta)}”`]),
+      );
+    case "session-changed":
+      return { ...state, session: action.meta };
+    case "saved":
+      return { ...state, session: action.meta, savedCount: state.savedCount + 1 };
     case "model":
       return { ...state, yaml: action.yaml, stats: action.stats };
     case "changes":
@@ -171,7 +203,8 @@ export function useSession() {
         if (data.type === "done" || data.type === "failed") end(w);
       };
       w.onerror = (event) => {
-        dispatch({ type: "failed", message: event.message || "The session worker failed to start." });
+        // A worker that couldn't be loaded gets an error with no message.
+        dispatch({ type: "failed", message: event.message || new CodeLoadError("the session code").message });
         end(w);
       };
       dispatch({ type: "begin" });
@@ -244,6 +277,11 @@ export function useSession() {
   }, [state.phase, end, closeMicrophone]);
 
   const clear = useCallback(() => dispatch({ type: "clear" }), []);
+  const openSaved = useCallback(
+    (opened: { meta: SessionMeta; yaml: string; stats: ModelStats; transcript: string }) => dispatch({ type: "open", ...opened }),
+    [],
+  );
+  const sessionChanged = useCallback((meta: SessionMeta | undefined) => dispatch({ type: "session-changed", meta }), []);
 
   useEffect(
     () => () => {
@@ -253,5 +291,5 @@ export function useSession() {
     [],
   );
 
-  return { state, start, stop, resume, clear };
+  return { state, start, stop, resume, clear, openSaved, sessionChanged };
 }
