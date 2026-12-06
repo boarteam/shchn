@@ -14,7 +14,7 @@ Each concept family has one hue: module violet, controller blue, provider emeral
 
 One picture can't carry everything, so an application is drawn as two views.
 
-- **Structure view**: what the application is made of. Modules contain controllers and providers; edges show who imports and injects whom. Every arrow points at the thing depended on.
+- **Structure view**: what the application is made of. Modules contain controllers and providers; edges show who imports and injects whom. Every arrow points at the thing depended on. A provider injected from another module appears as a reference inside the module that injects it, so an injection line never leaves its module and a line between modules always means an import.
 - **Request view**: what one request to one route runs through, in the order Nest runs it, with where each step was bound (global, controller or route). Exception filters sit apart from the row, because they run only when a step throws.
 
 ## From an application to a picture
@@ -75,8 +75,9 @@ A mistake in the file is reported with its place, for example `modules[0].contro
 | Controller | Controller | none | Name, Path | The module's Content slot, first column |
 | Route | Route | Method | Path (joined with the controller's), Handler | The controller's Routes slot |
 | Provider | Provider | Kind: `Class`, `Value`, `Factory`, `Alias` | Name | The module's Content slot, in the column after whatever injects it |
+| Provider injected from another module | Provider reference | none | Name, Module (where it comes from) | The Content slot of the module that injects it, in the column after whatever injects it. One per provider, however many members inject it |
 | Middleware, guard, interceptor, pipe or filter bound to a route or a controller | Badge | Type | Label | The Enhancers slot of that route, or of the controller's header |
-| Constructor parameter | Edge | Kind: `Injection` | | From the class to the provider it injects |
+| Constructor parameter | Edge | Kind: `Injection` | | From the class to the provider it injects, or to its reference when the provider is in another module |
 | `imports: [...]` | Edge | Kind: `Import` | | From the module to the module it imports |
 | One step of a request | Step | Type; the nested Scope tag: `Global`, `Controller`, `Route` | Name; Note `before` or `after` on interceptors | The request view's row |
 | A step to the next | Edge | Kind: `Request flow` | | Between neighbouring steps |
@@ -106,7 +107,7 @@ The script finds everything by name: components, variants, properties, slots, va
 
 **What the builder can't do yet:**
 
-- **It doesn't route edges around cards.** Nodes are laid out in rows and columns, and each edge is one curve between two of them. An edge that skips a column, or joins providers of two modules, can run across the cards in between. The Shop example shows both.
+- **It doesn't route edges around cards.** Nodes are laid out in rows and columns, and each edge is one curve between two of them. An edge that skips a column can run across the cards in between. The Shop example shows it: the import from `AppModule` to `DatabaseModule` runs across `OrdersModule`.
 - **The picture must be in the design file itself.** Drawing in another file, which is where pictures of private applications belong, needs the components published as a library and imported by key.
 - **One script is at most 50,000 characters**, the connector's limit. The Shop example is 20,000.
 
@@ -120,7 +121,7 @@ The script finds everything by name: components, variants, properties, slots, va
 
 ## Not drawn yet
 
-- What a module exports.
+- Which providers a module exports. A reference names the module it points into, but nothing in that module marks the provider as exported.
 - A module that is both global and dynamic: the Module component shows one of the two, and the mapping picks Global.
 - Routes with other methods (`@All`, `@Options`, `@Head`): the Route component has five.
 - Global enhancers in the structure view: they appear only in request views.

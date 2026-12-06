@@ -178,7 +178,7 @@ describe("the mapping to components", () => {
     ]);
   });
 
-  it("maps global and dynamic modules and the four kinds of provider, and injects across modules", () => {
+  it("maps global and dynamic modules and the four kinds of provider, and refers to providers of other modules", () => {
     const app = parseNestApp(`
 name: Shop
 modules:
@@ -213,8 +213,12 @@ modules:
       OrdersService: "Class",
       ORDERS: "Alias",
     });
-    expect(shop.edges).toContainEqual({ kind: "Injection", from: "provider:OrdersModule.OrdersService", to: "provider:DatabaseModule.DB" });
-    expect(shop.edges).toContainEqual({ kind: "Injection", from: "provider:OrdersModule.OrdersService", to: "provider:LoggerModule.Logger" });
+    expect(named(shopInstances, "Provider reference").map((r) => r.text)).toEqual([
+      { Name: "DB", Module: "DatabaseModule" },
+      { Name: "Logger", Module: "LoggerModule" },
+    ]);
+    expect(shop.edges).toContainEqual({ kind: "Injection", from: "provider:OrdersModule.OrdersService", to: "reference:OrdersModule>DatabaseModule.DB" });
+    expect(shop.edges).toContainEqual({ kind: "Injection", from: "provider:OrdersModule.OrdersService", to: "reference:OrdersModule>LoggerModule.Logger" });
     expect(shop.notes).toEqual([
       "AppModule imports ConfigModule, which is not in the model: not drawn.",
       "OrdersService injects ConfigService, which no module it can reach provides in the model: not drawn.",
@@ -232,8 +236,57 @@ modules:
     const shop = parseNestApp(readFileSync(new URL("../examples/nestjs/shop.model.yaml", import.meta.url), "utf8"));
     const scene = appScene(shop, { routes: ["DELETE /orders/:id"] });
     expect(scene.notes).toEqual([]);
-    expect(instances(scene.children)).toHaveLength(35);
+    expect(instances(scene.children)).toHaveLength(37);
     expect(scene.edges).toHaveLength(19);
+  });
+});
+
+describe("a provider injected from another module", () => {
+  const shop = parseNestApp(readFileSync(new URL("../examples/nestjs/shop.model.yaml", import.meta.url), "utf8"));
+  const scene = appScene(shop);
+  const all = instances(scene.children);
+
+  it("is drawn as a reference inside the module that injects it, naming the module it comes from", () => {
+    expect(named(all, "Provider reference").map((r) => [r.id, r.text])).toEqual([
+      ["reference:OrdersModule>AuthModule.AuthService", { Name: "AuthService", Module: "AuthModule" }],
+      ["reference:OrdersModule>DatabaseModule.DATABASE", { Name: "DATABASE", Module: "DatabaseModule" }],
+    ]);
+    const orders = named(all, "Module").find((m) => m.text?.Name === "OrdersModule");
+    expect(instances(orders?.slots?.Content ?? []).filter((i) => i.id).map((i) => i.id)).toEqual([
+      "controller:OrdersModule.OrdersController",
+      "provider:OrdersModule.OrdersService",
+      "provider:OrdersModule.OrdersRepository",
+      "provider:OrdersModule.PaymentGateway",
+      "reference:OrdersModule>AuthModule.AuthService",
+      // Next column: DATABASE first, because OrdersRepository, which injects it, sits above PaymentGateway.
+      "reference:OrdersModule>DatabaseModule.DATABASE",
+      "provider:OrdersModule.StripeGateway",
+    ]);
+  });
+
+  it("leaves no injection edge crossing from one module into another", () => {
+    const moduleOf = (id: string): string => id.replace(/^[a-z]+:/, "").split(/[.>]/)[0] ?? "";
+    const injections = scene.edges.filter((e) => e.kind === "Injection");
+    expect(injections).toHaveLength(8);
+    for (const edge of injections) expect(moduleOf(edge.from)).toBe(moduleOf(edge.to));
+    expect(scene.edges).toContainEqual({ kind: "Injection", from: "provider:OrdersModule.OrdersRepository", to: "reference:OrdersModule>DatabaseModule.DATABASE" });
+  });
+
+  it("uses one reference however many members inject the same provider", () => {
+    const app = parseNestApp(`
+name: Shared
+modules:
+  - name: LoggerModule
+    global: true
+    providers: [Logger]
+  - name: M
+    providers:
+      - { name: A, injects: [Logger] }
+      - { name: B, injects: [Logger] }
+`);
+    const shared = appScene(app);
+    expect(named(instances(shared.children), "Provider reference")).toHaveLength(1);
+    expect(shared.edges.filter((e) => e.to === "reference:M>LoggerModule.Logger").map((e) => e.from)).toEqual(["provider:M.A", "provider:M.B"]);
   });
 });
 
@@ -248,6 +301,9 @@ describe("helpers", () => {
     const deps: Record<string, string[]> = { a: ["b", "c"], b: ["c"], c: [], d: [] };
     expect(columns(["a", "b", "c", "d"], (id) => deps[id] ?? [])).toEqual([["a", "d"], ["b"], ["c"]]);
     expect(columns(["a", "b", "c", "d"], (id) => deps[id] ?? [], (id) => (id === "d" ? 1 : 0))).toEqual([["a"], ["b", "d"], ["c"]]);
+    // In a column, things follow the order of what depends on them: q before p, because c (which needs q) is above d.
+    const crossing: Record<string, string[]> = { a: ["c", "d"], c: ["q"], d: ["p"] };
+    expect(columns(["a", "c", "d", "p", "q"], (id) => crossing[id] ?? [])).toEqual([["a"], ["c", "d"], ["q", "p"]]);
     const cycle: Record<string, string[]> = { x: ["y"], y: ["x"] };
     expect(columns(["x", "y"], (id) => cycle[id] ?? []).flat().sort()).toEqual(["x", "y"]);
   });
