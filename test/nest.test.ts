@@ -1,0 +1,254 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { NestModelError, parseNestApp } from "../src/core/nest/model";
+import { type InstanceNode, type SceneNode, appScene, columns, findRoute, joinPath, pipeline } from "../src/core/nest/scene";
+
+const cats = parseNestApp(readFileSync(new URL("../examples/nestjs/cats.model.yaml", import.meta.url), "utf8"));
+
+/** Every component instance of a picture, in drawing order, slots included. */
+function instances(nodes: SceneNode[]): InstanceNode[] {
+  return nodes.flatMap((node) => {
+    if (node.type === "text") return [];
+    if (node.type === "stack") return instances(node.children);
+    return [node, ...Object.values(node.slots ?? {}).flatMap(instances)];
+  });
+}
+
+const named = (all: InstanceNode[], component: string): InstanceNode[] => all.filter((i) => i.component === component);
+
+describe("the application model", () => {
+  it("reads the Cats example, filling in what was left out", () => {
+    expect(cats.name).toBe("Cats");
+    expect(cats.pipes).toEqual(["ValidationPipe"]);
+    expect(cats.guards).toEqual([]);
+    const [app, catsModule] = cats.modules;
+    expect(app?.imports).toEqual(["CatsModule"]);
+    expect(app?.controllers[0]?.path).toBe("");
+    expect(catsModule?.global).toBe(false);
+    expect(catsModule?.providers).toEqual([
+      { name: "CatsService", kind: "class", injects: ["CatsRepository"] },
+      { name: "CatsRepository", kind: "class", injects: [] },
+    ]);
+    expect(catsModule?.controllers[0]?.routes[1]).toMatchObject({ method: "GET", path: ":id", handler: "findOne", pipes: ["ParseIntPipe"], guards: [] });
+  });
+
+  it("says where a model is wrong", () => {
+    const bad = (yaml: string): string => {
+      try {
+        parseNestApp(yaml);
+      } catch (error) {
+        expect(error).toBeInstanceOf(NestModelError);
+        return (error as Error).message;
+      }
+      throw new Error("expected the model to be rejected");
+    };
+    expect(bad("name: A\nmodules: []")).toContain("at least one module");
+    expect(bad("name: A\nmodules:\n  - name: M\n  - name: M")).toContain('"M" is listed twice');
+    expect(bad("name: A\nmodules:\n  - name: M\n    controllers:\n      - name: C\n        routes:\n          - { method: OPTIONS, handler: x }")).toContain(
+      "modules[0].controllers[0].routes[0].method: expected one of GET, POST, PUT, PATCH, DELETE",
+    );
+    expect(bad("name: A\nmodules:\n  - name: M\n    controllers:\n      - { name: C, guard: [G] }")).toContain('unknown key "guard"');
+    expect(bad("name: A\nmodules:\n  - name: M\n    providers:\n      - { name: P, kind: singleton }")).toContain("expected one of class, value, factory, alias");
+  });
+});
+
+describe("the request pipeline", () => {
+  it("is the Cats example's POST /cats, in Nest's order", () => {
+    const { controller, route } = findRoute(cats, "POST /cats");
+    expect(pipeline(cats, controller, route)).toEqual({
+      steps: [
+        { type: "Middleware", name: "LoggerMiddleware", scope: "Global" },
+        { type: "Guard", name: "AuthGuard", scope: "Route" },
+        { type: "Interceptor", name: "LoggingInterceptor", scope: "Global", note: "before" },
+        { type: "Pipe", name: "ValidationPipe", scope: "Global" },
+        { type: "Handler", name: "create()", scope: "Route" },
+        { type: "Interceptor", name: "LoggingInterceptor", scope: "Global", note: "after" },
+      ],
+      onException: [{ type: "Filter", name: "HttpExceptionFilter", scope: "Global" }],
+    });
+  });
+
+  it("runs global bindings first on the way in and last on the way out", () => {
+    const app = parseNestApp(`
+name: Scopes
+guards: [G1]
+interceptors: [I1]
+filters: [F1]
+modules:
+  - name: M
+    controllers:
+      - name: C
+        guards: [G2]
+        interceptors: [I2a, I2b]
+        filters: [F2]
+        routes:
+          - { method: PUT, path: x, handler: update, guards: [G3], interceptors: [I3], filters: [F3] }
+`);
+    const { controller, route } = findRoute(app, "C.update");
+    const { steps, onException } = pipeline(app, controller, route);
+    expect(steps.map((s) => `${s.name}:${s.scope}${s.note ? `:${s.note}` : ""}`)).toEqual([
+      "G1:Global",
+      "G2:Controller",
+      "G3:Route",
+      "I1:Global:before",
+      "I2a:Controller:before",
+      "I2b:Controller:before",
+      "I3:Route:before",
+      "update():Route",
+      "I3:Route:after",
+      "I2b:Controller:after",
+      "I2a:Controller:after",
+      "I1:Global:after",
+    ]);
+    expect(onException.map((s) => s.name)).toEqual(["F3", "F2", "F1"]);
+  });
+
+  it("finds a route by label or by controller and handler, and lists the routes when it can't", () => {
+    expect(findRoute(cats, "GET /cats/:id").route.handler).toBe("findOne");
+    expect(findRoute(cats, "CatsController.create()").route.method).toBe("POST");
+    expect(() => findRoute(cats, "DELETE /cats")).toThrow("GET /health, GET /cats, GET /cats/:id, POST /cats");
+  });
+});
+
+describe("the mapping to components", () => {
+  const scene = appScene(cats, { routes: ["POST /cats"] });
+  const all = instances(scene.children);
+
+  it("picks a component, a variant and the text for each part of the application", () => {
+    expect(named(all, "Module").map((m) => [m.variant?.Type, m.text?.Name])).toEqual([
+      ["Standard", "AppModule"],
+      ["Standard", "CatsModule"],
+    ]);
+    expect(named(all, "Controller").map((c) => c.text)).toEqual([
+      { Name: "AppController", Path: "/" },
+      { Name: "CatsController", Path: "/cats" },
+    ]);
+    expect(named(all, "Route").map((r) => [r.variant?.Method, r.text?.Path, r.text?.Handler])).toEqual([
+      ["GET", "/health", "check()"],
+      ["GET", "/cats", "findAll()"],
+      ["GET", "/cats/:id", "findOne()"],
+      ["POST", "/cats", "create()"],
+    ]);
+    expect(named(all, "Provider").map((p) => [p.variant?.Kind, p.text?.Name])).toEqual([
+      ["Class", "CatsService"],
+      ["Class", "CatsRepository"],
+    ]);
+  });
+
+  it("puts each thing in the slot it belongs to", () => {
+    const controller = named(all, "Controller")[1];
+    expect(controller?.slots?.Enhancers).toEqual([]);
+    const routes = controller?.slots?.Routes as InstanceNode[];
+    expect(routes.map((r) => r.slots?.Enhancers)).toEqual([
+      [],
+      [{ type: "instance", component: "Badge", variant: { Type: "Pipe" }, text: { Label: "ParseIntPipe" } }],
+      [{ type: "instance", component: "Badge", variant: { Type: "Guard" }, text: { Label: "AuthGuard" } }],
+    ]);
+    // The module's members, left to right: whoever injects comes before what it injects.
+    const content = named(all, "Module")[1]?.slots?.Content;
+    expect(content).toHaveLength(1);
+    expect(instances(content ?? []).filter((i) => i.id).map((i) => i.id)).toEqual([
+      "controller:CatsModule.CatsController",
+      "provider:CatsModule.CatsService",
+      "provider:CatsModule.CatsRepository",
+    ]);
+  });
+
+  it("draws an edge for every import, injection and step to the next", () => {
+    expect(scene.edges).toEqual([
+      { kind: "Import", from: "module:AppModule", to: "module:CatsModule" },
+      { kind: "Injection", from: "controller:CatsModule.CatsController", to: "provider:CatsModule.CatsService" },
+      { kind: "Injection", from: "provider:CatsModule.CatsService", to: "provider:CatsModule.CatsRepository" },
+      ...[0, 1, 2, 3, 4].map((i) => ({ kind: "Request flow", from: `step:POST /cats#${i}`, to: `step:POST /cats#${i + 1}` })),
+    ]);
+    const ids = new Set(all.flatMap((i) => (i.id ? [i.id] : [])));
+    for (const edge of scene.edges) expect(ids.has(edge.from) && ids.has(edge.to)).toBe(true);
+    expect(scene.notes).toEqual([]);
+  });
+
+  it("marks each step with where it was bound, and interceptors with before or after", () => {
+    expect(named(all, "Step").map((s) => [s.variant?.Type, s.text?.Name, s.parts?.Scope?.Scope, s.text?.Note, s.flags])).toEqual([
+      ["Middleware", "LoggerMiddleware", "Global", undefined, undefined],
+      ["Guard", "AuthGuard", "Route", undefined, undefined],
+      ["Interceptor", "LoggingInterceptor", "Global", "before", { "Show note": true }],
+      ["Pipe", "ValidationPipe", "Global", undefined, undefined],
+      ["Handler", "create()", "Route", undefined, undefined],
+      ["Interceptor", "LoggingInterceptor", "Global", "after", { "Show note": true }],
+      ["Filter", "HttpExceptionFilter", "Global", undefined, undefined],
+    ]);
+  });
+
+  it("maps global and dynamic modules and the four kinds of provider, and injects across modules", () => {
+    const app = parseNestApp(`
+name: Shop
+modules:
+  - name: AppModule
+    imports: [ConfigModule, DatabaseModule, OrdersModule]
+  - name: DatabaseModule
+    dynamic: true
+    exports: [DB]
+    providers:
+      - { name: DB, kind: factory, injects: [DB_OPTIONS] }
+      - { name: DB_OPTIONS, kind: value }
+  - name: LoggerModule
+    global: true
+    providers: [Logger]
+  - name: OrdersModule
+    imports: [DatabaseModule]
+    providers:
+      - { name: OrdersService, injects: [DB, Logger, ConfigService] }
+      - { name: ORDERS, kind: alias, injects: [OrdersService] }
+`);
+    const shop = appScene(app);
+    const shopInstances = instances(shop.children);
+    expect(Object.fromEntries(named(shopInstances, "Module").map((m) => [m.text?.Name, m.variant?.Type]))).toEqual({
+      AppModule: "Standard",
+      DatabaseModule: "Dynamic",
+      LoggerModule: "Global",
+      OrdersModule: "Standard",
+    });
+    expect(Object.fromEntries(named(shopInstances, "Provider").map((p) => [p.text?.Name, p.variant?.Kind]))).toMatchObject({
+      DB: "Factory",
+      DB_OPTIONS: "Value",
+      OrdersService: "Class",
+      ORDERS: "Alias",
+    });
+    expect(shop.edges).toContainEqual({ kind: "Injection", from: "provider:OrdersModule.OrdersService", to: "provider:DatabaseModule.DB" });
+    expect(shop.edges).toContainEqual({ kind: "Injection", from: "provider:OrdersModule.OrdersService", to: "provider:LoggerModule.Logger" });
+    expect(shop.notes).toEqual([
+      "AppModule imports ConfigModule, which is not in the model: not drawn.",
+      "OrdersService injects ConfigService, which no module it can reach provides in the model: not drawn.",
+    ]);
+  });
+
+  it("says what the picture leaves out instead of dropping it silently", () => {
+    const app = parseNestApp("name: A\nmodules:\n  - { name: ConfigModule, global: true, dynamic: true }");
+    const scene = appScene(app);
+    expect(named(instances(scene.children), "Module")[0]?.variant).toEqual({ Type: "Global" });
+    expect(scene.notes).toEqual(["ConfigModule is both global and dynamic. The Module component shows one of the two, so it is drawn as Global."]);
+  });
+
+  it("draws the Shop example with nothing left out", () => {
+    const shop = parseNestApp(readFileSync(new URL("../examples/nestjs/shop.model.yaml", import.meta.url), "utf8"));
+    const scene = appScene(shop, { routes: ["DELETE /orders/:id"] });
+    expect(scene.notes).toEqual([]);
+    expect(instances(scene.children)).toHaveLength(35);
+    expect(scene.edges).toHaveLength(19);
+  });
+});
+
+describe("helpers", () => {
+  it("joins paths the way Nest does", () => {
+    expect(joinPath("", "")).toBe("/");
+    expect(joinPath("cats", ":id")).toBe("/cats/:id");
+    expect(joinPath("/api/", "/cats")).toBe("/api/cats");
+  });
+
+  it("puts everything to the right of whatever depends on it, and survives a cycle", () => {
+    const deps: Record<string, string[]> = { a: ["b", "c"], b: ["c"], c: [], d: [] };
+    expect(columns(["a", "b", "c", "d"], (id) => deps[id] ?? [])).toEqual([["a", "d"], ["b"], ["c"]]);
+    expect(columns(["a", "b", "c", "d"], (id) => deps[id] ?? [], (id) => (id === "d" ? 1 : 0))).toEqual([["a"], ["b", "d"], ["c"]]);
+    const cycle: Record<string, string[]> = { x: ["y"], y: ["x"] };
+    expect(columns(["x", "y"], (id) => cycle[id] ?? []).flat().sort()).toEqual(["x", "y"]);
+  });
+});

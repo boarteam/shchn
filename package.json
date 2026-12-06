@@ -22,7 +22,8 @@
     "debug:ffmpeg-variants": "node --import tsx tools/ffmpeg-variants.ts",
     "debug:session": "node --import tsx tools/session-report.ts",
     "debug:tts": "node --import tsx tools/tts-clip.ts",
-    "debug:keys": "python3 tools/pty-keys.py"
+    "debug:keys": "python3 tools/pty-keys.py",
+    "nest:figma": "node --import tsx tools/nest-figma.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.8.0",

@@ -1,0 +1,49 @@
+# A made-up shop, shaped to use everything the first components can show:
+# a global and a dynamic module, all four kinds of provider, injection across
+# modules, a guard bound to a whole controller, and bindings at all three scopes.
+# Draw it with: npm run nest:figma -- examples/nestjs/shop.model.yaml --route "DELETE /orders/:id"
+name: Shop
+
+# Bound for the whole application.
+middleware: [RequestIdMiddleware]
+interceptors: [LoggingInterceptor]
+pipes: [ValidationPipe]
+filters: [HttpExceptionFilter]
+
+modules:
+  - name: AppModule
+    imports: [DatabaseModule, AuthModule, OrdersModule]
+
+  - name: AuthModule
+    global: true
+    exports: [AuthService]
+    providers:
+      - { name: AuthService, injects: [TokenService] }
+      - TokenService
+
+  - name: OrdersModule
+    imports: [DatabaseModule]
+    controllers:
+      - name: OrdersController
+        path: orders
+        injects: [OrdersService]
+        guards: [AuthGuard]
+        routes:
+          - { method: GET, handler: findAll }
+          - { method: GET, path: ":id", handler: findOne, pipes: [ParseIntPipe] }
+          - { method: POST, handler: create, interceptors: [AuditInterceptor] }
+          - { method: PATCH, path: ":id", handler: update, pipes: [ParseIntPipe] }
+          - { method: DELETE, path: ":id", handler: remove, guards: [RolesGuard], pipes: [ParseIntPipe], filters: [OrderLockedFilter] }
+    providers:
+      - { name: OrdersService, injects: [OrdersRepository, PaymentGateway, AuthService] }
+      - { name: OrdersRepository, injects: [DATABASE] }
+      # { provide: PaymentGateway, useExisting: StripeGateway }
+      - { name: PaymentGateway, kind: alias, injects: [StripeGateway] }
+      - StripeGateway
+
+  - name: DatabaseModule
+    dynamic: true   # imported as DatabaseModule.forRoot(...)
+    exports: [DATABASE]
+    providers:
+      - { name: DATABASE, kind: factory, injects: [DATABASE_OPTIONS] }
+      - { name: DATABASE_OPTIONS, kind: value }

@@ -1,0 +1,30 @@
+# The Cats application from the NestJS documentation, as an application model.
+# Draw it with: npm run nest:figma -- examples/nestjs/cats.model.yaml --route "POST /cats"
+name: Cats
+
+# Bound for the whole application.
+middleware: [LoggerMiddleware]
+interceptors: [LoggingInterceptor]
+pipes: [ValidationPipe]
+filters: [HttpExceptionFilter]
+
+modules:
+  - name: AppModule
+    imports: [CatsModule]
+    controllers:
+      - name: AppController
+        routes:
+          - { method: GET, path: health, handler: check }
+
+  - name: CatsModule
+    controllers:
+      - name: CatsController
+        path: cats
+        injects: [CatsService]
+        routes:
+          - { method: GET, handler: findAll }
+          - { method: GET, path: ":id", handler: findOne, pipes: [ParseIntPipe] }
+          - { method: POST, handler: create, guards: [AuthGuard] }
+    providers:
+      - { name: CatsService, injects: [CatsRepository] }
+      - CatsRepository
