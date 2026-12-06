@@ -1,7 +1,10 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { NestModelError, parseNestApp } from "../src/core/nest/model";
+import { appGraph, impliedEdges } from "../src/core/nest/graph";
 import { type InstanceNode, type SceneNode, appScene, columns, findRoute, joinPath, pipeline } from "../src/core/nest/scene";
+import { roundedPath } from "../src/web/nest/path";
+import { DIM, sizer } from "../src/web/nest/sizes";
 
 const cats = parseNestApp(readFileSync(new URL("../examples/nestjs/cats.model.yaml", import.meta.url), "utf8"));
 
@@ -287,6 +290,97 @@ modules:
     const shared = appScene(app);
     expect(named(instances(shared.children), "Provider reference")).toHaveLength(1);
     expect(shared.edges.filter((e) => e.to === "reference:M>LoggerModule.Logger").map((e) => e.from)).toEqual(["provider:M.A", "provider:M.B"]);
+  });
+});
+
+describe("the application as a graph to explore", () => {
+  const shop = parseNestApp(readFileSync(new URL("../examples/nestjs/shop.model.yaml", import.meta.url), "utf8"));
+  const graph = appGraph(shop);
+
+  it("gives each module its card, its members and what a folded module says about them", () => {
+    const orders = graph.modules.find((m) => m.name === "OrdersModule");
+    expect(orders?.node).toEqual({ type: "instance", id: "module:OrdersModule", component: "Module", variant: { Type: "Standard" }, text: { Name: "OrdersModule" } });
+    expect(orders?.counts).toEqual({ controllers: 1, routes: 5, providers: 4, references: 2 });
+    expect(orders?.members.map((m) => [m.kind, m.node.text?.Name, m.injects.length])).toEqual([
+      ["controller", "OrdersController", 1],
+      ["provider", "OrdersService", 3],
+      ["provider", "OrdersRepository", 1],
+      ["provider", "PaymentGateway", 1],
+      ["provider", "StripeGateway", 0],
+      ["reference", "AuthService", 0],
+      ["reference", "DATABASE", 0],
+    ]);
+    // Nothing a member injects is outside its own module.
+    for (const m of graph.modules) {
+      const ids = new Set(m.members.map((member) => member.id));
+      for (const member of m.members) for (const injected of member.injects) expect(ids.has(injected)).toBe(true);
+    }
+  });
+
+  it("marks the import that a longer path already implies", () => {
+    expect(graph.imports).toEqual([
+      { from: "module:AppModule", to: "module:DatabaseModule", implied: true },
+      { from: "module:AppModule", to: "module:AuthModule", implied: false },
+      { from: "module:AppModule", to: "module:OrdersModule", implied: false },
+      { from: "module:OrdersModule", to: "module:DatabaseModule", implied: false },
+    ]);
+  });
+
+  it("keeps everything reachable when it drops implied edges, in a cycle too", () => {
+    const edges = [
+      { from: "a", to: "b" },
+      { from: "b", to: "a" },
+      { from: "a", to: "c" },
+      { from: "b", to: "c" },
+    ];
+    const implied = impliedEdges(edges);
+    expect(implied.filter(Boolean)).toHaveLength(1);
+    const kept = edges.filter((_, i) => !implied[i]);
+    expect(kept.some((e) => e.to === "c")).toBe(true);
+    expect(impliedEdges([{ from: "a", to: "b" }, { from: "b", to: "c" }])).toEqual([false, false]);
+  });
+});
+
+describe("the viewer's card sizes and edge paths", () => {
+  const shop = parseNestApp(readFileSync(new URL("../examples/nestjs/shop.model.yaml", import.meta.url), "utf8"));
+  const orders = appGraph(shop).modules.find((m) => m.name === "OrdersModule");
+  // Every letter is 7 pixels wide, so the sizes below can be worked out by hand.
+  const sizes = sizer((text) => text.length * 7);
+  const member = (name: string) => {
+    const found = orders?.members.find((m) => m.node.text?.Name === name);
+    if (!found) throw new Error(`no member ${name}`);
+    return found;
+  };
+
+  it("sizes a card from its text alone, before anything is drawn", () => {
+    expect(sizes.member(member("OrdersService"), false)).toEqual({ width: 12 + 16 + 8 + (13 * 7 + 1) + 8 + (6 + 5 * 7 + 1 + 3 + 6) + 12 + 3, height: DIM.card });
+    // A reference is as tall as a provider, so the two line up in a column.
+    expect(sizes.member(member("AuthService"), false).height).toBe(DIM.card);
+  });
+
+  it("makes an unfolded controller as tall as its routes and as wide as its widest row", () => {
+    const controller = member("OrdersController");
+    const folded = sizes.member(controller, false);
+    const open = sizes.member(controller, true);
+    expect(folded.height).toBe(DIM.controllerHeader + DIM.border);
+    expect(open.height).toBe(DIM.controllerHeader + DIM.routesPad * 2 + DIM.routeRow * 5 + DIM.border);
+    // The DELETE route carries three badges, so it is the widest thing in the card.
+    expect(open.width).toBeGreaterThan(folded.width);
+  });
+
+  it("gives a folded module room for its name, its type and its counts", () => {
+    const [app, auth] = appGraph(shop).modules;
+    if (!app || !auth) throw new Error("the Shop example lost its modules");
+    expect(sizes.moduleHeader(app)).toEqual({ width: DIM.moduleMinWidth, height: DIM.moduleHeader + DIM.border });
+    expect(sizes.moduleHeader(auth).width).toBeGreaterThan(DIM.moduleMinWidth);
+  });
+
+  it("rounds the corners of a route and leaves a straight one alone", () => {
+    expect(roundedPath([{ x: 0, y: 0 }, { x: 100, y: 0 }])).toBe("M0,0 L100,0");
+    expect(roundedPath([{ x: 0, y: 0 }, { x: 50, y: 0 }, { x: 50, y: 40 }], 6)).toBe("M0,0 L44,0 Q50,0 50,6 L50,40");
+    // A corner too close to its neighbours gets a smaller radius, never an overshoot.
+    expect(roundedPath([{ x: 0, y: 0 }, { x: 4, y: 0 }, { x: 4, y: 40 }], 6)).toBe("M0,0 L2,0 Q4,0 4,2 L4,40");
+    expect(roundedPath([{ x: 0, y: 0 }])).toBe("");
   });
 });
 

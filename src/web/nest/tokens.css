@@ -1,0 +1,102 @@
+/*
+ * The design tokens of the NestJS design system, copied from the Figma file's variables
+ * (collections Color and Size, modes Light and Dark) on 2026-12-07. Change them in
+ * Figma first, then here. See docs/nestjs-visualizations.md.
+ */
+:root {
+  --nest-module-bg: #f5f3ff;
+  --nest-module-border: #8b5cf6;
+  --nest-module-fg: #6d28d9;
+  --nest-controller-bg: #eff6ff;
+  --nest-controller-border: #3b82f6;
+  --nest-controller-fg: #1d4ed8;
+  --nest-provider-bg: #ecfdf5;
+  --nest-provider-border: #10b981;
+  --nest-provider-fg: #047857;
+  --nest-guard-bg: #fffbeb;
+  --nest-guard-border: #f59e0b;
+  --nest-guard-fg: #b45309;
+  --nest-interceptor-bg: #ecfeff;
+  --nest-interceptor-border: #06b6d4;
+  --nest-interceptor-fg: #0e7490;
+  --nest-pipe-bg: #fdf2f8;
+  --nest-pipe-border: #ec4899;
+  --nest-pipe-fg: #be185d;
+  --nest-filter-bg: #fef2f2;
+  --nest-filter-border: #ef4444;
+  --nest-filter-fg: #b91c1c;
+  --nest-decorator-bg: #f7fee7;
+  --nest-decorator-border: #84cc16;
+  --nest-decorator-fg: #4d7c0f;
+  --nest-middleware-bg: #f1f5f9;
+  --nest-middleware-border: #64748b;
+  --nest-middleware-fg: #334155;
+  --nest-surface-canvas: #f8fafc;
+  --nest-surface-card: #ffffff;
+  --nest-surface-inverse: #0f172a;
+  --nest-text-primary: #0f172a;
+  --nest-text-secondary: #475569;
+  --nest-text-inverse: #ffffff;
+  --nest-border-default: #e2e8f0;
+  --nest-edge-default: #64748b;
+  --nest-edge-strong: #0f172a;
+
+  --nest-space-2: 2px;
+  --nest-space-4: 4px;
+  --nest-space-6: 6px;
+  --nest-space-8: 8px;
+  --nest-space-12: 12px;
+  --nest-space-16: 16px;
+  --nest-space-24: 24px;
+  --nest-space-48: 48px;
+  --nest-radius-4: 4px;
+  --nest-radius-6: 6px;
+  --nest-radius-8: 8px;
+  --nest-radius-12: 12px;
+  --nest-radius-full: 999px;
+
+  /* Text styles: Label/Name, Label/Kind, Label/Small, Code/Name, Code/Small. */
+  --nest-font-sans: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --nest-font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --nest-module-bg: #2e1065;
+    --nest-module-border: #a78bfa;
+    --nest-module-fg: #c4b5fd;
+    --nest-controller-bg: #172554;
+    --nest-controller-border: #60a5fa;
+    --nest-controller-fg: #93c5fd;
+    --nest-provider-bg: #022c22;
+    --nest-provider-border: #34d399;
+    --nest-provider-fg: #6ee7b7;
+    --nest-guard-bg: #451a03;
+    --nest-guard-border: #fbbf24;
+    --nest-guard-fg: #fcd34d;
+    --nest-interceptor-bg: #083344;
+    --nest-interceptor-border: #22d3ee;
+    --nest-interceptor-fg: #67e8f9;
+    --nest-pipe-bg: #500724;
+    --nest-pipe-border: #f472b6;
+    --nest-pipe-fg: #f9a8d4;
+    --nest-filter-bg: #450a0a;
+    --nest-filter-border: #f87171;
+    --nest-filter-fg: #fca5a5;
+    --nest-decorator-bg: #1a2e05;
+    --nest-decorator-border: #a3e635;
+    --nest-decorator-fg: #bef264;
+    --nest-middleware-bg: #1e293b;
+    --nest-middleware-border: #94a3b8;
+    --nest-middleware-fg: #cbd5e1;
+    --nest-surface-canvas: #020617;
+    --nest-surface-card: #0f172a;
+    --nest-surface-inverse: #f8fafc;
+    --nest-text-primary: #f8fafc;
+    --nest-text-secondary: #94a3b8;
+    --nest-text-inverse: #0f172a;
+    --nest-border-default: #334155;
+    --nest-edge-default: #94a3b8;
+    --nest-edge-strong: #f8fafc;
+  }
+}

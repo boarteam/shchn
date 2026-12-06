@@ -4,6 +4,8 @@ shchn draws one kind of picture today: entities and their relations, laid out wi
 
 Decided before drafting: **the drawings come before the libraries**, so a library is chosen because it can draw what was designed, and the designs are not bent to fit whatever library is easiest. The catalogue of features is the NestJS docs navigation as of 2026-12-06 (phase 0). Each feature's "visualization" is assumed to be **its mark on an application diagram**, for example a guard shown as a badge on a route. Phase 1's first box confirms or replaces that assumption.
 
+Decided on 2026-12-06, after the largest of our applications was read into a model (the user's call): **nobody needs the whole picture with all its detail.** An application is shown folded and unfolded on demand, on the principle of C4's levels of detail but with our own look. So real applications are drawn by a dynamic viewer, chosen for performance and flexibility, and **Figma stays the place where the design system is worked on**, not where applications are drawn. A target application's data stays in its own project, in a `.shchn/` folder beside its `nest-cli.json`. This repository and the design file are public, so nothing about a private application goes into either.
+
 | Document | Why it matters here |
 |---|---|
 | [`nav-items.ts` in nestjs/docs.nestjs.com](https://github.com/nestjs/docs.nestjs.com/blob/master/src/app/shared/nav/nav-items.ts) | **Where the catalogue came from.** Re-read it before phase 5, because it keeps changing: Application, Data, HTTP, Observability, Reliability, MCP and AI are all sections of their own now |
@@ -13,7 +15,8 @@ Decided before drafting: **the drawings come before the libraries**, so a librar
 | [src/web/diagramLayout.ts](../../src/web/diagramLayout.ts) | **The only diagram code in shchn today**: dagre layout, card sizes estimated from monospace text. Phase 2 decides whether Nest views build on it or replace it |
 | [development.md](../development.md) | **The checks every implementation box must pass**: `npm test`, `npm run typecheck`, `npm run web:build` |
 | [nestjs-visualizations.md](../nestjs-visualizations.md) (started 2026-12-06) | **The heir.** Every drawing decision lands there as it is made, not in a sweep at the end. It already holds the application model, the mapping table and how a picture is built |
-| `docs/decisions/nestjs-visualizations.md` (started in phase 2) | **The reasoning** behind libraries, data source and where the views live. Read it before reopening any of them |
+| [decisions/nestjs-visualizations.md](../decisions/nestjs-visualizations.md) (started 2026-12-07) | **The reasoning** behind React Flow and ELK, folding, references and where models live, with what was measured. Read it before reopening any of them |
+| The project's private notes (a separate, private repository; not linked from here) | **Where everything about real applications lives**: which ones are the references, their sizes, what extraction found in them, and which features each uses. This repository and the design file are public, so this plan names and describes none of them |
 
 ## Status
 
@@ -21,13 +24,13 @@ Decided before drafting: **the drawings come before the libraries**, so a librar
 |---|---|---|---|
 | ✅ | 0 | Catalogue NestJS features | **Done 2026-12-06.** 138 features in 17 groups, taken from the docs navigation. The catalogue is phase 5's coverage table |
 | 🟡 | 1 | Design the core building blocks | **First draft done 2026-12-06, waiting for review.** All nine blocks exist as Figma components. A picture is now built from an application model by a mapping and a builder, tried on two examples. Open: the definition of "a visualization", how an exported provider is marked, and the link between the two views |
-| ⬜ | 2 | Choose the frontend libraries | Not started, **gated on 1** |
-| ⬜ | 3 | Work out how a whole application is drawn | Not started, gated on 2 |
+| 🟢 | 2 | Choose the frontend libraries | **Chosen 2026-12-07: React Flow for the canvas, ELK for layout, on a second page of the web app.** Built and measured on a real application of the design size. Left: an invented application of that size, so the measurements can be repeated by anyone |
+| 🟡 | 3 | Work out how a whole application is drawn | **A first viewer works, 2026-12-07**: the module map, a module's inside, a controller's routes and a route's request view, each opened by a click. Nest's own graph is the data source. Open: the reference applications, the extractor's review, the folded forms in Figma, what is hidden by default |
 | ⬜ | 4 | Design the features our applications use, as a design system | Not started, gated on 3. Its inventory box can run at any time |
 | ⬜ | 5 | Visualize the rest of the catalogue, by popularity | Not started, **gated on 4** |
 | ⬜ | 6 | Make it known to the people who already use NestJS graph tools | Not started, gated on 5. The list of tools, and so of where the audience is, was saved 2026-12-06 |
 
-**Sequencing.** 1 → 2 is the order on purpose: libraries chosen before the drawings exist decide the drawings. 4 must close before 5 starts. Every feature drawn before the design system's tokens and components exist will have to be redrawn once they do, and phase 5 has over a hundred of them. The inventory in phase 4 only reads code and draws nothing, so it can start any time.
+**Sequencing.** 1 → 2 is the order on purpose: libraries chosen before the drawings exist decide the drawings. 4 must close before 5 starts. Every feature drawn before the design system's tokens and components exist will have to be redrawn once they do, and phase 5 has over a hundred of them. The inventory in phase 4 only reads code and draws nothing, so it can start any time. Phases 2 and 3 were started on 2026-12-06 with phase 1 still in review, at the user's direction: the first draft and a real application's model were enough to know what a library has to draw.
 
 ## Phase 1 — Design the core building blocks 🟡
 
@@ -53,38 +56,67 @@ Decided before drafting: **the drawings come before the libraries**, so a librar
   - [x] ⭐ **Writing the mapping found the holes in the design.** The three open boxes under the structure view came from mapping a model that the hand-drawn example never had to face. Map each new concept before calling its drawing done
   - [x] **Columns are ordered to cut crossings, 2026-12-06**: within a column, things follow the order of whatever depends on them. It removed a crossing between a reference and a provider and left the Cats picture unchanged
   - [x] ⚠️ **The builder doesn't route edges.** It lays nodes out in rows and columns and draws each edge as one curve. An edge that skips a column crosses the cards in between: in Shop, the import `AppModule` → `DatabaseModule` runs across `OrdersModule`. Routing is a layout engine's job, so it is phase 2's: see the box there
-  - [ ] Build pictures in a file other than the design file, which is where pictures of private applications belong. It needs the components published as a team library and imported by key, and the variables and text styles the same way
+  - [x] ~~Build pictures in a file other than the design file~~ **Dropped 2026-12-06**: real applications are not drawn in Figma any more (the decision at the top). The builder stays, for examples and for trying a new component on a model
 - [ ] Start `docs/nestjs-visualizations.md` with one section per block: its mark, its edges, and what it deliberately leaves out
   - [x] **Started 2026-12-06** with what is settled: the two views, the application model, the mapping table, how a picture is built, and what is not drawn yet. The sections per block wait for the review
 
-## Phase 2 — Choose the frontend libraries ⬜
+## Phase 2 — Choose the frontend libraries 🟢
 
-This phase makes choices, so its outcome is recorded in the decision log, not here. The web app today is React 19 and Vite 8, with dagre for layout and plain SVG and HTML for drawing.
+This phase makes choices, so its outcome is recorded in the decision log, not here. The web app today is React 19 and Vite 8, with dagre for layout and plain SVG and HTML for drawing. The criteria are the user's: **performance and flexibility**.
 
-- [ ] Decide where the Nest views live: as a new view in shchn's web app (`src/web`), or as a separate app that shares only the drawing code. shchn turns text into an entity model, while a Nest viewer reads code into an architecture graph, so the drawing code is the only certain overlap
-- [ ] List what phase 1's drawings demand from a library: nesting (providers inside modules), edges routed around nodes, edge anchors on rows (routes, constructor parameters), pan and zoom, a stepped or animated request view, and SVG/PNG export
-  - ℹ️ The Shop picture (phase 1) is the test case for edge routing: its import `AppModule` → `DatabaseModule` skips a column of modules. Whichever layout engine is chosen should also give the Figma builder its positions and edge routes, so pictures and the frontend are laid out by the same code
-- [ ] Find the size to design for: count `@Module`, `@Controller` and `@Injectable` across our 31 Nest applications, and take the largest one as the load test
-- [ ] Try the shortlist on phase 1's example and on a graph of that size. Rendering candidates to start from: React Flow (xyflow), plain SVG as today, Cytoscape.js. Layout candidates: dagre (current), ELK (elkjs), d3-hierarchy and d3-force
-  - ℹ️ Both open-source viewers chose a node canvas plus a layered layout: nestjs-graph-studio uses React Flow with dagre (compound clustering to group a module's members), nest-graph-inspector uses Vue Flow with ELK. Start the trial from those two pairings
-- [ ] Record the choice and the runners-up, with what ruled each out, in `docs/decisions/nestjs-visualizations.md`. Then add the packages
+🔑 **Folding changes what performance means.** The viewer never shows a whole application at full detail, so the load is not the application's size but what is open at once. The default view of an application of the size below is about 80 folded modules. Everything open at once is over 400 nodes and 600 edges, on a canvas of roughly 17,000 by 11,000 pixels that nobody will read. At that scale every candidate draws fast enough, so the choice turns on flexibility: our own components as nodes, nesting, edges that follow computed routes, and motion when something unfolds.
 
-## Phase 3 — Work out how a whole application is drawn ⬜
+- [x] **The size to design for, set 2026-12-06** from the largest of our applications, rounded: 80 modules, 50 controllers with 200 routes, 150 providers and as many references, 300 imports and 350 injections. The biggest module has about 30 members and most have only a few. One module imports about half of the others. The exact figures stay in the private notes
+- [x] **Two layout engines timed on a real graph of that size, 2026-12-06** (Node 22, the median of five runs, card sizes estimated from text; ELK is elkjs 0.12.2, dagre is the 3.1.3 already in the repo):
 
-This is the first phase that touches real code, so it also has to decide where an application's graph comes from. There are 31 Nest applications on the author's machine (found by `nest-cli.json`, archives excluded).
+  | View | ELK, layered | dagre |
+  |---|---|---|
+  | Module map with all imports | 283 ms, about 2,700 crossings | 372 ms, about 3,800 crossings |
+  | Module map with implied imports hidden | 122 ms, about 170 crossings | 117 ms, about 200 crossings |
+  | The inside of one module, the slowest | 67 ms | 38 ms |
+  | The inside of every module, one by one | 519 ms | 185 ms |
+  | Three times the map | 703 ms | 1,334 ms |
 
-- [ ] 🔴 **Choose 2–3 reference applications** (the user's call): one small, one large, and one with GraphQL, WebSockets or microservices if any of ours has them. Record them here
-- [ ] Try the three ways of getting an application's graph on the smallest reference app. Each has to produce the application model that phase 1 defined ([`src/core/nest/model.ts`](../../src/core/nest/model.ts)), so what it can't fill in shows up as a missing field, and the pictures need no other change:
-  - [ ] **Nest's own graph.** Create the app with `{ snapshot: true, preview: true }` and read `SerializedGraph` from `@nestjs/core`. Preview mode builds the graph without instantiating providers or controllers (checked in Nest's source, 2026-12-06), so no database is needed. ⚠️ The app's dependencies still have to be installed, and its modules still have to import cleanly Before writing an exporter, try `npx nest-graph-inspector export`: it already boots an app in preview mode and writes the graph as `nest-graph.json`
-  - [ ] **Static analysis.** Read decorators and constructor parameters with the TypeScript compiler API. The app is never booted, but dynamic modules (`forRootAsync`) and factory providers resolve only at runtime
-  - [ ] **LLM extraction.** Use shchn's existing path (code → Claude → model) with a schema shaped for Nest. It is the cheapest to try and the least exact
-- [ ] Decide what a whole app looks like at a glance: a module map first, then drill into a module. Decide what is hidden by default, such as framework modules (`ConfigModule`, `TypeOrmModule`) and global providers
-- [ ] Draw the smallest reference app end to end, both views, with phase 2's libraries. Then show it to the user and ask them to find a given route's guards without opening the code
+  Both are fast enough. ELK crosses fewer edges and makes a more compact map (a little less tall), and it routes edges at right angles from ports. dagre is quicker on small graphs and already a dependency
+  - [x] 🔑 **Hide the imports that a longer path already implies.** A imports B and C, and B imports C: the line from A to C says nothing new. More than half of the imports are of this kind, and hiding them takes away over nine crossings in ten on the map. A selected module shows all of its imports. ⚠️ With import cycles the implied edges have to be dropped one at a time, each checked against what is left; dropping every edge that has another path at once cut modules off (`impliedEdges` in `src/core/nest/graph.ts`)
+  - [x] 🔑 **Layout is done module by module, because no edge crosses a module's border.** That follows from phase 1's reference rule. A module's inside is laid out alone and can be kept; the map is laid out from the modules' sizes. Unfolding a module lays out that module and the map again, not the application, and no engine needs to support nested graphs
+- [x] **The viewer lives in shchn's web app, as a second page, decided 2026-12-07** (the user's call). `nest.html` beside `index.html`: it shares React, the model and the mapping, keeps React Flow and ELK out of the first page's bundle, and has a content security policy of its own, with no API in it
+- [x] **What the viewer demands from a library, rewritten for folding 2026-12-06**: our own React components as nodes, so the design system is built once as components with the Figma names and properties; nesting (members inside a module); folding and unfolding in place, with the picture moving to its new layout, not jumping; edges drawn along the routes the layout engine computed; edge anchors on rows (a route to its request view); pan, zoom and fit; only what is on screen rendered; selected, dimmed and hover states; SVG or PNG export
+- [x] **React Flow and ELK chosen 2026-12-07** (the user's call, on the recommendation), then built and measured on a real application of the design size, production build:
+
+  | | |
+  |---|---|
+  | First picture, the folded map | placed in about 0.4 s, engine start included; drawn in 20 ms |
+  | Unfolding a module | placed in 130 to 220 ms, drawn in 17 ms, at rest 0.45 s after the click, 64 frames a second while it moves |
+  | Everything unfolded, 420 cards | placed in about 0.5 s, drawn in 60 ms, 46 frames a second |
+  | The page | 286 kB of script (99 kB gzipped), plus ELK's 1.6 MB worker |
+
+  The demand was an unfold under 150 ms. Placing meets it for most modules and the whole click-to-rest does not, because the move is given 280 ms on purpose. The choice, the runners-up and what ruled each out are in the [decision log](../decisions/nestjs-visualizations.md)
+  - [x] ⚠️ **Moving the cards through React was too slow**: a state change per frame cost 15 ms a frame, 28 frames a second. Now a change is drawn once and the browser slides each card from where it was. React Flow's own example of this is paid; ours is in `NestView.tsx`
+  - [x] ⚠️ **The development server is no place to measure**: Vite serves ELK's worker with a source map, 10 MB against 1.6, and the first layout took 3 s against 0.4. Measure on `npm run web:build` and `npm run web:preview`
+  - [x] ℹ️ Rendering only what is on screen (`onlyRenderVisibleElements`) stays on: with everything unfolded the move ran at 46 frames a second with it and 21 without
+  - [ ] The frame rate while panning and zooming could not be measured by a script. The page shows it after each move of the view; read it on a real application with a hand on the mouse
+  - [ ] Write a generator for an invented application of the design size and shape. The real model stays in its own project, so tests, these measurements and anyone outside need a stand-in they can run
+  - ℹ️ Not tried: our own SVG renderer. React Flow met every demand, so there was nothing for it to win. Ruled out before: canvas and WebGL renderers (Cytoscape.js, Sigma, G6, PixiJS), tldraw, d3-hierarchy and d3-force
+
+## Phase 3 — Work out how a whole application is drawn 🟡
+
+How was settled on 2026-12-06: folded by default, unfolded on demand. This phase settles the levels, what is hidden, and where an application's model comes from. There are 31 Nest applications on the author's machine (found by `nest-cli.json`, archives excluded).
+
+- [ ] 🔴 **Choose 2–3 reference applications** (the user's call): one small, one large, and one with GraphQL, WebSockets or microservices if any of ours has them. ⚠️ The choice is recorded in the private notes, not here: this plan names no application
+- [x] **Nest's own graph works as the data source, tried 2026-12-06** on a real package that holds several applications, in a fork of this session. The extractor loads the root module under the application's own packages, creates the application context in preview mode, and reads Nest's container and the decorators' metadata. Middleware comes from calling each module's `configure()` with a consumer that only records. Every model loads and maps without an error, and one controller was checked by hand against its source. The models sit in the application's own `.shchn/` folder, beside a `config.yaml` that lists its applications
+  - [ ] Review the extractor (`tools/nest-extract.cjs`, committed 2026-12-07 as it came from the fork: it parses, and was checked only for names that must not be public). Then give it a command, tests and a place in the docs. It is CommonJS on purpose: it has to run under the target's packages
+  - [ ] ⚠️ **Fit the model to what a real application needs.** Extraction showed what the model can't say yet; the findings themselves are in the private notes. Nest can hold one module several times, when it is imported both bare and configured, and the model has one entry per name. Where a codebase registers controllers through `forRoot()`-style factories, nearly every module is dynamic, so a dashed border for dynamic would dash everything. Modules from libraries are in the model by name only, so whatever is injected from them resolves to nothing. And features beyond the core blocks have no place in the model until phase 4 designs them
+  - [ ] Static analysis (the TypeScript compiler API) and LLM extraction (shchn's own code → Claude → model path) are untried. Try them only for an application that can't be loaded under Node
+- [x] **The levels, as first built 2026-12-07**: the applications of a package (a list to choose from), one application's module map, the inside of a module, a controller's routes, one route's request view. A folded module shows how many controllers and providers it has; a folded controller, how many routes. Each level opens in place by a click, and the module that was clicked stays where it is on screen while the rest moves
+- [ ] Decide what is hidden by default: imports that a longer path implies (phase 2), modules that come from libraries, and the edges every global module would otherwise have
+- [ ] **Bring the folded forms into Figma.** The viewer draws them in code first: a module without its content with its counts, a controller without its routes with its count, the chevron. Design them there, with the selected, dimmed and hover states the viewer also made up
+- [ ] Show a reference application to the user in the viewer, and ask them to find a given route's guards without opening the code
 - [ ] Record the data source and why in the decision log
 
 ## Phase 4 — Design the features our applications use, as a design system ⬜
 
-- [ ] Inventory which catalogue features each of our 31 applications uses, from the `@nestjs/*` packages in `package.json` and from decorators in the source (`@UseGuards`, `@WebSocketGateway`, `@Cron`, `@Processor`, `@Resolver`, `@MessagePattern` and others). Put the result in a features × applications table. This box can run at any time
+- [ ] Inventory which catalogue features each of our applications uses, from the `@nestjs/*` packages in `package.json` and from decorators in the source (`@UseGuards`, `@WebSocketGateway`, `@Cron`, `@Processor`, `@Resolver`, `@MessagePattern` and others). ⚠️ The features × applications table is built in the private notes, because it describes private applications. What comes back here is only the list of features to design, ordered by how many applications use each. This box can run at any time
 - [ ] Draw each feature in use with phase 1's vocabulary, most used first. Note every feature that needs a new kind of mark rather than a variant of an existing one
 - [ ] Extract the design system:
   - [ ] tokens: a colour per concept family, and a line style per edge kind (injection, import, request flow, message)
@@ -152,12 +184,14 @@ This is the first phase that touches real code, so it also has to decide where a
 
 ## Decisions this forces
 
-**Reading the graph may need a Node side.** On 2026-11-13 the web app was settled as browser-only, with no server. If phase 3 picks Nest's own graph, the app has to be booted under Node with its dependencies installed, so the graph would come from a CLI step (for example a `./shchn` command that writes a graph file the web app opens) rather than from the browser. Static analysis with the TypeScript compiler API can run in the browser. Settle this together with the data source, not after it.
+**The viewer reaches a model in another project through the local server, for now.** The web app is browser-only, with no server of its own. So the development and preview servers serve the folder named in `SHCHN_NEST_DIR`, and the built page takes a model file by hand. A command run inside the target project, which starts the viewer on that project's models, would be the finished form; decide it with the extractor's command.
 
 **The model and the mapping sit in `src/core/nest/` before phase 2 has decided where the Nest views live.** They are platform-neutral, which is what `src/core` is for, and the Figma builder needed them now. If phase 2 puts the views in a separate app, this folder moves with them.
+
+**ELK's licence is EPL-2.0 (or GPL-3.0), not MIT.** Depending on it doesn't change shchn's own licence, but it would be the first dependency here that isn't permissive, and it adds about 1.6 MB that has to load on demand. If the trial picks it, pick it knowingly.
 
 **Fixture applications are code to maintain.** By the end of phase 5, `examples/nestjs/` may hold dozens of small Nest apps, each with dependencies that move with Nest. Decide before the first one whether they are pinned and frozen or kept current.
 
 ## Deliberately out of scope
 
-**Editing an application from its diagram.** The views are read-only, and generating or changing Nest code would be another project. **Other frameworks**, such as plain Express, Fastify or Hono apps: the design may carry over, but this plan does not test that. **The entity diagram and the speech pipeline** stay as they are.
+**Drawing real applications in Figma.** Figma holds the design system and its examples; applications are shown by the viewer. **Editing an application from its diagram.** The views are read-only, and generating or changing Nest code would be another project. **Other frameworks**, such as plain Express, Fastify or Hono apps: the design may carry over, but this plan does not test that. **The entity diagram and the speech pipeline** stay as they are.

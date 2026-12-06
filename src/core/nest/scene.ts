@@ -257,70 +257,83 @@ function reachable(app: NestApp, m: NestModule): NestModule[] {
   return result;
 }
 
-function structure(app: NestApp, notes: string[]): { node: SceneNode; edges: SceneEdge[] } {
-  const edges: SceneEdge[] = [];
-  const byName = new Map(app.modules.map((m) => [m.name, m]));
+/** One thing inside a module: a controller, a provider, or a reference to a provider of another module. */
+export interface ModuleMember {
+  kind: "controller" | "provider" | "reference";
+  /** The component that draws it. */
+  node: InstanceNode;
+  /** Ids of the members of the same module that it injects. */
+  injects: string[];
+  /** The earliest column it may take: providers start one in, so controllers keep the first column. */
+  base: number;
+}
 
+/**
+ * A module's members by id: its controllers, its providers, then its references.
+ * A provider injected from another module becomes a reference here, so that no injection
+ * leaves the module; there is one reference per provider, however many members inject it.
+ */
+export function moduleMembers(app: NestApp, m: NestModule, notes: string[] = []): Map<string, ModuleMember> {
+  const members = new Map<string, ModuleMember>();
+  const references = new Map<string, ModuleMember>();
+  const providerBase = m.controllers.length > 0 ? 1 : 0;
+  const resolve = (owner: string, tokens: string[]): string[] => {
+    const local: string[] = [];
+    for (const token of tokens) {
+      const own = m.providers.find((p) => p.name === token);
+      if (own) {
+        local.push(providerId(m, own));
+        continue;
+      }
+      const home = reachable(app, m).find((x) => x.providers.some((p) => p.name === token));
+      if (home) {
+        const id = `reference:${m.name}>${home.name}.${token}`;
+        if (!references.has(id)) {
+          const node: InstanceNode = { type: "instance", id, component: "Provider reference", text: { Name: token, Module: home.name } };
+          references.set(id, { kind: "reference", node, injects: [], base: providerBase });
+        }
+        local.push(id);
+      } else notes.push(`${owner} injects ${token}, which no module it can reach provides in the model: not drawn.`);
+    }
+    return local;
+  };
+  for (const c of m.controllers) members.set(controllerId(m, c), { kind: "controller", node: controllerNode(m, c), injects: resolve(c.name, c.injects), base: 0 });
+  for (const p of m.providers) members.set(providerId(m, p), { kind: "provider", node: providerNode(m, p), injects: resolve(p.name, p.injects), base: providerBase });
+  // References go last, so in a column they sit below the module's own providers.
+  for (const [id, reference] of references) members.set(id, reference);
+  return members;
+}
+
+/** The module's own card, without what is inside it. */
+export function moduleCard(m: NestModule, notes: string[] = []): InstanceNode {
+  if (m.global && m.dynamic) notes.push(`${m.name} is both global and dynamic. The Module component shows one of the two, so it is drawn as Global.`);
+  return { type: "instance", id: moduleId(m.name), component: "Module", variant: { Type: moduleType(m) }, text: { Name: m.name } };
+}
+
+/** The imports between the modules of the model, as edges; an import of a module the model lacks becomes a note. */
+export function importEdges(app: NestApp, notes: string[] = []): SceneEdge[] {
+  const known = new Set(app.modules.map((m) => m.name));
+  const edges: SceneEdge[] = [];
   for (const m of app.modules) {
     for (const imported of m.imports) {
-      if (byName.has(imported)) edges.push({ kind: "Import", from: moduleId(m.name), to: moduleId(imported) });
+      if (known.has(imported)) edges.push({ kind: "Import", from: moduleId(m.name), to: moduleId(imported) });
       else notes.push(`${m.name} imports ${imported}, which is not in the model: not drawn.`);
     }
   }
+  return edges;
+}
+
+function structure(app: NestApp, notes: string[]): { node: SceneNode; edges: SceneEdge[] } {
+  const edges = importEdges(app, notes);
+  const byName = new Map(app.modules.map((m) => [m.name, m]));
 
   const moduleNode = (m: NestModule): InstanceNode => {
-    if (m.global && m.dynamic) notes.push(`${m.name} is both global and dynamic. The Module component shows one of the two, so it is drawn as Global.`);
-    /** Each member's id, and the ids of what it injects from this module. */
-    const members = new Map<string, { node: InstanceNode; local: string[]; base: number }>();
-    // Providers start one column in, so controllers keep the first column to themselves.
-    const providerBase = m.controllers.length > 0 ? 1 : 0;
-    /**
-     * A provider injected from another module is drawn here, as a reference, so that no edge
-     * leaves the module. One reference per provider, however many members inject it.
-     */
-    const references = new Map<string, { node: InstanceNode; local: string[]; base: number }>();
-    const resolve = (owner: string, ownerId: string, tokens: string[]): string[] => {
-      const local: string[] = [];
-      for (const token of tokens) {
-        const own = m.providers.find((p) => p.name === token);
-        if (own) {
-          local.push(providerId(m, own));
-          edges.push({ kind: "Injection", from: ownerId, to: providerId(m, own) });
-          continue;
-        }
-        const home = reachable(app, m).find((x) => x.providers.some((p) => p.name === token));
-        if (home) {
-          const id = `reference:${m.name}>${home.name}.${token}`;
-          if (!references.has(id)) {
-            const node: InstanceNode = { type: "instance", id, component: "Provider reference", text: { Name: token, Module: home.name } };
-            references.set(id, { node, local: [], base: providerBase });
-          }
-          local.push(id);
-          edges.push({ kind: "Injection", from: ownerId, to: id });
-        } else notes.push(`${owner} injects ${token}, which no module it can reach provides in the model: not drawn.`);
-      }
-      return local;
-    };
-    for (const c of m.controllers) {
-      const id = controllerId(m, c);
-      members.set(id, { node: controllerNode(m, c), local: resolve(c.name, id, c.injects), base: 0 });
-    }
-    for (const p of m.providers) {
-      const id = providerId(m, p);
-      members.set(id, { node: providerNode(m, p), local: resolve(p.name, id, p.injects), base: providerBase });
-    }
-    // References go last, so in a column they sit below the module's own providers.
-    for (const [id, reference] of references) members.set(id, reference);
-    const laidOut = columns([...members.keys()], (id) => members.get(id)?.local ?? [], (id) => members.get(id)?.base ?? 0);
+    const card = moduleCard(m, notes);
+    const members = moduleMembers(app, m, notes);
+    for (const [id, member] of members) for (const injected of member.injects) edges.push({ kind: "Injection", from: id, to: injected });
+    const laidOut = columns([...members.keys()], (id) => members.get(id)?.injects ?? [], (id) => members.get(id)?.base ?? 0);
     const content = laidOut.map((ids) => column(ids.flatMap((id) => members.get(id)?.node ?? [])));
-    return {
-      type: "instance",
-      id: moduleId(m.name),
-      component: "Module",
-      variant: { Type: moduleType(m) },
-      text: { Name: m.name },
-      slots: { Content: content.length > 0 ? [stack("Members", "row", GAP.members, content, "center")] : [] },
-    };
+    return { ...card, slots: { Content: content.length > 0 ? [stack("Members", "row", GAP.members, content, "center")] : [] } };
   };
 
   const laidOut = columns(app.modules.map((m) => m.name), (moduleName) => byName.get(moduleName)?.imports ?? []);

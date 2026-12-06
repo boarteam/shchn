@@ -1,6 +1,6 @@
 # NestJS visualizations
 
-A visual language for NestJS: a drawn form for each concept of the framework, and the tools that draw an application with it. [The plan](plans/nestjs-visualizations.md) says what is being built and in which order; this page holds what already exists.
+A visual language for NestJS: a drawn form for each concept of the framework, and the tools that draw an application with it. [The plan](plans/nestjs-visualizations.md) says what is being built and in which order, [the decisions](decisions/nestjs-visualizations.md) say why it is built this way, and this page holds what already exists.
 
 ⚠️ **First draft.** The components are waiting for review, so their names and variants can still change. The sections on each concept (its mark, its edges, what it leaves out) are written after that review.
 
@@ -108,16 +108,60 @@ The script finds everything by name: components, variants, properties, slots, va
 **What the builder can't do yet:**
 
 - **It doesn't route edges around cards.** Nodes are laid out in rows and columns, and each edge is one curve between two of them. An edge that skips a column can run across the cards in between. The Shop example shows it: the import from `AppModule` to `DatabaseModule` runs across `OrdersModule`.
-- **The picture must be in the design file itself.** Drawing in another file, which is where pictures of private applications belong, needs the components published as a library and imported by key.
+- **It is for examples, not for real applications.** A real application is far too big for one picture, and its names don't belong in a public design file. Real applications are shown by the viewer the [plan](plans/nestjs-visualizations.md) is choosing libraries for, folded by default.
 - **One script is at most 50,000 characters**, the connector's limit. The Shop example is 20,000.
+
+## The viewer
+
+A real application is explored in the viewer, a page of the web app. It opens as a map of folded modules. Click a module and it unfolds in place to its controllers and providers; click a controller for its routes; click a route for its request view. Nothing is drawn that is not open.
+
+```bash
+npm run web
+```
+
+then open `http://localhost:5173/nest.html`. It starts with the invented Shop example; Cats is in the list beside it. **Open a model file**, or drop one on the page, to see another application.
+
+**An application of your own.** Its model stays in its own project and is never copied here. Tell the development server where the models are, and the viewer lists every `*.model.yaml` it finds there:
+
+```bash
+SHCHN_NEST_DIR=/path/to/your/app/.shchn npm run web
+```
+
+A link at `out/nest`, which git ignores, does the same without the variable. `npm run web:build` followed by `npm run web:preview` serves the built page the same way, which is the one to measure.
+
+| On the page | What it does |
+|---|---|
+| A module's header | Folds or unfolds it, and selects it: its imports stand out and the rest dims |
+| A selected module | Also shows, dotted, the imports the map leaves out |
+| A provider reference | Goes to the module the provider comes from |
+| Find a module | Goes to a module by name |
+| All imports | Puts back the imports that a longer path already implies. The map hides them, because more than half of all imports are of this kind and they cause most of the crossings |
+| Fold all, Unfold all | Unfold all is the heaviest thing the page can be asked to draw |
+| The line at the bottom | How long the last layout and drawing took, and the frame rate of the last move |
+
+**How it is built.**
+
+| Part | Where |
+|---|---|
+| The application as a graph: modules, members, imports with the implied ones marked | [`src/core/nest/graph.ts`](../src/core/nest/graph.ts), from the same mapping as the Figma pictures |
+| The components, with their Figma names and properties | [`src/web/nest/components.tsx`](../src/web/nest/components.tsx), [`icons.tsx`](../src/web/nest/icons.tsx) |
+| The tokens, copied from the Figma variables | [`src/web/nest/tokens.css`](../src/web/nest/tokens.css). Change them in Figma first |
+| Each card's size, worked out from its text before it is drawn | [`src/web/nest/sizes.ts`](../src/web/nest/sizes.ts). Its numbers and the paddings in `nest.css` describe the same boxes |
+| Layout: ELK, in a worker, module by module | [`src/web/nest/layout.ts`](../src/web/nest/layout.ts) |
+| The page: React Flow, folding, the move to a new layout | [`src/web/nest/NestView.tsx`](../src/web/nest/NestView.tsx), [`flow.tsx`](../src/web/nest/flow.tsx) |
+
+Layout is done module by module. No injection leaves a module, so the inside of each open module is laid out alone and kept, and then the map is laid out from the modules' sizes. Unfolding a module costs that module and the map, not the application.
+
+**Not in Figma yet.** The viewer draws three things the design file does not have: a folded module with counts of its controllers and providers, a folded controller with a count of its routes, and the chevron that marks them as foldable. They follow the existing components, and belong in Figma before they are called designed.
 
 ## Adding a concept
 
 1. Draw it in Figma as a component or a new variant, with its tokens.
 2. Add what it needs to the model in [`src/core/nest/model.ts`](../src/core/nest/model.ts).
-3. Add its rule to [`src/core/nest/scene.ts`](../src/core/nest/scene.ts) and its row to the table above.
+3. Add its rule to [`src/core/nest/scene.ts`](../src/core/nest/scene.ts) and its row to the mapping table.
 4. Cover the rule in [`test/nest.test.ts`](../test/nest.test.ts).
-5. Add it to an example model and draw the picture.
+5. Build it as a React component in [`src/web/nest/components.tsx`](../src/web/nest/components.tsx), with its size in `sizes.ts`.
+6. Add it to an example model, draw the picture in Figma and open it in the viewer.
 
 ## Not drawn yet
 
@@ -126,4 +170,4 @@ The script finds everything by name: components, variants, properties, slots, va
 - Routes with other methods (`@All`, `@Options`, `@Head`): the Route component has five.
 - Global enhancers in the structure view: they appear only in request views.
 - The Decorator component (param, composed, metadata) has no place in either view yet.
-- The way from a route in the structure view to its request view.
+- The way from a route to its request view, in the Figma pictures. In the viewer a click on the route opens it.

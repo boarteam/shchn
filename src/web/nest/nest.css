@@ -1,0 +1,552 @@
+/*
+ * The NestJS viewer: the page, and the design-system components as HTML.
+ * Colours and radii come from tokens.css. Heights and paddings agree with sizes.ts,
+ * which works out each card's size before it is drawn: change them together.
+ */
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--nest-surface-canvas);
+  color: var(--nest-text-primary);
+  font: 500 11px/14px var(--nest-font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+/* ---------- text styles ---------- */
+
+.nest-name {
+  font: 600 13px/16px var(--nest-font-sans);
+}
+.nest-small {
+  font: 500 11px/14px var(--nest-font-sans);
+  color: var(--nest-text-secondary);
+}
+.nest-code {
+  font: 500 12px/16px var(--nest-font-mono);
+}
+.nest-code-small {
+  font: 400 11px/14px var(--nest-font-mono);
+  color: var(--nest-text-secondary);
+}
+.nest-name,
+.nest-small,
+.nest-code,
+.nest-code-small {
+  white-space: nowrap;
+}
+
+/* ---------- colour families ---------- */
+
+[data-family="controller"] {
+  --bg: var(--nest-controller-bg);
+  --border: var(--nest-controller-border);
+  --fg: var(--nest-controller-fg);
+}
+[data-family="provider"] {
+  --bg: var(--nest-provider-bg);
+  --border: var(--nest-provider-border);
+  --fg: var(--nest-provider-fg);
+}
+[data-family="middleware"] {
+  --bg: var(--nest-middleware-bg);
+  --border: var(--nest-middleware-border);
+  --fg: var(--nest-middleware-fg);
+}
+[data-family="guard"] {
+  --bg: var(--nest-guard-bg);
+  --border: var(--nest-guard-border);
+  --fg: var(--nest-guard-fg);
+}
+[data-family="interceptor"] {
+  --bg: var(--nest-interceptor-bg);
+  --border: var(--nest-interceptor-border);
+  --fg: var(--nest-interceptor-fg);
+}
+[data-family="pipe"] {
+  --bg: var(--nest-pipe-bg);
+  --border: var(--nest-pipe-border);
+  --fg: var(--nest-pipe-fg);
+}
+[data-family="filter"] {
+  --bg: var(--nest-filter-bg);
+  --border: var(--nest-filter-border);
+  --fg: var(--nest-filter-fg);
+}
+
+/* ---------- small parts ---------- */
+
+.nest-spacer {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Label/Kind in a tag */
+.nest-tag,
+.nest-method,
+.nest-scope,
+.nest-step-kind span {
+  font: 600 10px/12px var(--nest-font-sans);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.nest-tag {
+  padding: 2px 6px;
+  border-radius: var(--nest-radius-4);
+  background: var(--nest-provider-bg);
+  color: var(--nest-provider-fg);
+}
+.nest-tag-outline {
+  background: none;
+  border: 1px solid var(--nest-module-border);
+  color: var(--nest-module-fg);
+}
+
+.nest-badges {
+  display: inline-flex;
+  gap: 4px;
+}
+.nest-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--nest-radius-full);
+  background: var(--bg);
+  color: var(--fg);
+  font: 400 11px/14px var(--nest-font-mono);
+  white-space: nowrap;
+}
+
+.nest-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--fg);
+  font: 500 11px/14px var(--nest-font-sans);
+}
+
+.nest-chevron {
+  color: var(--nest-text-secondary);
+  transition: transform 0.15s;
+}
+[data-open="true"] > button > .nest-chevron,
+[data-open="true"] > .nest-chevron {
+  transform: rotate(90deg);
+}
+
+/* ---------- Module ---------- */
+
+.nest-module {
+  width: 100%;
+  height: 100%;
+  border: 1.5px solid var(--nest-module-border);
+  border-radius: var(--nest-radius-12);
+  background: var(--nest-module-bg);
+}
+.nest-module[data-type="Dynamic"] {
+  border-style: dashed;
+}
+.nest-module-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 0 16px;
+  border: 0;
+  background: none;
+  color: var(--nest-module-fg);
+  cursor: pointer;
+  text-align: left;
+}
+.nest-module-header .nest-count {
+  margin-left: 0;
+}
+
+/* ---------- Controller and Route ---------- */
+
+.nest-controller {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border: 1.5px solid var(--nest-controller-border);
+  border-radius: var(--nest-radius-8);
+  background: var(--nest-surface-card);
+}
+.nest-controller-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 0 12px;
+  border: 0;
+  background: var(--nest-controller-bg);
+  color: var(--nest-controller-fg);
+  cursor: pointer;
+  text-align: left;
+}
+.nest-controller-header:disabled {
+  cursor: default;
+}
+.nest-controller-header .nest-code-small {
+  color: var(--nest-text-secondary);
+}
+.nest-routes {
+  padding: 4px;
+}
+.nest-route {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--nest-radius-4);
+  background: none;
+  cursor: pointer;
+  text-align: left;
+}
+.nest-route:hover,
+.nest-route[data-active="true"] {
+  background: var(--nest-controller-bg);
+}
+.nest-method {
+  flex: none;
+  width: 52px;
+  height: 18px;
+  border: 1px solid var(--nest-border-default);
+  border-radius: var(--nest-radius-4);
+  color: var(--nest-text-secondary);
+  line-height: 16px;
+  text-align: center;
+}
+
+/* ---------- Provider and Provider reference ---------- */
+
+.nest-provider,
+.nest-reference {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  padding: 0 12px;
+  border-radius: var(--nest-radius-8);
+}
+.nest-provider {
+  border: 1.5px solid var(--nest-provider-border);
+  background: var(--nest-surface-card);
+}
+.nest-provider > svg,
+.nest-reference > svg {
+  flex: none;
+  color: var(--nest-provider-fg);
+}
+/* Factory and alias: the dash patterns of the Figma variants, 6 3 and 2 3. */
+.nest-provider[data-kind="Factory"] {
+  border-style: dashed;
+}
+.nest-provider[data-kind="Alias"] {
+  border-style: dotted;
+}
+.nest-reference {
+  border: 1px solid var(--nest-provider-border);
+  background: none;
+  cursor: pointer;
+  text-align: left;
+}
+.nest-reference .nest-name {
+  color: var(--nest-text-secondary);
+}
+.nest-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 6px;
+  border: 1px solid var(--nest-module-border);
+  border-radius: var(--nest-radius-4);
+  background: var(--nest-module-bg);
+  color: var(--nest-module-fg);
+  font: 500 11px/14px var(--nest-font-sans);
+  white-space: nowrap;
+}
+
+/* ---------- Step and Scope tag ---------- */
+
+.nest-step {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 184px;
+  padding: 8px 12px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--nest-radius-8);
+  background: var(--bg);
+}
+.nest-step-kind {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--fg);
+}
+.nest-step-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.nest-step-binding {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 18px;
+}
+.nest-scope {
+  padding: 2px 6px;
+  border: 1px solid var(--nest-edge-default);
+  border-radius: var(--nest-radius-full);
+  color: var(--nest-text-secondary);
+}
+.nest-scope[data-scope="Global"] {
+  border-color: var(--nest-surface-inverse);
+  background: var(--nest-surface-inverse);
+  color: var(--nest-text-inverse);
+}
+.nest-scope[data-scope="Route"] {
+  border-style: dashed;
+}
+
+/* ---------- edges ---------- */
+
+.nest-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+#nest-arrow-injection path {
+  fill: var(--nest-edge-default);
+}
+#nest-arrow-import path {
+  fill: none;
+  stroke: var(--nest-module-border);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#nest-arrow-flow path {
+  fill: var(--nest-edge-strong);
+}
+
+.react-flow__edge.nest-edge-injection .react-flow__edge-path {
+  stroke: var(--nest-edge-default);
+  stroke-width: 1.5;
+}
+.react-flow__edge.nest-edge-import .react-flow__edge-path {
+  stroke: var(--nest-module-border);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 4;
+}
+.react-flow__edge.is-implied .react-flow__edge-path {
+  stroke-dasharray: 2 5;
+}
+.react-flow__edge.nest-edge-import.is-active .react-flow__edge-path {
+  stroke-width: 2;
+}
+.react-flow__edge.is-dim {
+  opacity: 0.18;
+}
+.react-flow__edge {
+  animation: nest-arrive 0.18s ease-out;
+}
+
+/* ---------- React Flow, fitted to the design ---------- */
+
+.react-flow {
+  --xy-background-color: var(--nest-surface-canvas);
+  --xy-background-pattern-color: var(--nest-border-default);
+}
+.react-flow__node {
+  cursor: default;
+}
+.react-flow__node.is-dim {
+  opacity: 0.35;
+}
+.react-flow__node.is-selected .nest-module {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--nest-module-border) 35%, transparent);
+}
+.react-flow__handle {
+  opacity: 0;
+  pointer-events: none;
+  min-width: 0;
+  min-height: 0;
+  width: 1px;
+  height: 1px;
+}
+@keyframes nest-arrive {
+  from {
+    opacity: 0;
+  }
+}
+.nest-minimap-module {
+  fill: var(--nest-module-border);
+  fill-opacity: 0.45;
+}
+.nest-minimap-controller {
+  fill: var(--nest-controller-border);
+}
+.nest-minimap-provider,
+.nest-minimap-reference {
+  fill: var(--nest-provider-border);
+}
+
+/* ---------- the page ---------- */
+
+.nest-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.nest-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--nest-border-default);
+  background: var(--nest-surface-card);
+}
+.nest-brand {
+  font: 600 13px/16px var(--nest-font-sans);
+}
+.nest-bar select,
+.nest-find {
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--nest-border-default);
+  border-radius: var(--nest-radius-6);
+  background: var(--nest-surface-card);
+  color: inherit;
+  font: 500 12px/16px var(--nest-font-sans);
+}
+.nest-find {
+  width: 170px;
+}
+.nest-button {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--nest-border-default);
+  border-radius: var(--nest-radius-6);
+  background: var(--nest-surface-card);
+  font: 500 12px/16px var(--nest-font-sans);
+  cursor: pointer;
+}
+.nest-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.nest-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 500 12px/16px var(--nest-font-sans);
+}
+.nest-problem {
+  margin: 0;
+  padding: 8px 16px;
+  background: var(--nest-filter-bg);
+  color: var(--nest-filter-fg);
+  font: 500 12px/16px var(--nest-font-mono);
+}
+.nest-canvas {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+/* The picture takes what the request view leaves. */
+.nest-canvas > .react-flow {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+.nest-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--nest-border-default);
+  border-radius: var(--nest-radius-8);
+  background: var(--nest-surface-card);
+}
+.nest-toolbar strong {
+  font: 600 13px/16px var(--nest-font-sans);
+}
+.nest-stats {
+  padding: 4px 10px;
+  border: 1px solid var(--nest-border-default);
+  border-radius: var(--nest-radius-full);
+  background: var(--nest-surface-card);
+}
+
+.nest-request {
+  flex: none;
+  max-height: 46%;
+  overflow: auto;
+  padding: 16px 24px 20px;
+  border-top: 1px solid var(--nest-border-default);
+  background: var(--nest-surface-card);
+}
+.nest-request header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.nest-request h2 {
+  margin: 0 0 4px;
+  font: 600 16px/20px var(--nest-font-sans);
+}
+.nest-request p {
+  margin: 0;
+  color: var(--nest-text-secondary);
+  font: 400 12px/16px var(--nest-font-sans);
+}
+.nest-pipeline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+.nest-on-exception {
+  gap: 12px;
+  margin-top: 16px;
+}
+.nest-flow-arrow {
+  flex: none;
+}
+.nest-flow-arrow path {
+  stroke: var(--nest-edge-strong);
+  stroke-width: 2;
+  fill: none;
+}
