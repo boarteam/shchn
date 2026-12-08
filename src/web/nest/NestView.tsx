@@ -122,6 +122,9 @@ function Explorer({ app, graph, onProblem }: { app: NestApp; graph: NestGraph; o
     [layerFits],
   );
   const viewMoveStart = useCallback((): void => {
+    // A pinch reports a start with each of its steps and one end after the last, so a move
+    // already under way goes on as it is.
+    if (viewMove.current) return;
     // A redraw still under way: the move starts from the layer straight away, if it fits.
     if (redraw.current) {
       cancelAnimationFrame(redraw.current);
@@ -391,6 +394,12 @@ function Explorer({ app, graph, onProblem }: { app: NestApp; graph: NestGraph; o
         edgesFocusable={false}
         elementsSelectable={false}
         zoomOnDoubleClick={false}
+        // Moving around as in Figma: two fingers on a trackpad move the view, as far as the
+        // fingers go; a pinch zooms, and so does the wheel with ⌘ held (Ctrl off a Mac).
+        // A mouse wheel alone moves the view up and down, with Shift across. Dragging the
+        // background moves it too.
+        panOnScroll
+        panOnScrollSpeed={1}
         // At rest every card is in the page, on or off screen: leaving the hidden ones out
         // added and removed cards on every frame of a pan, and each change made the
         // browser draw the whole picture again. While the cards slide to a new layout only

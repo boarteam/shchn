@@ -131,6 +131,10 @@ A link at `out/nest`, which git ignores, does the same without the variable. `np
 
 | On the page | What it does |
 |---|---|
+| Two fingers on a trackpad, or the mouse wheel | Move the view, as in Figma. Shift turns the wheel sideways |
+| A pinch, or the wheel with ⌘ held (Ctrl off a Mac) | Zooms |
+| Dragging the background | Moves the view |
+| Far out | Cards show only their boxes and colours, because their names would be too small to read. The picture also stops being redrawn on every frame of a move there, which is what keeps a whole application smooth ([why](decisions/nestjs-visualizations.md)) |
 | A module's header | Folds or unfolds it, and selects it: its imports stand out and the rest dims |
 | A selected module | Also shows, dotted, the imports the map leaves out |
 | A provider reference | Goes to the module the provider comes from |
@@ -149,6 +153,7 @@ A link at `out/nest`, which git ignores, does the same without the variable. `np
 | Each card's size, worked out from its text before it is drawn | [`src/web/nest/sizes.ts`](../src/web/nest/sizes.ts). Its numbers and the paddings in `nest.css` describe the same boxes |
 | Layout: ELK, in a worker, module by module | [`src/web/nest/layout.ts`](../src/web/nest/layout.ts) |
 | The page: React Flow, folding, the move to a new layout | [`src/web/nest/NestView.tsx`](../src/web/nest/NestView.tsx), [`flow.tsx`](../src/web/nest/flow.tsx) |
+| Edges along the routes ELK gives, a piece per straight run and per corner | [`src/web/nest/path.ts`](../src/web/nest/path.ts) |
 
 Layout is done module by module. No injection leaves a module, so the inside of each open module is laid out alone and kept, and then the map is laid out from the modules' sizes. Unfolding a module costs that module and the map, not the application.
 

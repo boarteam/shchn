@@ -1,11 +1,14 @@
 // Frame rate of the NestJS viewer while its view is zoomed or panned.
 //
 // Runs in the viewer's page (nest.html), not under Node: paste it into the browser's
-// console, or inject it (Playwright: context.addInitScript({ path })). It sends one wheel
-// or drag step per frame, as a hand on a mouse would, and counts the frames that came.
+// console, or inject it (Playwright: context.addInitScript({ path })). It sends one step
+// per frame, as a hand would, and counts the frames that came. The steps:
+//   "pan"     dragging the background with the mouse
+//   "scroll"  two fingers on a trackpad (wheel events)
+//   "zoom"    a pinch (wheel events with ctrlKey, which is how Chrome reports a pinch)
 //
 //   await nestProbe.fit()              // the whole picture on screen
-//   await nestProbe.run("pan")         // or "zoom"; 2.5 s by default
+//   await nestProbe.run("pan")         // or "scroll", "zoom"; 2.5 s by default
 //   await nestProbe.unfoldAll()        // then run again
 //
 // Measure on a production build (npm run web:build, npm run web:preview), with the
@@ -28,7 +31,9 @@ window.nestProbe = {
         if (kind === "zoom") {
           // In for half a second, out for half a second, around the middle of the screen.
           const direction = Math.floor(i / 30) % 2 === 0 ? -1 : 1;
-          pane.dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, clientX: cx, clientY: cy, deltaY: direction * 20, view: window }));
+          pane.dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, clientX: cx, clientY: cy, deltaY: direction * 2, ctrlKey: true, view: window }));
+        } else if (kind === "scroll") {
+          pane.dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, clientX: cx, clientY: cy, deltaX: 15 * Math.cos(i / 20), deltaY: -7.5 * Math.sin(i / 25), view: window }));
         } else {
           window.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, cancelable: true, clientX: cx + 300 * Math.sin(i / 20), clientY: cy + 150 * Math.cos(i / 25), button: 0, buttons: 1, view: window }));
         }
