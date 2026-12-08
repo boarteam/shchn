@@ -1,7 +1,8 @@
-import { BaseEdge, type EdgeProps, Handle, type NodeProps, Position } from "@xyflow/react";
+import { type EdgeProps, Handle, type NodeProps, Position } from "@xyflow/react";
 import { createContext, memo, useContext } from "react";
 import type { GraphMember, GraphModule } from "../../core/nest/graph";
 import { Controller, ModuleHeader, Provider, ProviderReference } from "./components";
+import type { Piece } from "./path";
 
 // The design-system components as React Flow nodes, and the edge that follows
 // the route the layout engine worked out.
@@ -82,14 +83,27 @@ const ReferenceNode = memo(function ReferenceNode({ data }: NodeProps) {
 export const nodeTypes = { module: ModuleNode, controller: ControllerNode, provider: ProviderNode, reference: ReferenceNode };
 
 export interface RoutedData extends Record<string, unknown> {
-  /** The SVG path of the route. */
-  path: string;
+  /** The route, a piece per straight run and per corner (path.ts says why). */
+  pieces: Piece[];
   arrow: string;
 }
 
-const RoutedEdge = memo(function RoutedEdge({ id, data }: EdgeProps) {
-  const { path, arrow } = data as RoutedData;
-  return <BaseEdge id={id} path={path} markerEnd={`url(#${arrow})`} interactionWidth={0} />;
+const RoutedEdge = memo(function RoutedEdge({ data }: EdgeProps) {
+  const { pieces, arrow } = data as RoutedData;
+  return (
+    <>
+      {pieces.map((piece, i) => (
+        <path
+          key={piece.d}
+          className="react-flow__edge-path"
+          d={piece.d}
+          fill="none"
+          style={piece.offset > 0 ? { strokeDashoffset: piece.offset } : undefined}
+          markerEnd={i === pieces.length - 1 ? `url(#${arrow})` : undefined}
+        />
+      ))}
+    </>
+  );
 });
 
 export const edgeTypes = { routed: RoutedEdge };

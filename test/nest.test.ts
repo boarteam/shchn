@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { NestModelError, parseNestApp } from "../src/core/nest/model";
 import { appGraph, impliedEdges } from "../src/core/nest/graph";
 import { type InstanceNode, type SceneNode, appScene, columns, findRoute, joinPath, pipeline } from "../src/core/nest/scene";
-import { roundedPath } from "../src/web/nest/path";
+import { roundedPieces } from "../src/web/nest/path";
 import { DIM, sizer } from "../src/web/nest/sizes";
 
 const cats = parseNestApp(readFileSync(new URL("../examples/nestjs/cats.model.yaml", import.meta.url), "utf8"));
@@ -376,11 +376,15 @@ describe("the viewer's card sizes and edge paths", () => {
   });
 
   it("rounds the corners of a route and leaves a straight one alone", () => {
-    expect(roundedPath([{ x: 0, y: 0 }, { x: 100, y: 0 }])).toBe("M0,0 L100,0");
-    expect(roundedPath([{ x: 0, y: 0 }, { x: 50, y: 0 }, { x: 50, y: 40 }], 6)).toBe("M0,0 L44,0 Q50,0 50,6 L50,40");
+    expect(roundedPieces([{ x: 0, y: 0 }, { x: 100, y: 0 }])).toEqual([{ d: "M0,0 L100,0", offset: 0 }]);
+    // One piece per straight run and per corner, each starting where the one before ended.
+    const turn = roundedPieces([{ x: 0, y: 0 }, { x: 50, y: 0 }, { x: 50, y: 40 }], 6);
+    expect(turn.map((piece) => piece.d)).toEqual(["M0,0 L44,0", "M44,0 Q50,0 50,6", "M50,6 L50,40"]);
+    // And each knows how far along the route it starts, so dashes carry on across pieces.
+    expect(turn.map((piece) => piece.offset)).toEqual([0, 44, expect.closeTo(54.24, 1)]);
     // A corner too close to its neighbours gets a smaller radius, never an overshoot.
-    expect(roundedPath([{ x: 0, y: 0 }, { x: 4, y: 0 }, { x: 4, y: 40 }], 6)).toBe("M0,0 L2,0 Q4,0 4,2 L4,40");
-    expect(roundedPath([{ x: 0, y: 0 }])).toBe("");
+    expect(roundedPieces([{ x: 0, y: 0 }, { x: 4, y: 0 }, { x: 4, y: 40 }], 6).map((piece) => piece.d)).toEqual(["M0,0 L2,0", "M2,0 Q4,0 4,2", "M4,2 L4,40"]);
+    expect(roundedPieces([{ x: 0, y: 0 }])).toEqual([]);
   });
 });
 

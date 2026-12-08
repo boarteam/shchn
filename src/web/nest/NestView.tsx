@@ -8,7 +8,7 @@ import { type NestApp, parseNestApp } from "../../core/nest/model";
 import { RequestPanel } from "./RequestPanel";
 import { Actions, Arrowheads, type MemberData, type ModuleData, type RoutedData, type ViewActions, edgeTypes, nodeTypes } from "./flow";
 import { type Layout, type Placed, layout } from "./layout";
-import { roundedPath } from "./path";
+import { roundedPieces } from "./path";
 import { sizer } from "./sizes";
 
 // A NestJS application to explore. It opens as a map of folded modules; a module
@@ -28,6 +28,21 @@ const EXAMPLES: Source[] = [
 /** How long the picture takes to move to a new layout. */
 const MOVE_MS = 280;
 const MOVE = { duration: MOVE_MS, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" } as const;
+
+/**
+ * Below FAR_ZOOM a card's 13-pixel names are under 3.5 pixels, so cards are drawn without
+ * their contents (`.is-far`). They come back above NEAR_ZOOM, so a view resting near the
+ * line doesn't flicker between the two.
+ */
+const FAR_ZOOM = 0.25;
+const NEAR_ZOOM = 0.28;
+/**
+ * The picture is a layer of its own only while, at the current zoom, it is at most this
+ * many screens big. Past that the browser draws a layer below the screen's resolution:
+ * measured in Chrome, text was as sharp as without a layer at 3 screens and visibly soft
+ * at 7.
+ */
+const LAYER_SCREENS = 3;
 
 interface Picture {
   layout: Layout;
@@ -67,7 +82,52 @@ function Explorer({ app, graph, onProblem }: { app: NestApp; graph: NestGraph; o
   /** Frames a second the last time the view was panned, zoomed or flown somewhere. */
   const [viewFps, setViewFps] = useState<number | null>(null);
   const viewMove = useRef<{ started: number; frames: number; frame: number } | null>(null);
+  const canvas = useRef<HTMLDivElement>(null);
+  // While the picture is small enough on screen (LAYER_SCREENS), it is a layer of its own
+  // (`.is-layered`), so a pan or zoom moves what is already drawn instead of drawing every
+  // card and edge again each frame. A layer keeps the scale it was drawn at, so when the
+  // view comes to rest it is dropped for two frames and drawn afresh at the new scale; the
+  // next move starts from a layer that is already drawn. A layer that grows too big during
+  // a move is dropped there and then. Classes are set on the element directly, so a move
+  // costs no React render.
+  /** The picture's width and height in its own coordinates. */
+  const extent = useRef({ width: 0, height: 0 });
+  const redraw = useRef(0);
+  const layerFits = useCallback((zoom: number): boolean => {
+    const root = canvas.current;
+    if (!root) return false;
+    const { width, height } = extent.current;
+    return width * height * zoom * zoom <= LAYER_SCREENS * root.clientWidth * root.clientHeight;
+  }, []);
+  /** Draws the picture afresh at the current scale, as a layer again if it fits. */
+  const settle = useCallback((): void => {
+    const root = canvas.current;
+    if (!root) return;
+    cancelAnimationFrame(redraw.current);
+    root.classList.remove("is-layered");
+    redraw.current = requestAnimationFrame(() => {
+      redraw.current = requestAnimationFrame(() => {
+        redraw.current = 0;
+        root.classList.toggle("is-layered", layerFits(flowRef.current.getViewport().zoom));
+      });
+    });
+  }, [layerFits]);
+  const viewMoved = useCallback(
+    (_: unknown, view: { zoom: number }): void => {
+      const root = canvas.current;
+      if (!root) return;
+      root.classList.toggle("is-far", view.zoom < (root.classList.contains("is-far") ? NEAR_ZOOM : FAR_ZOOM));
+      if (root.classList.contains("is-layered") && !layerFits(view.zoom)) root.classList.remove("is-layered");
+    },
+    [layerFits],
+  );
   const viewMoveStart = useCallback((): void => {
+    // A redraw still under way: the move starts from the layer straight away, if it fits.
+    if (redraw.current) {
+      cancelAnimationFrame(redraw.current);
+      redraw.current = 0;
+      canvas.current?.classList.toggle("is-layered", layerFits(flowRef.current.getViewport().zoom));
+    }
     const move = { started: performance.now(), frames: 0, frame: 0 };
     const count = (): void => {
       move.frames++;
@@ -75,8 +135,9 @@ function Explorer({ app, graph, onProblem }: { app: NestApp; graph: NestGraph; o
     };
     move.frame = requestAnimationFrame(count);
     viewMove.current = move;
-  }, []);
+  }, [layerFits]);
   const viewMoveEnd = useCallback((): void => {
+    settle();
     const move = viewMove.current;
     if (!move) return;
     viewMove.current = null;
@@ -87,12 +148,11 @@ function Explorer({ app, graph, onProblem }: { app: NestApp; graph: NestGraph; o
     const fps = Math.round((move.frames * 1000) / ms);
     setViewFps(fps);
     console.info("[nest] view moved", JSON.stringify({ ms: Math.round(ms), fps }));
-  }, []);
+  }, [settle]);
 
   /** The module that stays where it is on screen while the rest moves. */
   const anchor = useRef<string | null>(null);
   const shown = useRef<Picture | null>(null);
-  const canvas = useRef<HTMLDivElement>(null);
   const moduleOf = useMemo(() => new Map(graph.modules.flatMap((m) => m.members.map((member) => [member.id, m.id] as const))), [graph]);
 
   // Lay out whenever what is open changes, then move the picture there.
@@ -190,6 +250,20 @@ function Explorer({ app, graph, onProblem }: { app: NestApp; graph: NestGraph; o
     }
   }, [picture]);
 
+  // A new picture: its size decides whether it may be a layer at this zoom.
+  useEffect(() => {
+    if (!picture) return;
+    let left = Number.POSITIVE_INFINITY, top = Number.POSITIVE_INFINITY, right = Number.NEGATIVE_INFINITY, bottom = Number.NEGATIVE_INFINITY;
+    for (const box of picture.layout.modules.values()) {
+      left = Math.min(left, box.x);
+      top = Math.min(top, box.y);
+      right = Math.max(right, box.x + box.width);
+      bottom = Math.max(bottom, box.y + box.height);
+    }
+    extent.current = right > left ? { width: right - left, height: bottom - top } : { width: 0, height: 0 };
+    settle();
+  }, [picture, settle]);
+
   const actions = useMemo<ViewActions>(
     () => ({
       toggle(id) {
@@ -275,7 +349,7 @@ function Explorer({ app, graph, onProblem }: { app: NestApp; graph: NestGraph; o
         source: e.from,
         target: e.to,
         type: "routed",
-        data: { path: roundedPath(e.points), arrow: isImport ? "nest-arrow-import" : "nest-arrow-injection" } satisfies RoutedData,
+        data: { pieces: roundedPieces(e.points), arrow: isImport ? "nest-arrow-import" : "nest-arrow-injection" } satisfies RoutedData,
         className: `nest-edge-${isImport ? "import" : "injection"}${selected ? (touches ? " is-active" : " is-dim") : ""}`,
         zIndex: isImport ? 0 : 1,
         selectable: false,
@@ -317,8 +391,13 @@ function Explorer({ app, graph, onProblem }: { app: NestApp; graph: NestGraph; o
         edgesFocusable={false}
         elementsSelectable={false}
         zoomOnDoubleClick={false}
-        onlyRenderVisibleElements
+        // At rest every card is in the page, on or off screen: leaving the hidden ones out
+        // added and removed cards on every frame of a pan, and each change made the
+        // browser draw the whole picture again. While the cards slide to a new layout only
+        // those on screen are drawn, so the slide doesn't wait for hundreds that nobody sees.
+        onlyRenderVisibleElements={moving}
         onMoveStart={viewMoveStart}
+        onMove={viewMoved}
         onMoveEnd={viewMoveEnd}
         onPaneClick={() => setSelected(null)}
         onNodeClick={(_, node) => setSelected(node.type === "module" ? node.id : (node.parentId ?? null))}

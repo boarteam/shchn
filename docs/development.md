@@ -54,6 +54,7 @@ The code is in three parts. `src/core/` is everything above that doesn't depend 
 | `native/` | The macOS capture helper (Swift) |
 | `tools/` | Debugging tools, see [debugging.md](debugging.md) |
 | `tools/nest-figma.ts`, `tools/lib/nestFigmaRuntime.js` | `npm run nest:figma`: turns an application model into the script that draws it in Figma. The runtime is the part that runs inside Figma, so it is plain JavaScript and isn't type-checked |
+| `tools/nest-frame-probe.js` | The NestJS viewer's frame rate while its view is panned or zoomed. It runs in the viewer's page (pasted into the console or injected), so it is plain JavaScript too |
 | `test/` | Unit tests, one file per area |
 
 A few rules keep this manageable:

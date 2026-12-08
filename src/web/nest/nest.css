@@ -143,6 +143,16 @@ button {
   font: 500 11px/14px var(--nest-font-sans);
 }
 
+/* An icon: its drawing is the mask, the text colour fills it (icons.tsx). */
+.nest-icon {
+  display: inline-block;
+  flex: none;
+  background-color: currentColor;
+  mask-position: center;
+  mask-size: contain;
+  mask-repeat: no-repeat;
+}
+
 .nest-chevron {
   color: var(--nest-text-secondary);
   transition: transform 0.15s;
@@ -254,8 +264,8 @@ button {
   border: 1.5px solid var(--nest-provider-border);
   background: var(--nest-surface-card);
 }
-.nest-provider > svg,
-.nest-reference > svg {
+.nest-provider > .nest-icon,
+.nest-reference > .nest-icon {
   flex: none;
   color: var(--nest-provider-fg);
 }
@@ -382,6 +392,28 @@ button {
   --xy-background-color: var(--nest-surface-canvas);
   --xy-background-pattern-color: var(--nest-border-default);
 }
+/* While the picture is at most a few screens big at the current zoom (NestView.tsx,
+   LAYER_SCREENS), it is a layer of its own and a pan or zoom moves what is already drawn:
+   drawing an unfolded application again on every frame ran at a few frames a second. Only
+   then: the browser draws a bigger layer below the screen's resolution, so text went soft,
+   whole cards went missing and the picture flickered while zooming. Closer in fewer cards
+   are on screen, and drawing them each frame is cheap. */
+.react-flow.is-layered .react-flow__viewport {
+  will-change: transform;
+}
+/* Far out no text can be read, so cards keep their boxes and colours and leave out what
+   is in them, and lines are solid: dashes there are finer than a pixel. Drawing the
+   picture at that distance costs a fraction as much. */
+.react-flow.is-far .nest-module-header > *,
+.react-flow.is-far .nest-controller-header > *,
+.react-flow.is-far .nest-routes,
+.react-flow.is-far .nest-provider > *,
+.react-flow.is-far .nest-reference > * {
+  visibility: hidden;
+}
+.react-flow.is-far .react-flow__edge-path {
+  stroke-dasharray: none;
+}
 .react-flow__node {
   cursor: default;
 }
@@ -391,8 +423,9 @@ button {
 .react-flow__node.is-selected .nest-module {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--nest-module-border) 35%, transparent);
 }
+/* Hidden, not transparent: a transparent handle is still painted, two per card. */
 .react-flow__handle {
-  opacity: 0;
+  visibility: hidden;
   pointer-events: none;
   min-width: 0;
   min-height: 0;

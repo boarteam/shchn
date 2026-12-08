@@ -36,12 +36,17 @@ const PATHS = {
 
 export type IconName = keyof typeof PATHS;
 
+// An icon is a span painted in the text colour through a mask of its drawing, not an
+// inline <svg>. A picture holds about a thousand icons, and each <svg> is a separate
+// piece of paint for the browser: with them inline, every frame of a pan or zoom spent
+// longer sorting those pieces than the frame had.
+const MASKS = Object.fromEntries(
+  Object.entries(PATHS).map(([name, paths]) => {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="black" stroke-width="1.3333" stroke-linecap="round" stroke-linejoin="round">${paths.map((d) => `<path d="${d}"/>`).join("")}</svg>`;
+    return [name, `url("data:image/svg+xml,${encodeURIComponent(svg)}")`];
+  }),
+) as Record<IconName, string>;
+
 export const Icon = memo(function Icon({ name, size = 16, className }: { name: IconName; size?: number; className?: string }) {
-  return (
-    <svg className={className} width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.3333} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      {PATHS[name].map((d) => (
-        <path key={d} d={d} />
-      ))}
-    </svg>
-  );
+  return <span className={className ? `nest-icon ${className}` : "nest-icon"} style={{ width: size, height: size, maskImage: MASKS[name] }} aria-hidden="true" />;
 });
