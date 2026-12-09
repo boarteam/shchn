@@ -159,6 +159,47 @@ Layout is done module by module. No injection leaves a module, so the inside of 
 
 **Not in Figma yet.** The viewer draws three things the design file does not have: a folded module with counts of its controllers and providers, a folded controller with a count of its routes, and the chevron that marks them as foldable. They follow the existing components, and belong in Figma before they are called designed.
 
+## The general layer
+
+Since 2026-12-09 the design system draws more than a Nest application: where a system runs, and how far work on it has got ([plan, phase 7](plans/nestjs-visualizations.md#phase-7--draw-where-a-system-runs-and-report-on-work-as-it-lands-)). Its first set, drawn that day, is what a report on an installation's first phase needs. ⚠️ First draft, waiting for review, like the rest.
+
+🔑 **Colour means state here, not kind.** Hosts, services and stores are neutral greys. What a thing is shows in its icon and its outline: solid for running, dashed for off or emulated, faded for idle, grey-filled for a system that is not ours. Colour is kept for three things a report is read for: how far something has got (Status), what this report changed (Change), and which installation it is (Environment badge). The NestJS family hues stay at their own level, inside a process.
+
+**Tokens**, in the Color collection with Light and Dark modes, and in CSS as `--shchn-*`:
+
+| Group | Variables | Meaning |
+|---|---|---|
+| `infra/` | `zone/border`, `zone/fg`, `host/bg`, `host/border`, `card/bg`, `card/border`, `external/bg`, `external/border`, `chip/bg`, `fg` | The neutral surfaces, borders and icons of the general layer |
+| `status/` | `done`, `progress`, `waiting`, `blocked`, `not-started` | Emerald, blue, amber, red, slate |
+| `change/` | `bg`, `fg` | Fuchsia: a highlighter that nothing else uses |
+| `env/` | `production/bg`, `production/fg`, `development/bg`, `development/fg`, `outline` | Orange for production, the one colour that means care; dark slate for development; an outline for a rehearsal or a temporary machine |
+| `verdict/` | `pass`, `fail`, `pending` | The same hues as done, blocked and waiting, kept apart because they mean a proof and not progress |
+
+Two primitive families were added for them, `orange` and `fuchsia`, and two text styles, `Heading/Title` (Inter Semi Bold 20) and `Body/Small` (Inter Regular 12). The 32 icons are on the Components page beside the NestJS ones; they follow the same 16 px grid and stroke.
+
+**Components**, on the Components page under "General layer":
+
+| Component | Variants | Properties | Used for |
+|---|---|---|---|
+| Zone | Kind: Network (dashed), Internet (dashed), Owner (thin solid), Site (dotted) | Name; Content slot | A boundary: what can reach what, whose it is, where it is. Zones nest |
+| Host | Kind: Development, Production, Rehearsal, Temporary | Name, Detail, Show detail; Content slot | One machine. Its Environment badge says the kind; production is also outlined in orange |
+| Service | State: Running, One-shot, Off, Idle | Name, Image, Show image, Show badges; Badges slot | A container. Endpoint chips, Tags and a Status go in Badges |
+| Store | Kind: Database, Volume, Archive, Folder, Remote copy | Name, Detail, Show detail | Where something is kept, and for how long |
+| External system | Kind: Live, Development, Emulated | Name, Detail, Show detail | A system we do not run; Emulated is our stand-in for it |
+| Endpoint chip | Exposure: Internal, Private, Public | Label | A port and who can reach it |
+| Tag | — | Label | A plain fact: an image, a restart policy, a profile |
+| Edge | Kind: Call, Stands in for (added beside the three NestJS kinds) | — | A service calling another; an emulator and what it imitates |
+| Status | Done, In progress, Waiting, Blocked, Not started | — | How far a thing has got. In a Service's Badges slot, or on a node's corner |
+| Change | New, Changed, Removed | — | What this report changed. Laid on a node's top-left corner |
+| Environment badge | Development, Production, Rehearsal, Temporary | — | In a Host's header and a Report frame's |
+| Proof card | Verdict: Pass, Fail, Pending | Id, Claim, Proof, Evidence, Show evidence | One item of a phase and how it was proved |
+| Legend row, Legend | — | Meaning; Sample slot. Heading; Rows slot | Only the marks that appear on the picture |
+| Report frame | — | Eyebrow, Title, Summary, Show summary, Date and version, Source; Content slot; the badge exposed | The page a report is exported from, 1440 px wide |
+
+**The example** is "Example / Shop installation" on the Examples page, in Light and Dark: the invented Shop's installation kit rehearsed on a laptop, as the report on phase 1 of its plan. Its edges and Change marks were placed by hand on top of the Report frame. Nothing draws them from a model yet.
+
+**Not built yet.** The general layer is in Figma only: not in `tokens.css`, the components, the model, the mapping or the builder. The rest of phase 7's list (Process, Actor, the other edges, the safety, time, progress and number components) is drawn when a report first needs it.
+
 ## Adding a concept
 
 1. Draw it in Figma as a component or a new variant, with its tokens.

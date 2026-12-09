@@ -31,7 +31,7 @@ Decided on 2026-12-06, after the largest of our applications was read into a mod
 | ⬜ | 4 | Design the features our applications use, as a design system | Not started, gated on 3. Its inventory box can run at any time |
 | ⬜ | 5 | Visualize the rest of the catalogue, by popularity | Not started, **gated on 4** |
 | ⬜ | 6 | Make it known to the people who already use NestJS graph tools | Not started, gated on 5. The list of tools, and so of where the audience is, was saved 2026-12-06 |
-| ⏳ | 7 | Draw where a system runs, and report on work as it lands | **Started 2026-12-09** (the user's call). About thirty components listed in six groups; the thirteen the first report needs are being drawn |
+| ⏳ | 7 | Draw where a system runs, and report on work as it lands | **Started 2026-12-09** (the user's call). About thirty components listed in six groups. **The first report's set drawn the same day**, with its tokens and an invented example, waiting for review. Not in code yet |
 
 **Sequencing.** 1 → 2 is the order on purpose: libraries chosen before the drawings exist decide the drawings. 4 must close before 5 starts. Every feature drawn before the design system's tokens and components exist will have to be redrawn once they do, and phase 5 has over a hundred of them. The inventory in phase 4 only reads code and draws nothing, so it can start any time. Phase 7 was started on 2026-12-09 at the user's direction, beside 3 and ahead of 4: the reports it serves come when the work they report on lands, so each group of its components is drawn when a report first needs it. Phases 2 and 3 were started on 2026-12-06 with phase 1 still in review, at the user's direction: the first draft and a real application's model were enough to know what a library has to draw.
 
@@ -189,21 +189,21 @@ Decided by the user on 2026-12-09: over the next weeks the design system draws w
 
 🔑 **Three levels and one vocabulary.** Zone and Host are where things run, Service and Process what runs, and phase 1's Module and the rest what a process is made of. A picture opens a level by a click, as the viewer already does from a module to a route. The progress overlays (status and change) can lie on a node of any level.
 
-- [ ] **Tokens beside the NestJS ones**: a namespace of their own, since every token today is `--nest-*`; a status scale (done, in progress, waiting, blocked, not started), which the file does not have; hues for an installation's kind (development, production, rehearsal) that cannot be mistaken for a status or a NestJS family; line styles for the new edges; borders for zones
-- [ ] ⏳ **What the first report needs.** The phase it reports on builds a kit of services and rehearses it on one machine, with an emulator standing in for an outside system:
-  - [ ] Zone: a network (private, public, the internet), an owner (ours, a third party's, a customer's), a site
-  - [ ] Host: its role (development, production, rehearsal, temporary), OS, size and address
-  - [ ] Service: its state (running, one-shot, off until a later phase, idle colour), image and version, restart policy, and blue/green colour for a deploy that hands over
-  - [ ] Store: a database, a volume, an archive, a folder or a remote copy; how long it keeps things, and whose it is
-  - [ ] External system: ours or a third party's; live, development or emulated
-  - [ ] Endpoint chip: protocol, port, and who it is open to
-  - [ ] Two edge kinds: Call (with its protocol) and Stands in for (from an emulator to what it imitates)
-  - [ ] Status overlay and Change overlay (new, changed or removed since the last report), laid on any node
-  - [ ] Proof card: a claim, its proof, the verdict and the evidence (a commit, a test, a screenshot)
-  - [ ] Environment badge
-  - [ ] Legend, built from what is on the picture
-  - [ ] Report frame: the title, the installation's name and kind, the date, the version, and the plan it reports on
-  - [ ] An invented example on the Examples page: the Shop's rehearsal installation
+- [x] **Tokens beside the NestJS ones, drawn 2026-12-09**, as far as the first report needs them: `infra/`, `status/`, `change/`, `env/` and `verdict/`, as `--shchn-*` in code; the primitives `orange` and `fuchsia`; the text styles `Heading/Title` and `Body/Small` ([what each means](../nestjs-visualizations.md#the-general-layer)). Still to come with their components: line styles for the other edges. The plan as first written: a namespace of their own, since every token today is `--nest-*`; a status scale (done, in progress, waiting, blocked, not started), which the file does not have; hues for an installation's kind (development, production, rehearsal) that cannot be mistaken for a status or a NestJS family; line styles for the new edges; borders for zones
+- [x] **What the first report needs, drawn 2026-12-09, waiting for review.** The phase it reports on builds a kit of services and rehearses it on one machine, with an emulator standing in for an outside system. 🔑 Colour means state in this layer (status, change, environment), and a thing's kind shows in its icon and outline. Besides the list below it took a Tag (a plain fact such as an image or a restart policy) and a Legend row, and 32 icons:
+  - [x] Zone: a network (private, public, the internet), an owner (ours, a third party's, a customer's), a site
+  - [x] Host: its role (development, production, rehearsal, temporary), OS, size and address
+  - [x] Service: its state (running, one-shot, off until a later phase, idle colour), image and version, restart policy, and blue/green colour for a deploy that hands over
+  - [x] Store: a database, a volume, an archive, a folder or a remote copy; how long it keeps things, and whose it is
+  - [x] External system: ours or a third party's; live, development or emulated
+  - [x] Endpoint chip: protocol, port, and who it is open to
+  - [x] Two edge kinds: Call (with its protocol) and Stands in for (from an emulator to what it imitates)
+  - [x] Status overlay and Change overlay (new, changed or removed since the last report), laid on any node
+  - [x] Proof card: a claim, its proof, the verdict and the evidence (a commit, a test, a screenshot)
+  - [x] Environment badge
+  - [x] Legend, built from what is on the picture
+  - [x] Report frame: the title, the installation's name and kind, the date, the version, and the plan it reports on
+  - [x] An invented example on the Examples page: "Example / Shop installation", Light and Dark, as the report on phase 1 of the Shop's plan. Its edges and Change marks were placed by hand
 - [ ] **Where things run, the rest**: Process (a main process and its forked workers, with a memory cap; it opens into the module map) and Actor (a person, an automated agent, a role)
 - [ ] **The other edge kinds**: Stream (a database's change log to its archive), Copies to, Deploys (from a registry to a host), and Forbidden, crossed out, for what must never happen
 - [ ] **Control and safety**: Gate (open, closed or absent, and who may open it), Check (pass, fail, waiting or unknown, with its source and age), Stop (soft, hard or external, who triggers it, and the seconds it took), Secret (its name, file, what it opens and the phase it arrives in; never its value)
