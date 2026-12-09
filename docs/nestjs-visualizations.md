@@ -198,6 +198,8 @@ Two primitive families were added for them, `orange` and `fuchsia`, and two text
 
 **The example** is "Example / Shop installation" on the Examples page, in Light and Dark: the invented Shop's installation kit rehearsed on a laptop, as the report on phase 1 of its plan. Its edges and Change marks were placed by hand on top of the Report frame. Nothing draws them from a model yet.
 
+**A real system's report** is drawn in a private file that takes the design file as a published library, and what it shows is kept beside the system's code, in its `.shchn/reports/` (the [plan's decision](plans/nestjs-visualizations.md#decisions-this-forces)).
+
 **Not built yet.** The general layer is in Figma only: not in `tokens.css`, the components, the model, the mapping or the builder. The rest of phase 7's list (Process, Actor, the other edges, the safety, time, progress and number components) is drawn when a report first needs it.
 
 ## Adding a concept

@@ -31,7 +31,7 @@ Decided on 2026-12-06, after the largest of our applications was read into a mod
 | ⬜ | 4 | Design the features our applications use, as a design system | Not started, gated on 3. Its inventory box can run at any time |
 | ⬜ | 5 | Visualize the rest of the catalogue, by popularity | Not started, **gated on 4** |
 | ⬜ | 6 | Make it known to the people who already use NestJS graph tools | Not started, gated on 5. The list of tools, and so of where the audience is, was saved 2026-12-06 |
-| ⏳ | 7 | Draw where a system runs, and report on work as it lands | **Started 2026-12-09** (the user's call). About thirty components listed in six groups. **The first report's set drawn the same day**, with its tokens and an invented example, waiting for review. Not in code yet |
+| ⏳ | 7 | Draw where a system runs, and report on work as it lands | **Started 2026-12-09** (the user's call). About thirty components listed in six groups. **The first report's set drawn the same day**, with its tokens and an invented example, waiting for review; **the first real report drawn with it** the same day, in a private file. Not in code yet |
 
 **Sequencing.** 1 → 2 is the order on purpose: libraries chosen before the drawings exist decide the drawings. 4 must close before 5 starts. Every feature drawn before the design system's tokens and components exist will have to be redrawn once they do, and phase 5 has over a hundred of them. The inventory in phase 4 only reads code and draws nothing, so it can start any time. Phase 7 was started on 2026-12-09 at the user's direction, beside 3 and ahead of 4: the reports it serves come when the work they report on lands, so each group of its components is drawn when a report first needs it. Phases 2 and 3 were started on 2026-12-06 with phase 1 still in review, at the user's direction: the first draft and a real application's model were enough to know what a library has to draw.
 
@@ -204,20 +204,25 @@ Decided by the user on 2026-12-09: over the next weeks the design system draws w
   - [x] Legend, built from what is on the picture
   - [x] Report frame: the title, the installation's name and kind, the date, the version, and the plan it reports on
   - [x] An invented example on the Examples page: "Example / Shop installation", Light and Dark, as the report on phase 1 of the Shop's plan. Its edges and Change marks were placed by hand
+- [x] **The first real report, drawn 2026-12-09**, in a private file that takes this one as a published library, from its instances alone ([where it lives](#decisions-this-forces)). Its picture: a rehearsal host with the stack's services, what lives on the host beside the stack, a second host for the CI checks that run the same stack, a stood-in outside system, and a proof card per item of the phase in a grid under the picture. Its edges were placed by hand, as in the Shop's. What it showed the components lack:
+  - The Report frame has no place for the phase's own status (in review, done), so the summary says it
+  - An operator's command-line tool had no component; it is drawn as a one-shot Service until Process and Actor exist
+  - Change marks are noise on a phase's first report, where everything is new; it has none, and its legend says what is built and what waits
+  - A stack of several services, each with its badges, makes a picture near 2,000 px wide; the Report frame must grow to its content, which was done by hand
 - [ ] **Where things run, the rest**: Process (a main process and its forked workers, with a memory cap; it opens into the module map) and Actor (a person, an automated agent, a role)
 - [ ] **The other edge kinds**: Stream (a database's change log to its archive), Copies to, Deploys (from a registry to a host), and Forbidden, crossed out, for what must never happen
 - [ ] **Control and safety**: Gate (open, closed or absent, and who may open it), Check (pass, fail, waiting or unknown, with its source and age), Stop (soft, hard or external, who triggers it, and the seconds it took), Secret (its name, file, what it opens and the phase it arrives in; never its value)
 - [ ] **Time**: Lane, Event (instant, duration, milestone), Time window (how long a store keeps things, how far back a restore reaches, a window announced for breaking things on purpose), State and transition
 - [ ] **Progress**: Phase card (its id, stage, status, boxes done of total, and gate), Waits-on edge (with a variant for what someone outside still owes), Callout (a note, a warning, a key point, a rule not to break)
 - [ ] **Tables and numbers**: Matrix (who does what; two installations side by side), Metric tile, Budget bar (parts against a cap) and Time series (with event markers and thresholds), all four drawn by one charting method
-- [ ] **Build them in code** once the drawings settle, beside the NestJS components, and decide where report pictures are drawn ([below](#decisions-this-forces))
+- [ ] **Build them in code** once the drawings settle, beside the NestJS components, with a report's model read from the target's `.shchn/reports/` ([below](#decisions-this-forces))
 - [ ] Write the general layer into `docs/nestjs-visualizations.md`, a section per component as it is drawn
 
 ---
 
 ## Decisions this forces
 
-**Where report pictures are drawn.** Figma holds the components and invented examples, and a real system's picture is private. It could be built by the Figma builder into a private file that uses this one as a library, drawn by the viewer from a model of the installation, or made as a static page. Decide with the first report.
+**Where report pictures are drawn: decided by the user on 2026-12-09, with the first report.** A real system's reports are drawn in a private design file of their own, one for all of a target's pictures until it grows too big, and that file takes this one as a published library. What each picture shows is kept in the target project's `.shchn/`: a `config.yaml` naming the design file and the library, on the target's main branch, and a `reports/<plan>-<phase>.yaml` per report, added on the branch of the work it reports on. The report file holds the hosts, zones, services, stores, outside systems and edges with the design system's own kinds and states, the proof cards, and the ids of the frames it is drawn in. Until the builder draws a report from that file, the two are kept in step by hand; its shape is the first draft of the model the builder will read.
 
 **The design file's name.** "NestJS Design System" no longer covers what is in it since phase 7.
 
