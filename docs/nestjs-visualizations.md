@@ -175,7 +175,7 @@ Since 2026-12-09 the design system draws more than a Nest application: where a s
 | `env/` | `production/bg`, `production/fg`, `development/bg`, `development/fg`, `outline` | Orange for production, the one colour that means care; dark slate for development; an outline for a rehearsal or a temporary machine |
 | `verdict/` | `pass`, `fail`, `pending` | The same hues as done, blocked and waiting, kept apart because they mean a proof and not progress |
 
-Two primitive families were added for them, `orange` and `fuchsia`, and two text styles, `Heading/Title` (Inter Semi Bold 20) and `Body/Small` (Inter Regular 12). The 32 icons are on the Components page beside the NestJS ones; they follow the same 16 px grid and stroke.
+Two primitive families were added for them, `orange` and `fuchsia`, and three text styles, `Heading/Title` (Inter Semi Bold 20), `Body/Lead` (Inter Regular 16 on 24, for a report's summary) and `Body/Small` (Inter Regular 12). The 32 icons are on the Components page beside the NestJS ones; they follow the same 16 px grid and stroke.
 
 **Components**, on the Components page under "General layer":
 
@@ -194,7 +194,7 @@ Two primitive families were added for them, `orange` and `fuchsia`, and two text
 | Environment badge | Development, Production, Rehearsal, Temporary | — | In a Host's header and a Report frame's |
 | Proof card | Verdict: Pass, Fail, Pending | Id, Claim, Proof, Evidence, Show evidence | One item of a phase and how it was proved |
 | Legend row, Legend | — | Meaning; Sample slot. Heading; Rows slot | Only the marks that appear on the picture |
-| Report frame | — | Eyebrow, Title, Summary, Show summary, Date and version, Source; Content slot; the badge exposed | The page a report is exported from, 1440 px wide |
+| Report frame | — | Eyebrow, Title, Summary, Show summary, Show meta (off by default: the badge, date and version are metadata the model keeps, not something the reader needs), Date and version, Source; Content slot; the badge exposed | The page a report is exported from, 1440 px wide. Written for a reader who knows nothing of the plan: the eyebrow names the product, the title says in plain words what the picture shows, and the summary is a bulleted list in `Body/Lead`, 960 px wide, that says how to read it |
 
 **The example** is "Example / Shop installation" on the Examples page, in the light theme, the only one pictures are drawn in: the invented Shop's installation kit rehearsed on a laptop, as the report on phase 1 of its plan. Its edges and Change marks were placed by hand on top of the Report frame. Nothing draws them from a model yet.
 
