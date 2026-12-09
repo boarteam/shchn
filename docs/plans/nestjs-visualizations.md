@@ -203,7 +203,7 @@ Decided by the user on 2026-12-09: over the next weeks the design system draws w
   - [x] Environment badge
   - [x] Legend, built from what is on the picture
   - [x] Report frame: the title, the installation's name and kind, the date, the version, and the plan it reports on
-  - [x] An invented example on the Examples page: "Example / Shop installation", Light and Dark, as the report on phase 1 of the Shop's plan. Its edges and Change marks were placed by hand
+  - [x] An invented example on the Examples page: "Example / Shop installation", in the light theme (pictures are drawn light only; a Dark copy was dropped the same day), as the report on phase 1 of the Shop's plan. Its edges and Change marks were placed by hand
 - [x] **The first real report, drawn 2026-12-09**, in a private file that takes this one as a published library, from its instances alone ([where it lives](#decisions-this-forces)). Its picture: a rehearsal host with the stack's services, what lives on the host beside the stack, a second host for the CI checks that run the same stack, a stood-in outside system, and a proof card per item of the phase in a grid under the picture. Its edges were placed by hand, as in the Shop's. What it showed the components lack:
   - The Report frame has no place for the phase's own status (in review, done), so the summary says it
   - An operator's command-line tool had no component; it is drawn as a one-shot Service until Process and Actor exist
