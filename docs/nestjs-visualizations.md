@@ -127,14 +127,14 @@ then open `http://localhost:5173/nest.html`. It starts with the invented Shop ex
 SHCHN_NEST_DIR=/path/to/your/app/.shchn npm run web
 ```
 
-A link at `out/nest`, which git ignores, does the same without the variable. `npm run web:build` followed by `npm run web:preview` serves the built page the same way, which is the one to measure.
+A link at `out/nest`, which git ignores, does the same without the variable. `npm run web:build` followed by `npm run web:preview` serves the built page the same way, which is the one to measure. Measure in an ordinary browser window at the screen's own pixel ratio, not headless: headless Chrome at a ratio of 1 once showed smooth and sharp what a Retina screen showed blurry and with parts missing ([why](decisions/nestjs-visualizations.md)).
 
 | On the page | What it does |
 |---|---|
 | Two fingers on a trackpad, or the mouse wheel | Move the view, as in Figma. Shift turns the wheel sideways |
 | A pinch, or the wheel with ⌘ held (Ctrl off a Mac) | Zooms |
 | Dragging the background | Moves the view |
-| Far out | Cards show only their boxes and colours, because their names would be too small to read. The picture also stops being redrawn on every frame of a move there, which is what keeps a whole application smooth ([why](decisions/nestjs-visualizations.md)) |
+| Far out | Cards show only their boxes and colours, because their names would be too small to read. And while the whole picture is at most about three screens big, a move shifts it as one drawn image instead of drawing it again on every frame; both keep a whole application smooth ([why](decisions/nestjs-visualizations.md)) |
 | A module's header | Folds or unfolds it, and selects it: its imports stand out and the rest dims |
 | A selected module | Also shows, dotted, the imports the map leaves out |
 | A provider reference | Goes to the module the provider comes from |
