@@ -2,6 +2,8 @@
 
 shchn draws one kind of picture today: entities and their relations, laid out with dagre in the web app. This plan gives NestJS a visual language, a drawn form for every concept in the framework, from modules and guards to queues and GraphQL resolvers, and uses it to draw our own Nest applications. It runs in the order set on 2026-12-06. First, design the core building blocks. Then choose the frontend libraries and work out how a whole application is drawn. Then turn the features our applications use into a design system. Then work through the rest of the catalogue by popularity. Finally, make the result known to the people who already use NestJS graph tools. The entity diagram and the speech pipeline are left alone: Nest views are added beside them. **This file is temporary.** When the last box is ticked it is deleted. What survives it is `docs/nestjs-visualizations.md` (the visual language and design system: what each concept looks like) and `docs/decisions/nestjs-visualizations.md` (why these libraries, this data source and this home for the views). Anything durable written here is in the wrong place.
 
+Decided on 2026-12-09 (the user's call): **the design system is not only for NestJS.** Phase 7 adds a general layer: where a system runs, what may reach what, what keeps a dangerous action off, and how far a phased piece of work has got. A Nest application is then one level of such a picture, what a process holds when it is opened. Its first use is reporting on work as it lands.
+
 Decided before drafting: **the drawings come before the libraries**, so a library is chosen because it can draw what was designed, and the designs are not bent to fit whatever library is easiest. The catalogue of features is the NestJS docs navigation as of 2026-12-06 (phase 0). Each feature's "visualization" is assumed to be **its mark on an application diagram**, for example a guard shown as a badge on a route. Phase 1's first box confirms or replaces that assumption.
 
 Decided on 2026-12-06, after the largest of our applications was read into a model (the user's call): **nobody needs the whole picture with all its detail.** An application is shown folded and unfolded on demand, on the principle of C4's levels of detail but with our own look. So real applications are drawn by a dynamic viewer, chosen for performance and flexibility, and **Figma stays the place where the design system is worked on**, not where applications are drawn. A target application's data stays in its own project, in a `.shchn/` folder beside its `nest-cli.json`. This repository and the design file are public, so nothing about a private application goes into either.
@@ -29,8 +31,9 @@ Decided on 2026-12-06, after the largest of our applications was read into a mod
 | ⬜ | 4 | Design the features our applications use, as a design system | Not started, gated on 3. Its inventory box can run at any time |
 | ⬜ | 5 | Visualize the rest of the catalogue, by popularity | Not started, **gated on 4** |
 | ⬜ | 6 | Make it known to the people who already use NestJS graph tools | Not started, gated on 5. The list of tools, and so of where the audience is, was saved 2026-12-06 |
+| ⏳ | 7 | Draw where a system runs, and report on work as it lands | **Started 2026-12-09** (the user's call). About thirty components listed in six groups; the thirteen the first report needs are being drawn |
 
-**Sequencing.** 1 → 2 is the order on purpose: libraries chosen before the drawings exist decide the drawings. 4 must close before 5 starts. Every feature drawn before the design system's tokens and components exist will have to be redrawn once they do, and phase 5 has over a hundred of them. The inventory in phase 4 only reads code and draws nothing, so it can start any time. Phases 2 and 3 were started on 2026-12-06 with phase 1 still in review, at the user's direction: the first draft and a real application's model were enough to know what a library has to draw.
+**Sequencing.** 1 → 2 is the order on purpose: libraries chosen before the drawings exist decide the drawings. 4 must close before 5 starts. Every feature drawn before the design system's tokens and components exist will have to be redrawn once they do, and phase 5 has over a hundred of them. The inventory in phase 4 only reads code and draws nothing, so it can start any time. Phase 7 was started on 2026-12-09 at the user's direction, beside 3 and ahead of 4: the reports it serves come when the work they report on lands, so each group of its components is drawn when a report first needs it. Phases 2 and 3 were started on 2026-12-06 with phase 1 still in review, at the user's direction: the first draft and a real application's model were enough to know what a library has to draw.
 
 ## Phase 1 — Design the core building blocks 🟡
 
@@ -180,9 +183,43 @@ How was settled on 2026-12-06: folded by default, unfolded on demand. This phase
 - [ ] For each tool, find where its users talk (issues, discussions, chat) and what they ask for that it does not give them
 - [ ] Plan the rest of this phase: what is offered (the Figma design system, the viewer, or both), under which licence, and where it is announced
 
+## Phase 7 — Draw where a system runs, and report on work as it lands ⏳
+
+Decided by the user on 2026-12-09: over the next weeks the design system draws whole systems, and NestJS architecture is one part of that. The first use is a plan that builds an installation in phases: at the end of several of them, a picture of what landed and the proof of it. The components are generic, and their examples are invented applications, as everywhere in the file. Pictures of real systems are private (the decision at the top).
+
+🔑 **Three levels and one vocabulary.** Zone and Host are where things run, Service and Process what runs, and phase 1's Module and the rest what a process is made of. A picture opens a level by a click, as the viewer already does from a module to a route. The progress overlays (status and change) can lie on a node of any level.
+
+- [ ] **Tokens beside the NestJS ones**: a namespace of their own, since every token today is `--nest-*`; a status scale (done, in progress, waiting, blocked, not started), which the file does not have; hues for an installation's kind (development, production, rehearsal) that cannot be mistaken for a status or a NestJS family; line styles for the new edges; borders for zones
+- [ ] ⏳ **What the first report needs.** The phase it reports on builds a kit of services and rehearses it on one machine, with an emulator standing in for an outside system:
+  - [ ] Zone: a network (private, public, the internet), an owner (ours, a third party's, a customer's), a site
+  - [ ] Host: its role (development, production, rehearsal, temporary), OS, size and address
+  - [ ] Service: its state (running, one-shot, off until a later phase, idle colour), image and version, restart policy, and blue/green colour for a deploy that hands over
+  - [ ] Store: a database, a volume, an archive, a folder or a remote copy; how long it keeps things, and whose it is
+  - [ ] External system: ours or a third party's; live, development or emulated
+  - [ ] Endpoint chip: protocol, port, and who it is open to
+  - [ ] Two edge kinds: Call (with its protocol) and Stands in for (from an emulator to what it imitates)
+  - [ ] Status overlay and Change overlay (new, changed or removed since the last report), laid on any node
+  - [ ] Proof card: a claim, its proof, the verdict and the evidence (a commit, a test, a screenshot)
+  - [ ] Environment badge
+  - [ ] Legend, built from what is on the picture
+  - [ ] Report frame: the title, the installation's name and kind, the date, the version, and the plan it reports on
+  - [ ] An invented example on the Examples page: the Shop's rehearsal installation
+- [ ] **Where things run, the rest**: Process (a main process and its forked workers, with a memory cap; it opens into the module map) and Actor (a person, an automated agent, a role)
+- [ ] **The other edge kinds**: Stream (a database's change log to its archive), Copies to, Deploys (from a registry to a host), and Forbidden, crossed out, for what must never happen
+- [ ] **Control and safety**: Gate (open, closed or absent, and who may open it), Check (pass, fail, waiting or unknown, with its source and age), Stop (soft, hard or external, who triggers it, and the seconds it took), Secret (its name, file, what it opens and the phase it arrives in; never its value)
+- [ ] **Time**: Lane, Event (instant, duration, milestone), Time window (how long a store keeps things, how far back a restore reaches, a window announced for breaking things on purpose), State and transition
+- [ ] **Progress**: Phase card (its id, stage, status, boxes done of total, and gate), Waits-on edge (with a variant for what someone outside still owes), Callout (a note, a warning, a key point, a rule not to break)
+- [ ] **Tables and numbers**: Matrix (who does what; two installations side by side), Metric tile, Budget bar (parts against a cap) and Time series (with event markers and thresholds), all four drawn by one charting method
+- [ ] **Build them in code** once the drawings settle, beside the NestJS components, and decide where report pictures are drawn ([below](#decisions-this-forces))
+- [ ] Write the general layer into `docs/nestjs-visualizations.md`, a section per component as it is drawn
+
 ---
 
 ## Decisions this forces
+
+**Where report pictures are drawn.** Figma holds the components and invented examples, and a real system's picture is private. It could be built by the Figma builder into a private file that uses this one as a library, drawn by the viewer from a model of the installation, or made as a static page. Decide with the first report.
+
+**The design file's name.** "NestJS Design System" no longer covers what is in it since phase 7.
 
 **The viewer reaches a model in another project through the local server, for now.** The web app is browser-only, with no server of its own. So the development and preview servers serve the folder named in `SHCHN_NEST_DIR`, and the built page takes a model file by hand. A command run inside the target project, which starts the viewer on that project's models, would be the finished form; decide it with the extractor's command.
 
