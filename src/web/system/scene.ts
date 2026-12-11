@@ -214,8 +214,8 @@ a.shchn-bar:hover{filter:brightness(.92)}
 .shchn-bar.current span{color:${color("text/primary")}}
 .shchn-key{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:12px;font:500 11px/14px ${SANS};color:${color("text/secondary")}}
 .shchn-key i{display:inline-block;width:16px;height:8px;border-radius:4px;margin-right:6px;vertical-align:1px;box-sizing:border-box}
-.shchn-title{font:600 20px/28px ${SANS};margin:0;max-width:960px}
-.shchn-summary{font:400 16px/24px ${SANS};margin:8px 0 0;padding-left:24px;max-width:960px;list-style:none}
+.shchn-title{font:600 20px/28px ${SANS};margin:0}
+.shchn-summary{font:400 16px/24px ${SANS};margin:8px 0 0;padding-left:24px;list-style:none}
 .shchn-summary li{position:relative}
 .shchn-summary li::before{content:"•";position:absolute;left:-16px}
 .shchn-stage{margin-top:24px}

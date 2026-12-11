@@ -19,7 +19,9 @@
    the facts panel's prose) · body 14/20 (400 text, 500 controls, 600 the selected) · caption 12/16 · small 11/14 500 · label 10/12 600 upper +0.6 ·
    mono 11/14. SPACE: 4 8 12 16 24 32 48. RADII: 4 chips, bars, blocks; 8 buttons, rows, cards; 0 the band.
    COLOUR: ink, ink2 for labels and links, ink3 for secondary text, mute for what is not a link; line for every hairline.
-   EDGES: every word starts on the column's left edge; a phase row's highlight hangs 12 px into the gutter. */
+   COLUMN: 960 px at most, the width the picture's PNG sets its title and summary in; every block of words fills it, none
+   is narrower than the column. EDGES: every word starts on the column's left edge; a phase row's highlight hangs 12 px
+   into the gutter. */
 :root{color-scheme:light;
   --bg:#ffffff;--paper:#f8fafc;--card:#ffffff;
   --ink:#0f172a;--ink2:#334155;--ink3:#475569;--mute:#64748b;
@@ -32,7 +34,7 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:400 14px/20px var(--sans);overflow-x:clip}
 a{color:inherit;text-decoration:none}
 a:focus-visible,button:focus-visible{outline:2px solid var(--blue5);outline-offset:2px}
-.page{max-width:1280px;margin:0 auto;padding:40px var(--gutter)}
+.page{max-width:calc(960px + 2 * var(--gutter));margin:0 auto;padding:40px var(--gutter)}
 h1{font:600 28px/36px var(--sans);margin:0 0 24px}
 @media(max-width:700px){h1{font-size:24px;line-height:32px}}
 .plans{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:0 0 24px;padding:0}
@@ -68,7 +70,7 @@ h1{font:600 28px/36px var(--sans);margin:0 0 24px}
 .empty{font:400 14px/20px var(--sans);color:var(--ink3)}
 .ov h2{font:600 20px/28px var(--sans);margin:0 0 4px}
 .ov-count{font:400 14px/20px var(--sans);color:var(--ink3);margin:0 0 12px}
-.ov-total{display:flex;height:14px;border-radius:4px;overflow:hidden;background:var(--chip);margin:0;max-width:720px}
+.ov-total{display:flex;height:14px;border-radius:4px;overflow:hidden;background:var(--chip);margin:0}
 .ov-key{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:12px 0 24px;font:500 11px/14px var(--sans);color:var(--ink3)}
 .ov-key .blk{width:16px;min-width:16px;height:8px;padding:0;border-radius:4px;margin-right:6px;vertical-align:1px}
 .ov-scroll{overflow-x:auto;padding-bottom:4px}
