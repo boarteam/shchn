@@ -19,6 +19,19 @@ own. Its report pictures draw it as a strip (docs/system-pictures.md, "A report'
 - [x] The gateway, the router and the services on Compose
 - [ ] The admin (moved to phase 4)
 
+## Phase 2 — Back it up, and watch it ⬜
+
+- [ ] 2a: a nightly dump, and a restore tried
+- [ ] 2b: a watcher outside the server
+
+## Phase 3 — Stand the server up ⬜
+
+- [ ] The server ordered, and the kit installed on it
+
+## Phase 4 — Open the shop ⬜
+
+- [ ] The door to customers
+
 ## A size
 
 | Part | Stage | Size | What could move it |
