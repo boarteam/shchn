@@ -9,6 +9,7 @@ import { type SystemModel, SystemModelError, loadModel, mergeFragments, parseFra
 import { checkPlacement } from "../src/core/system/placement";
 import { type SystemScene, systemScene } from "../src/core/system/scene";
 import { type PlanData, barWidths, parsePlan, planStrip } from "../src/core/system/plan";
+import { nextPhase, postText } from "../src/core/system/post";
 import { FONTS, sceneSvg } from "../src/core/system/svg";
 import type { TextMeasure } from "../src/core/system/svgTheme";
 import { type View, parseView, selectView } from "../src/core/system/view";
@@ -750,5 +751,27 @@ describe("a plan's names", () => {
     expect(named?.groups?.["1"]).toBe("Build the kit");
     expect(named?.phases.find((p) => p.id === "2a")?.name).toBe("Backups and restores");
     expect(error(() => readPlans([{ file: "plans/installation.yaml", text: planYaml(plan) }, { file: "plans/installation.names.yaml", text: "phases: {9z: Nothing}\n" }]))).toMatch(/has no phase "9z"/);
+  });
+});
+
+describe("a report's post", () => {
+  it("names the plan and phase in the report's status, says its goal and the plan's next phase, and links to the page", () => {
+    const { report, plans } = shop();
+    const plan = parsePlan(readFileSync(join(SHOP, "plans/installation.yaml"), "utf8"), "plans/installation.yaml");
+    expect(postText(report, plan, { link: "https://example.com/progress#installation-1" })).toBe(
+      [
+        "**The Shop's installation plan · phase 1: in review**",
+        "Which services phase 1 builds, and which of them calls which.",
+        "Next: phase 2a, Back it up, and bring it back.",
+        "https://example.com/progress#installation-1",
+        "",
+      ].join("\n"),
+    );
+    const done = { ...plan, phases: plan.phases.map((p) => (p.id === "2a" ? { ...p, status: "done" as const } : p)) };
+    expect(nextPhase(done, "1")?.id).toBe("2b");
+    const unnamed = { ...plan, title: undefined, phases: plan.phases.map(({ name: _n, ...p }) => p) };
+    expect(postText(report, unnamed)).toMatch(/^\*\*Installation · phase 1: in review\*\*\n.*\nNext: phase 2a\.\n$/);
+    expect(postText(report, { ...plan, phases: plan.phases.slice(0, 1) })).toMatch(/That was the plan's last phase\.\n$/);
+    expect(plans.size).toBe(1);
   });
 });

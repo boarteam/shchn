@@ -24,7 +24,7 @@ Decided before drafting (the user, 2026-12-11): **the model is not tied to any p
 | ⬜ | 6 | The next extractors, by the backlog | Not started, gated on 5 |
 | ✅ | 7 | A report's plan, drawn from the plan | **Done 2026-12-11**: the plan extractor and the Plan strip; the first real report redrawn with it beside its hand-drawn frame, the same bars to a pixel's rounding |
 | 🟢 | 8 | A report pinned: the state it was in, redrawn with today's renderer | **Built 2026-12-11**: `as_of` with each source's commit, extraction at those commits, the lock, evidence captured into files. Left: the first real report pins itself when its phase lands |
-| ⏳ | 9 | One scene, several outputs: an SVG, a teaser image, the post's text | **Started 2026-12-11**: the picture as one standalone SVG and PNG with no Figma, the same bytes every run, the first real report's matching its Figma frame; a plan's names. Left: the post's text, then the teaser card, whose layout waits on the user's pick of a sketch. The progress site's template and bundle are the sharing work's |
+| ⏳ | 9 | One scene, several outputs: an SVG, a teaser image, the post's text | **Started 2026-12-11**: the picture as one standalone SVG and PNG with no Figma, the same bytes every run, the first real report's matching its Figma frame; a plan's names. The post's text. Left: the teaser card, whose layout waits on the user's pick of a sketch. The progress site's template and bundle are the sharing work's |
 
 **Sequencing.** The format comes first because every other phase reads it. The renderer comes before the extractors so that a picture can be reproduced from hand-written data before any of it is extracted: that proves the format holds everything a picture needs. Phases 2 and 4 are independent once 1 is done.
 
@@ -129,9 +129,9 @@ The user's direction, 2026-12-11: everything a report is shown in (the Figma pic
 - [x] **The same bytes every run**, 2026-12-11: the SVG and its PNG (resvg, the same font subsets) built twice and compared, in the tests and on the first real report
 - [ ] **The teaser card**, a card form of a view (at least 36 px type on a 1200 px canvas: on a phone the image is about a quarter of its size, a phase stepper in place of the strip, at most six boxes made by grouping parts, a group's state its weakest member's step, what the phase did not build left out and said in the text). Its layout waits on the user's pick of a sketch
 - [ ] **The teaser as PNG** from the card's SVG by a renderer that gives the same bytes every run (resvg), its fonts given as files: no browser, no Figma, no LLM. The renderer is built (`pngOf`); the card is not
-- [ ] **The post's text** from the view: its goal, its status and the plan's next phase, with the link to the page opened on the phase
+- [x] **The post's text** from the view, `src/core/system/post.ts` and `npm run system -- post`, 2026-12-11: the plan and phase in the report's status, its goal, the plan's next phase not done, with the link to the page opened on the phase
 - [x] **Names in a plan file** for the page, 2026-12-11: the plan's title, its groups' names and each phase's name, all optional; read from the plan's own words only with `names: plan`; a hand file, `plans/<id>.names.yaml`, wins, and names nothing the plan lacks
-- [ ] ⏳ **The interface with the progress site**, agreed with the session that builds it, 2026-12-11: `sceneSvg` (pure), `svgOf` and `teaserOf` with what `dataFor` returns; fonts embedded as subsets; names written here; one writer per file. Left: who writes the post's text
+- [ ] ⏳ **The interface with the progress site**, agreed with the session that builds it, 2026-12-11: `sceneSvg` (pure), `svgOf` and `teaserOf` with what `dataFor` returns; fonts embedded as subsets; names written here; one writer per file; the post's text written here, at the installation session's request
 
 ## Decisions this forces
 
