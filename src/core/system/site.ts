@@ -3,9 +3,10 @@ import { type View } from "./view";
 
 // The progress site: one page over a project's plans and the reports drawn on them
 // (docs/system-site.md). This module turns the plans and the report views into the
-// site's data, site.json, and checks what a page needs that a picture does not: every
-// phase's name, and addresses a page can be opened at. Pure: no files, no clock. The
-// same plans and views give the same data, byte for byte (siteJson).
+// site's data, site.json, and checks what a page needs that a picture does not:
+// addresses a page can be opened at. A plan or a phase with no name is shown by its id,
+// and said so. Pure: no files, no clock. The same plans and views give the same data,
+// byte for byte (siteJson).
 //
 // A page's address is `#<plan>` or `#<plan>-<phase>`: a host that passes only a plain
 // `#name` to the page (letters, digits and hyphens) can still open it on a phase. So a
@@ -27,8 +28,8 @@ export interface SiteInput {
   plans: SitePlanInput[];
   /** Every view that reports on a phase (`plan:` set); the others are left out. */
   views: View[];
-  /** The picture file of a report, by the report's address, where one was drawn. */
-  pictures?: Record<string, string>;
+  /** The scene file of a report, by the report's address, where one was exported: the page draws it. */
+  scenes?: Record<string, string>;
 }
 
 export interface SitePhase {
@@ -63,8 +64,8 @@ export interface SiteReport {
   title: string;
   /** What the phase built, in a sentence or two: the view's summary's first line. */
   built: string | null;
-  /** The picture's file in the bundle, or none while no picture was drawn. */
-  picture: string | null;
+  /** The scene's file in the bundle, which the page draws, or none while no scene was exported. */
+  scene: string | null;
 }
 
 export interface SiteData {
@@ -86,10 +87,11 @@ export function addressProblem(address: string): string | undefined {
 
 export const reportAddress = (plan: string, phase: string): string => `${plan}-${phase}`;
 
-/** The site's data, and every problem that keeps a page from being built from it. */
-export function siteData(input: SiteInput): { data: SiteData; errors: string[] } {
+/** The site's data; every problem that keeps a page from being built from it; and what it shows by id for want of a name. */
+export function siteData(input: SiteInput): { data: SiteData; errors: string[]; notes: string[] } {
   const errors: string[] = [];
-  const pictures = input.pictures ?? {};
+  const notes: string[] = [];
+  const scenes = input.scenes ?? {};
   const reports = new Map<string, SiteReport>();
   const planIds = new Set(input.plans.map((p) => p.id));
   for (const view of input.views) {
@@ -119,14 +121,14 @@ export function siteData(input: SiteInput): { data: SiteData; errors: string[] }
       goal: view.goal,
       title: view.frame.title,
       built: view.frame.summary[0] ?? null,
-      picture: pictures[id] ?? null,
+      scene: scenes[id] ?? null,
     });
   }
   const plans = input.plans.map((plan): SitePlan => {
     const at = `plans/${plan.id}`;
     const problem = addressProblem(plan.id);
     if (problem) errors.push(`${at}: the plan's id ${problem}`);
-    if (!plan.title) errors.push(`${at}: no title: the page names every plan`);
+    if (!plan.title) notes.push(`${at}: no title, shown by its id`);
     const groups: Record<string, string> = {};
     for (const phase of plan.phases) {
       const name = plan.groups?.[phase.group];
@@ -136,14 +138,15 @@ export function siteData(input: SiteInput): { data: SiteData; errors: string[] }
       const address = reportAddress(plan.id, phase.id);
       const bad = addressProblem(address);
       if (bad) errors.push(`${at}: phase ${phase.id}: its address ${bad}`);
-      if (!phase.name) errors.push(`${at}: phase ${phase.id} has no name: the page lists every phase by its name`);
       const report = reports.get(address);
       const status = report?.status ? statusOf(report.status) : undefined;
       return { id: phase.id, group: phase.group, name: phase.name ?? phase.id, status: status ?? phase.status, share: phase.share, report: report ? address : null };
     });
+    const unnamed = plan.phases.filter((p) => !p.name).map((p) => p.id);
+    if (unnamed.length > 0) notes.push(`${at}: ${unnamed.length} of ${plan.phases.length} phases have no name and are shown by their ids (${unnamed.join(", ")})`);
     return { id: plan.id, title: plan.title ?? plan.id, groups, phases };
   });
-  return { data: { title: input.title, plans, reports: [...reports.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)) }, errors };
+  return { data: { title: input.title, plans, reports: [...reports.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)) }, errors, notes };
 }
 
 /** A report's status as a plan's, where it is one: "in-review" and "In review" are "in review". */

@@ -14,9 +14,11 @@ import { type Project, loadProject } from "./systemProject";
 //
 //   index.html                 the page: tools/site/index.html, the same bytes on every build
 //   site.json                  the plans, their phases and the reports (src/core/system/site.ts)
-//   pictures/<report>.svg      each report's picture, drawn by the pictures' svgOf
+//   scenes/<report>.json       each report's scene, exported by the pictures' sceneJsonOf: the page draws it
 //   posts/<report>/post.md     the post for the team's chat (src/core/system/post.ts)
 //   posts/<report>/teaser.png  its teaser card, and picture.png, the full picture: the pictures' to draw
+//
+// The page carries no picture file: it draws each report itself. Images are the post's only.
 //
 // The same sources give the same bytes. The project's config.yaml says what the page
 // needs that no picture does:
@@ -32,9 +34,10 @@ export interface SiteSettings {
   plans?: string[];
 }
 
-/** What the pictures side draws, where it can: each is looked up when the site is built. */
+/** What the pictures side makes, where it can: each is looked up when the site is built. */
 export interface PictureMakers {
-  svg?: (project: Project, viewId: string) => { svg: string } | Promise<{ svg: string }>;
+  /** The laid-out scene as JSON, which the page draws. */
+  scene?: (project: Project, viewId: string) => string | Promise<string>;
   teaser?: (project: Project, viewId: string) => Buffer | Promise<Buffer>;
   png?: (project: Project, viewId: string) => Buffer | Promise<Buffer>;
 }
@@ -69,7 +72,7 @@ export async function pictureMakers(): Promise<PictureMakers> {
   const svg = await load("./systemSvg");
   const teaser = await load("./systemTeaser");
   return {
-    ...(typeof svg.svgOf === "function" ? { svg: svg.svgOf as PictureMakers["svg"] } : {}),
+    ...(typeof svg.sceneJsonOf === "function" ? { scene: svg.sceneJsonOf as PictureMakers["scene"] } : {}),
     ...(typeof teaser.teaserOf === "function" ? { teaser: teaser.teaserOf as PictureMakers["teaser"] } : {}),
     ...(typeof svg.pngOf === "function" ? { png: svg.pngOf as PictureMakers["png"] } : {}),
   };
@@ -93,18 +96,19 @@ export async function bundleOf(project: Project, settings: SiteSettings, makers:
   const files = new Map<string, string | Buffer>();
 
   const reporting = views.filter((v) => v.plan);
-  const pictures: Record<string, string> = {};
-  if (!makers.svg) notes.push("no pictures: the pictures' svgOf is not there yet");
+  const scenes: Record<string, string> = {};
+  if (!makers.scene) notes.push("no scenes: the pictures' sceneJsonOf is not there yet, so the page draws no picture");
   for (const view of reporting) {
-    if (!view.plan || !makers.svg) continue;
+    if (!view.plan || !makers.scene) continue;
     const id = reportAddress(view.plan.id, view.plan.phase);
-    const file = `pictures/${id}.svg`;
-    files.set(file, (await makers.svg(project, view.id)).svg);
-    pictures[id] = file;
+    const file = `scenes/${id}.json`;
+    files.set(file, await makers.scene(project, view.id));
+    scenes[id] = file;
   }
 
-  const { data, errors } = siteData({ title: settings.title, plans, views, pictures });
+  const { data, errors, notes: shown } = siteData({ title: settings.title, plans, views, scenes });
   if (errors.length > 0) throw new SystemModelError(`the site cannot be built:\n  ${errors.join("\n  ")}`);
+  notes.push(...shown);
   files.set("index.html", readFileSync(TEMPLATE, "utf8"));
   files.set("site.json", siteJson(data));
 
@@ -114,8 +118,16 @@ export async function bundleOf(project: Project, settings: SiteSettings, makers:
     if (!makers.png) notes.push("posts without the full picture as PNG: the pictures' pngOf is not there yet");
     for (const report of data.reports) {
       files.set(`posts/${report.id}/post.md`, postOf(data, report.id, settings.page).markdown);
-      if (makers.teaser) files.set(`posts/${report.id}/teaser.png`, await makers.teaser(project, report.view));
-      if (makers.png) files.set(`posts/${report.id}/picture.png`, await makers.png(project, report.view));
+      const image = async (name: string, make: ((project: Project, viewId: string) => Buffer | Promise<Buffer>) | undefined): Promise<void> => {
+        if (!make) return;
+        try {
+          files.set(`posts/${report.id}/${name}`, await make(project, report.view));
+        } catch (error) {
+          notes.push(`posts/${report.id}: no ${name}: ${error instanceof Error ? error.message : String(error)}`);
+        }
+      };
+      await image("teaser.png", makers.teaser);
+      await image("picture.png", makers.png);
     }
   }
 

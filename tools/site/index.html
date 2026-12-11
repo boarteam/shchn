@@ -57,10 +57,6 @@ const STATUS={'done':'Done','in review':'In review','in progress':'In progress',
 const AROUND=2;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let DATA=null,whole=false,lastPlan=null;
-// A page may show images only from data: or blob: URLs, so a picture file is fetched and handed over as a blob.
-const PICS={};
-const picture=src=>PICS[src]||(PICS[src]=fetch(src).then(r=>{if(!r.ok)throw new Error(r.status);return r.blob()})
-  .then(b=>URL.createObjectURL(src.endsWith('.svg')?new Blob([b],{type:'image/svg+xml'}):b)));
 function latest(){
   const order=DATA.plans.flatMap(p=>p.phases.filter(x=>x.report).map(x=>x.report));
   return [...DATA.reports].sort((a,b)=>(a.asOf.date||'').localeCompare(b.asOf.date||'')||order.indexOf(a.id)-order.indexOf(b.id)).at(-1);
@@ -91,10 +87,8 @@ function route(){
   list.querySelectorAll('[data-more]').forEach(b=>b.onclick=()=>{whole=true;route()});
   list.querySelectorAll('[data-less]').forEach(b=>b.onclick=()=>{whole=false;route()});
   const r=cur.report&&DATA.reports.find(x=>x.id===cur.report),v=document.getElementById('view');
-  if(!r||!r.picture){v.innerHTML=`<div class="figure"><div class="empty">${r?'The report on phase '+esc(cur.id)+' has no picture yet.':'No report on phase '+esc(cur.id)+' yet.'}</div></div>`;return}
-  v.innerHTML=`<div class="figure"><img alt="${esc(plan.title+', phase '+cur.id+': '+r.title)}"></div>`;
-  const im=v.querySelector('img');
-  picture(r.picture).then(u=>{im.src=u},()=>{im.closest('.figure').innerHTML='<div class="empty">The picture could not be loaded.</div>'});
+  // The report's picture is drawn here from its scene (scenes/<report>.json) by the page's renderer, which is still to come.
+  v.innerHTML=`<div class="figure"><div class="empty">${r?esc(r.title)+(r.scene?'':' — its picture is not drawn yet.'):'No report on phase '+esc(cur.id)+' yet.'}</div></div>`;
 }
 fetch('site.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(d=>{
   DATA=d;document.title=d.title;document.getElementById('title').textContent=d.title;
