@@ -102,7 +102,7 @@ export interface ViewPlan {
   id: string;
   /** The phase the report is on. */
   phase: string;
-  /** The strip's title, as it is drawn. */
+  /** The strip's name: not drawn (the eyebrow above names the plan), it names the strip for a screen reader. */
   title: string;
   /** Under the bars, beside the key; the default says that a bar's length is its share of the work. */
   note?: string;

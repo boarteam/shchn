@@ -263,7 +263,6 @@ const BAR: Record<string, { fill: ColorToken; stroke?: ColorToken }> = {
 
 /** The Plan strip at `y`, `width` wide: 130 high. */
 function strip(c: Canvas, p: PlanStrip, bars: number[], x: number, y: number, width: number): number {
-  c.text(p.title, x, y + 10, TEXT.label, color("infra/fg")); // every caps label in one colour, as the eyebrow
   c.text(p.count, x + width, y + 8, TEXT.count, color("text/secondary"), "end");
   const steps = y + 32;
   let bx = x;

@@ -719,7 +719,9 @@ describe("a picture drawn without Figma", () => {
     const { svg, width, glyphs } = sceneSvg(scene, placement, { assets: {}, measure: fake });
     expect(width).toBe(placement.frame?.width);
     expect(svg).toContain(FONTS);
-    for (const text of ["SHOP · INSTALLATION · PHASE 1", "THE INSTALLATION PLAN", "1 in review  ·  4 not started", "Gateway", "Stands in for", "LEGEND"]) expect(svg).toContain(text);
+    for (const text of ["SHOP · INSTALLATION · PHASE 1", "1 in review  ·  4 not started", "Gateway", "Stands in for", "LEGEND"]) expect(svg).toContain(text);
+    // The strip draws no title: the eyebrow above it already names the plan
+    expect(svg).not.toContain("THE INSTALLATION PLAN");
     // Nothing but its namespace names an address
     expect(svg.replace('xmlns="http://www.w3.org/2000/svg"', "")).not.toMatch(/https?:|href=/);
     expect(glyphs.get("JetBrains Mono 500")?.has("G")).toBe(true);
@@ -728,8 +730,6 @@ describe("a picture drawn without Figma", () => {
     const meaningX = scene.legend.rows.map((r) => svg.match(new RegExp(`<text xml:space="preserve" x="([\\d.]+)"[^>]*>${r.meaning.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}</text>`))?.[1]);
     expect(meaningX.every((x) => x !== undefined)).toBe(true);
     expect(new Set(meaningX).size).toBe(1);
-    // The strip's label is in the eyebrow's colour, as every caps label is
-    expect(svg).toMatch(/fill="#334155">THE INSTALLATION PLAN</);
   });
 
   it("embeds its fonts as subsets, and gives the same bytes every time, as SVG and as PNG", async () => {
