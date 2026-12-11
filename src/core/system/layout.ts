@@ -1,4 +1,5 @@
 import ELK, { type ElkExtendedEdge, type ElkNode } from "elkjs/lib/elk.bundled.js";
+import { barWidths } from "./plan";
 import type { SceneBox, SceneEdge, SystemScene } from "./scene";
 import { TOP } from "./view";
 
@@ -25,6 +26,10 @@ import { TOP } from "./view";
 //
 // The legend is not laid out: it has a band of its own (rule 6), which the Figma
 // runtime builds. Every coordinate is in the picture's body, from its top-left corner.
+//
+// The Report frame is as wide as the picture and its margins, and never narrower than
+// FRAME.minWidth; a report's plan strip spans it, less the inset the measure pass
+// found, and each bar's width is worked out here (plan.ts).
 
 export interface Size {
   w: number;
@@ -47,6 +52,8 @@ export interface Measures {
   containers: Record<string, Insets>;
   /** The Tag at an edge's middle, by edge id. */
   labels: Record<string, Size>;
+  /** The Report frame: how much narrower than it its plan strip's bars are. Only for a report with a plan. */
+  frame?: { planInset: number };
 }
 
 export interface Point {
@@ -69,7 +76,12 @@ export interface Placement {
   edges: Record<string, { points: Point[]; label?: Point }>;
   /** What the layout could not do as the rules ask: a line under a box, a first draft. */
   notes: string[];
+  /** The Report frame's width; a plan strip's bars, in the scene's order of its steps. */
+  frame?: { width: number; plan?: { width: number; bars: number[] } };
 }
+
+/** The Report frame's margin beside the picture, and its least width. */
+export const FRAME = { margin: 48, minWidth: 1440 };
 
 export const GAP = { column: 40, besideContainer: 80, box: 28, below: 40 };
 /** How much of a row two boxes must share for a line to run straight across. */
@@ -83,6 +95,7 @@ export function missingMeasures(scene: SystemScene, m: Measures): string[] {
     if (!b.container && !m.boxes[b.id]) missing.push(`box ${b.id}`);
   }
   for (const e of scene.edges) if (e.label && !m.labels[e.id]) missing.push(`label of ${e.id}`);
+  if (scene.plan && !m.frame) missing.push("the plan strip's inset");
   return missing;
 }
 
@@ -94,6 +107,12 @@ export async function layoutScene(scene: SystemScene, m: Measures): Promise<Plac
   placeBelow(scene, m, placement, columns);
   placeLabels(scene, m, placement);
   reportLinesUnderBoxes(scene, placement);
+  const width = Math.max(FRAME.minWidth, placement.width + 2 * FRAME.margin);
+  placement.frame = { width };
+  if (scene.plan && m.frame) {
+    const strip = width - m.frame.planInset;
+    placement.frame.plan = { width: strip, bars: barWidths(scene.plan.steps, strip) };
+  }
   return placement;
 }
 

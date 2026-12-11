@@ -22,6 +22,9 @@ import { type Element, type Relation, RELATION_KINDS, type RelationKind, type Sy
 //       laptop: [[private], [ops]]
 //     below: { payments: payments-emulator }   # a box set apart from the flow, and the box it hangs from
 //   drawn: { page: Installation, frame: "12:345" }
+//   status: in review               # a report's: its phase's
+//   as_of: 2026-12-11               # follows HEAD; pinned once its phase lands: { date, commits: { self: 3f2a9c1, plans: 9b1e0d4 } }
+//   plan: { id: installation, phase: "1", title: THE INSTALLATION PLAN }   # a report: its plan's strip (plan.ts)
 //
 // The goal is the one idea the picture carries; everything it shows is there
 // because the goal needs it, and what it leaves out the summary says in words.
@@ -31,7 +34,12 @@ export interface View {
   goal: string;
   frame: { eyebrow: string; title: string; summary: string[]; source?: string };
   status?: string;
-  asOf?: string;
+  /**
+   * The moment the picture shows. A date alone: it follows HEAD, drawn from the sources as they are. With
+   * `commits`, it is pinned: drawn from each source as it was at its commit (`self` is the project's own
+   * repository), however the sources have moved since.
+   */
+  asOf?: AsOf;
   show: string[];
   hide: string[];
   relations: RelationKind[];
@@ -49,6 +57,42 @@ export interface View {
   legend: Partial<Record<LegendMark, string>>;
   layout: Layout;
   drawn?: { page: string; frame?: string };
+  /** A report's plan: drawn as a strip across its header, the report's phase marked, in the report's status. */
+  plan?: ViewPlan;
+}
+
+export interface AsOf {
+  date?: string;
+  commits?: Record<string, string>;
+}
+
+/** A pinned view's commits: none while it follows HEAD. */
+export function pinOf(view: View): Record<string, string> | undefined {
+  const commits = view.asOf?.commits;
+  return commits && Object.keys(commits).length > 0 ? commits : undefined;
+}
+
+function asOfOf(value: unknown, at: string): AsOf {
+  if (typeof value === "string" || value instanceof Date) return { date: value instanceof Date ? value.toISOString().slice(0, 10) : value };
+  const d = dict(value, at, ["date", "commits"]);
+  const commits = d.commits === undefined ? undefined : dict(d.commits, `${at}.commits`, Object.keys(d.commits as object));
+  for (const [name, sha] of Object.entries(commits ?? {})) {
+    if (typeof sha !== "string" || !/^[0-9a-f]{7,40}$/.test(sha)) throw new SystemModelError(`${at}.commits.${name}: expected a commit's id`);
+  }
+  return { ...(d.date === undefined ? {} : { date: String(d.date) }), ...(commits ? { commits: commits as Record<string, string> } : {}) };
+}
+
+export interface ViewPlan {
+  /** The plan's id: .shchn/plans/<id>.yaml. */
+  id: string;
+  /** The phase the report is on. */
+  phase: string;
+  /** The strip's title, as it is drawn. */
+  title: string;
+  /** Under the bars, beside the key; the default says that a bar's length is its share of the work. */
+  note?: string;
+  /** Over the report's own bar; the library's own text by default. */
+  marker?: string;
 }
 
 /**
@@ -132,12 +176,13 @@ export function parseView(source: string, file: string): View {
   } catch (error) {
     throw new SystemModelError(`${file}: not valid YAML: ${error instanceof Error ? error.message : String(error)}`);
   }
-  const d = dict(raw, file, ["id", "goal", "frame", "status", "as_of", "show", "hide", "relations", "titles", "logos", "images", "states", "legend", "layout", "drawn"]);
+  const d = dict(raw, file, ["id", "goal", "frame", "status", "as_of", "show", "hide", "relations", "titles", "logos", "images", "states", "legend", "layout", "drawn", "plan"]);
   const frame = dict(d.frame, `${file}: frame`, ["eyebrow", "title", "summary", "source"]);
   const layout = d.layout === undefined ? {} : dict(d.layout, `${file}: layout`, ["direction", "columns", "below"]);
   const legend = d.legend === undefined ? {} : dict(d.legend, `${file}: legend`, LEGEND_MARKS);
   const titles = d.titles === undefined ? {} : dict(d.titles, `${file}: titles`, Object.keys(d.titles as object));
   const drawn = d.drawn === undefined ? undefined : dict(d.drawn, `${file}: drawn`, ["page", "frame"]);
+  const plan = d.plan === undefined ? undefined : dict(d.plan, `${file}: plan`, ["id", "phase", "title", "note", "marker"]);
   const relations = d.relations === undefined ? DRAWN_BY_DEFAULT : texts(d.relations, `${file}: relations`).map((r, i) => {
     if (!RELATION_KINDS.includes(r as RelationKind)) throw new SystemModelError(`${file}: relations[${i}]: expected one of ${RELATION_KINDS.join(", ")}, got "${r}"`);
     return r as RelationKind;
@@ -157,7 +202,7 @@ export function parseView(source: string, file: string): View {
       ...(frame.source === undefined ? {} : { source: text(frame.source, `${file}: frame.source`) }),
     },
     ...(d.status === undefined ? {} : { status: text(d.status, `${file}: status`) }),
-    ...(d.as_of === undefined ? {} : { asOf: String(d.as_of) }),
+    ...(d.as_of === undefined ? {} : { asOf: asOfOf(d.as_of, `${file}: as_of`) }),
     show,
     hide: texts(d.hide, `${file}: hide`),
     relations,
@@ -172,6 +217,17 @@ export function parseView(source: string, file: string): View {
       below: belowOf(layout.below, `${file}: layout.below`),
     },
     ...(drawn ? { drawn: { page: text(drawn.page, `${file}: drawn.page`), ...(drawn.frame === undefined ? {} : { frame: text(String(drawn.frame), `${file}: drawn.frame`) }) } } : {}),
+    ...(plan
+      ? {
+          plan: {
+            id: text(plan.id, `${file}: plan.id`),
+            phase: text(String(plan.phase ?? ""), `${file}: plan.phase`),
+            title: text(plan.title, `${file}: plan.title`),
+            ...(plan.note === undefined ? {} : { note: text(plan.note, `${file}: plan.note`) }),
+            ...(plan.marker === undefined ? {} : { marker: text(plan.marker, `${file}: plan.marker`) }),
+          },
+        }
+      : {}),
   };
 }
 

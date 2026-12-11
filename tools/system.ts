@@ -1,7 +1,9 @@
 // Pictures of a system, drawn from data (docs/system-pictures.md).
 //
 //   npm run system -- check <project> [<view>]...   what each picture rests on: errors, warnings, the backlog
-//   npm run system -- extract <project> [<name>]... run the extractors .shchn/config.yaml lists
+//   npm run system -- extract <project> [<name>]... run the extractors .shchn/config.yaml lists; pin the reports that are done
+//   npm run system -- capture <project> [<name>]... run the commands it lists under capture:, keeping each answer as evidence
+//   npm run system -- pin <project> <view>...       draw a report from its sources as they are now, from now on
 //   npm run system -- place <project> <view>        the brief for placing its boxes; --write <file> writes the answer
 //   npm run system -- scene <project> <view>        the scene as JSON: which component draws what
 //   npm run system -- draw <project> <view> ...     the scripts that draw it in Figma (see `draw --help`)
@@ -9,18 +11,22 @@
 //   npm run system -- plugin                        build the Figma plugin into out/figma-plugin
 //   npm run system -- library                       the script that reads the library's index from the design file
 //
-// <project> is the folder that holds .shchn/. Free: reads local files, and only
-// `extract compose` runs a program (docker compose config).
+// <project> is the folder that holds .shchn/. Free: reads local files and git, and only
+// `extract compose` runs a program (docker compose config), and `capture` the commands
+// the project's config lists.
 
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { backlogByKind, checkView, leftOut } from "../src/core/system/check";
 import { SystemModelError } from "../src/core/system/model";
-import { selectView } from "../src/core/system/view";
+import { planStatus } from "../src/core/system/plan";
+import { stripOf } from "../src/core/system/scene";
+import { pinOf, selectView } from "../src/core/system/view";
 import { fail } from "./lib/cli";
+import { dataFor } from "./lib/systemPin";
 import { loadProject, viewOf } from "./lib/systemProject";
 
-const USAGE = "Usage: npm run system -- <check|extract|place|scene|draw|serve|plugin|library> [<project>] [...]";
+const USAGE = "Usage: npm run system -- <check|extract|capture|pin|place|scene|draw|serve|plugin|library> [<project>] [...]";
 
 const [command, ...rest] = process.argv.slice(2);
 
@@ -30,6 +36,10 @@ async function main(): Promise<void> {
       return check(rest);
     case "extract":
       return (await import("./lib/systemExtract")).extractCommand(rest);
+    case "capture":
+      return (await import("./lib/systemExtract")).captureCommand(rest);
+    case "pin":
+      return (await import("./lib/systemPin")).pinCommand(rest);
     case "place":
       return (await import("./lib/systemPlace")).placeCommand(rest);
     case "plugin":
@@ -55,7 +65,17 @@ function check(args: string[]): void {
   if (views.length === 0) fail(`${project.dir}/views holds no views`);
   let failed = false;
   for (const view of views) {
-    const result = checkView(project.model, view);
+    const data = dataFor(project, view);
+    const result = checkView(data.model, view);
+    try {
+      stripOf(view, data.plans);
+    } catch (error) {
+      result.errors.push(error instanceof Error ? error.message : String(error));
+    }
+    const pin = pinOf(view);
+    if (pin) result.warnings.unshift(`pinned: drawn from ${data.from === "lock" ? "its lock" : "its sources"} at ${Object.entries(pin).map(([n, c]) => `${n} ${c.slice(0, 9)}`).join(", ")}`);
+    else if (view.status && isDone(view.status)) result.warnings.unshift("its phase is done and it still follows HEAD: run `npm run system -- pin` (or `extract`, which pins it)");
+    result.warnings.push(...data.notes);
     const { drawn, extracted } = result.counts;
     const share = drawn === 0 ? 0 : Math.round((extracted / drawn) * 100);
     process.stdout.write(`\n${view.id}: ${drawn} facts drawn, ${extracted} of them extracted (${share}%), ${drawn - extracted} by hand\n`);
@@ -66,12 +86,20 @@ function check(args: string[]): void {
       for (const row of backlogByKind(result.backlog)) process.stdout.write(`    ${String(row.count).padStart(3)}  ${row.kind}: ${row.of.join(", ")}\n`);
     }
     if (!values.quiet) {
-      const left = leftOut(selectView(project.model, view));
+      const left = leftOut(selectView(data.model, view));
       if (left.elements.length > 0) process.stdout.write(`  in the model, not on the picture: ${left.elements.join(", ")}\n`);
     }
     if (result.errors.length > 0) failed = true;
   }
   if (failed) process.exit(1);
+}
+
+function isDone(status: string): boolean {
+  try {
+    return planStatus(status, "status") === "done";
+  } catch {
+    return false;
+  }
 }
 
 main().catch((error: unknown) => {

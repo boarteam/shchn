@@ -22,6 +22,8 @@ Decided before drafting (the user, 2026-12-11): **the model is not tied to any p
 | ✅ | 4 | The first extractors: Compose and proxy routes | **Done 2026-12-11**: on the first real report, **0 of 103 facts extracted before, 33 of 105 after**; the picture unchanged. States are now the largest part of the backlog, so phase 5 is next |
 | ⬜ | 5 | Evidence from a rehearsal: states and calls that were seen | Not started, gated on 4 |
 | ⬜ | 6 | The next extractors, by the backlog | Not started, gated on 5 |
+| ✅ | 7 | A report's plan, drawn from the plan | **Done 2026-12-11**: the plan extractor and the Plan strip; the first real report redrawn with it beside its hand-drawn frame, the same bars to a pixel's rounding |
+| 🟢 | 8 | A report pinned: the state it was in, redrawn with today's renderer | **Built 2026-12-11**: `as_of` with each source's commit, extraction at those commits, the lock, evidence captured into files. Left: the first real report pins itself when its phase lands |
 
 **Sequencing.** The format comes first because every other phase reads it. The renderer comes before the extractors so that a picture can be reproduced from hand-written data before any of it is extracted: that proves the format holds everything a picture needs. Phases 2 and 4 are independent once 1 is done.
 
@@ -94,9 +96,31 @@ The same runtime, inside a development plugin of Figma's desktop app. ⚠️ Pla
 
 ---
 
+## Phase 7 — A report's plan, drawn from the plan ✅
+
+The user's, 2026-12-11, after the hand-drawn report gained a plan strip: the generated one must draw it from data. The library gained the Plan strip (in the Report frame, behind Show plan), the Plan step and the Plan key item.
+
+- [x] **The plan extractor**, `tools/lib/extract/plan.ts`, 2026-12-11: a Markdown plan's status table (order, a mark per status) and size table (a number or a range, its middle); phases with a size only, grouped by their number; **shares written, never sizes**; tested on the Shop's invented plan
+- [x] **The plan in another repository**, 2026-12-11: named by a source whose path, and the plan's, are in `.shchn/local.yaml`, which is not committed
+- [x] **The strip in the scene and the layout**, `src/core/system/plan.ts`, 2026-12-11: the report's phase in the report's status, the count, the key; bars by share, none under 26 px, the gaps kept, rounded on the running total; the strip's inset measured from the library
+- [x] **The runtime draws it**, 2026-12-11: the nested Plan's text, a group frame of Plan steps per number, each its width, and the key; the library's index gained the three components and the Docker logo
+- [x] **The first real report redrawn with it**, 2026-12-11, beside its hand-drawn frame: the same title, count, marker, groups, labels and key; each bar within a pixel, the frame being 5 px wider
+
+## Phase 8 — A report pinned: the state it was in, redrawn with today's renderer 🟢
+
+The user's, 2026-12-11: pictures must be redrawable with future layouts and even gain new elements, yet show each phase's status as it was then. Designed and built the same day ([the decision](../decisions/system-pictures.md)).
+
+- [x] **`as_of` with commits**, 2026-12-11: a date alone follows HEAD; `commits` names each source's commit (`self`, and each repository `local.yaml` names)
+- [x] **Read at those commits by today's extractors**, `tools/lib/systemPin.ts` and `systemSources.ts`, 2026-12-11: each extractor's files unpacked from the commit by `git archive`; the hand fragment, the evidence and the plans read as committed; check, scene, draw, serve and place all read a pinned view this way
+- [x] **The lock**, 2026-12-11: `locks/<view>.yaml`, the fragments and plans as read at the pin, used when the sources cannot be read, and said so
+- [x] **Pinned by itself when the phase lands**, 2026-12-11: `extract` pins each done report that still follows HEAD; `pin` does it by hand; a pin refuses what is not committed
+- [x] **Evidence captured into files**, 2026-12-11: `capture` runs the commands `config.yaml` lists and keeps each answer in `evidence/`; `extract` turns them into a fragment
+- [x] **Tested**, 2026-12-11, on the Shop in repositories of its own, its plan in another: a pinned report keeps its plan's statuses, its titles and its evidence after all three move; it falls back to its lock when the plan's repository is gone; the tests went red with the pin ignored
+- [ ] **The first real report pins itself** when its phase is merged: its status set to done, then `extract`
+
 ## Decisions this forces
 
-**Where the model's history lives.** The model holds what is true now; git holds what was true. A report on a finished phase is pinned to the commit it reports on.
+**Where the model's history lives.** The model holds what is true now; git holds what was true. A report on a finished phase is pinned to the commits it reports on: built in phase 8.
 
 **The plugin is a development plugin.** It runs in Figma's desktop app for whoever imported it. Publishing it privately needs the Organization plan, and publishing it publicly makes it everyone's to install; decide when someone besides the author draws.
 

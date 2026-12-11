@@ -15,7 +15,9 @@
 //            Content slot holds a Body: the Picture (containers resized to their
 //            places, boxes on top, edges as lines along the layout's routes, labels),
 //            then the legend in a band of its own, across the picture's width and set
-//            apart by a rule at its top.
+//            apart by a rule at its top. A report with a plan shows the frame's Plan
+//            strip: a group of bars per phase number, each bar as wide as the layout
+//            says, and a key of the statuses drawn.
 //
 // INPUT: { mode, scene, library, placement?, page?, name?, replace?, beside? }
 //   replace: the id of an earlier picture this one takes the place of (it is removed)
@@ -23,7 +25,7 @@
 //            replace's place, so a redraw beside a reference picture stays beside it
 
 const { mode, scene, library } = INPUT;
-const BESIDE = 160, MARGIN = 48, MIN_WIDTH = 1440;
+const BESIDE = 160;
 
 // ---------- the library, by name ----------
 const imported = new Map();
@@ -102,6 +104,22 @@ async function instance(name, { variant, text, flags, logo } = {}) {
   if (Object.keys(props).length > 0) node.setProperties(props);
   return node;
 }
+// Text properties of an instance nested in another, as the plan strip in the Report frame, by their names.
+function setTexts(node, texts) {
+  const props = {};
+  for (const [name, value] of Object.entries(texts)) {
+    const key = Object.keys(node.componentProperties).find((k) => k === name || k.startsWith(name + '#'));
+    if (!key) throw new Error(`${node.name} has no property "${name}"`);
+    props[key] = value;
+  }
+  if (Object.keys(props).length > 0) node.setProperties(props);
+}
+function planOf(report) {
+  const plan = report.findOne((n) => n.type === 'INSTANCE' && n.name === 'Plan');
+  if (!plan) throw new Error('The Report frame has no Plan: index the library again (`npm run system -- library`)');
+  return plan;
+}
+
 // A Tag, in its step's variant: Not yet, Proved (the plain chip, and a note's) or Real.
 async function tag(label, step) {
   return instance('Tag', { variant: { Step: step || 'Proved' }, text: { Label: label } });
@@ -163,6 +181,38 @@ async function legend(parent) {
   return node;
 }
 
+// The plan strip: its text, a group of bars per phase number, each bar the width the layout gave, and the key.
+async function strip(report, bars) {
+  const spec = scene.plan;
+  const plan = planOf(report);
+  await loadFonts(plan);
+  setTexts(plan, { Title: spec.title, Count: spec.count, Note: spec.note });
+  const steps = slot(plan, 'Steps');
+  if (Math.round(steps.width) !== bars.width) warnings.push(`The plan strip is ${Math.round(steps.width)} px wide, laid out at ${bars.width}: run the measure pass again`);
+  empty(steps);
+  let group = null, last = null, n = 0;
+  for (const [i, step] of spec.steps.entries()) {
+    if (step.group !== last) {
+      last = step.group;
+      group = figma.createFrame();
+      group.name = `Group ${++n}`;
+      group = append(steps, group);
+      group.layoutMode = 'HORIZONTAL';
+      group.itemSpacing = 2;
+      group.primaryAxisSizingMode = 'AUTO';
+      group.counterAxisSizingMode = 'AUTO';
+      group.fills = [];
+      group.clipsContent = false;
+    }
+    const text = { Label: step.label, ...(step.current && spec.marker ? { Marker: spec.marker } : {}) };
+    const bar = append(group, await instance('Plan step', { variant: { Status: step.status, Current: step.current ? 'Yes' : 'No' }, text }));
+    bar.resize(bars.bars[i], bar.height);
+  }
+  const key = slot(plan, 'Key');
+  empty(key);
+  for (const status of spec.key) append(key, await instance('Plan key item', { variant: { Status: status } }));
+}
+
 const warnings = [];
 const box_ = (n) => n.absoluteBoundingBox;
 
@@ -198,6 +248,11 @@ if (mode === 'measure') {
       const b = box_(append(tray, await tag(edge.label)));
       measures.labels[edge.id] = { w: Math.ceil(b.width), h: Math.ceil(b.height) };
     }
+    // How much narrower than the Report frame its plan strip's bars are
+    if (scene.plan) {
+      const report = append(tray, await instance('Report frame', { text: scene.frame.text, flags: scene.frame.flags }));
+      measures.frame = { planInset: Math.round(report.width - slot(planOf(report), 'Steps').width) };
+    }
   } finally {
     tray.remove();
   }
@@ -228,7 +283,12 @@ if (scene.frame.text.Summary) bullets(report, await main('Report frame'), 'Summa
 report.x = origin.x; report.y = origin.y;
 report.counterAxisSizingMode = 'FIXED';
 report.primaryAxisSizingMode = 'AUTO';
-report.resize(Math.max(MIN_WIDTH, placement.width + 2 * MARGIN), report.height);
+if (!placement.frame) throw new Error('The placement has no frame width: lay the scene out again');
+report.resize(placement.frame.width, report.height);
+if (scene.plan) {
+  if (!placement.frame.plan) throw new Error('The placement has no plan bars: run the measure pass again');
+  await strip(report, placement.frame.plan);
+}
 
 // The Body goes into the slot first and is filled after: a node moved into a slot loses its id.
 const content = slot(report, 'Content');

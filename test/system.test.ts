@@ -1,4 +1,5 @@
-import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -7,17 +8,24 @@ import { GAP, type Measures, type Placement, layoutScene } from "../src/core/sys
 import { type SystemModel, SystemModelError, loadModel, mergeFragments, parseFragment, stepOf } from "../src/core/system/model";
 import { checkPlacement } from "../src/core/system/placement";
 import { type SystemScene, systemScene } from "../src/core/system/scene";
+import { type PlanData, barWidths, parsePlan, planStrip } from "../src/core/system/plan";
 import { type View, parseView, selectView } from "../src/core/system/view";
+import { planFromMarkdown, planYaml, sizeOf } from "../tools/lib/extract/plan";
+import { evidenceExtraction, evidenceYaml, parseEvidence } from "../tools/lib/systemExtract";
+import { dataFor, pinDoneViews, pinView } from "../tools/lib/systemPin";
 import { placementBrief, placingRules, writePlacement } from "../tools/lib/systemPlace";
 import { loadProject } from "../tools/lib/systemProject";
 
 const SHOP = new URL("../examples/system/shop/.shchn/", import.meta.url).pathname;
 
-function shop(): { model: SystemModel; view: View } {
+/** The Shop's model and view; the view without its plan unless asked, and the plans its reports draw. */
+function shop(): { model: SystemModel; view: View; report: View; plans: Map<string, PlanData> } {
   const dir = join(SHOP, "model");
   const model = loadModel(readdirSync(dir).filter((f) => f.endsWith(".yaml")).sort().map((f) => ({ file: `model/${f}`, text: readFileSync(join(dir, f), "utf8") })));
-  const view = parseView(readFileSync(join(SHOP, "views/installation-1.yaml"), "utf8"), "views/installation-1.yaml");
-  return { model, view };
+  const report = parseView(readFileSync(join(SHOP, "views/installation-1.yaml"), "utf8"), "views/installation-1.yaml");
+  const { plan: _plan, ...view } = report;
+  const plans = new Map([["installation", parsePlan(readFileSync(join(SHOP, "plans/installation.yaml"), "utf8"), "plans/installation.yaml")]]);
+  return { model, view, report, plans };
 }
 
 const error = (fn: () => unknown): string => {
@@ -413,5 +421,176 @@ describe("placing a picture's boxes", () => {
     expect(written).toMatch(/laptop: \[\[private\], \[backups, ops\]\]/);
     expect(written).toMatch(/^# The report on phase 1 of the Shop's installation plan/);
     expect(written).toMatch(/show: \[laptop, payments\]/);
+  });
+});
+
+describe("a report's plan", () => {
+  const SHOP_PLAN = new URL("../examples/system/shop/docs/installation-plan.md", import.meta.url).pathname;
+
+  it("is read from the plan's status and size tables: in its order, grouped by number, as shares and never as sizes", () => {
+    const { plan, notes } = planFromMarkdown(readFileSync(SHOP_PLAN, "utf8"), "installation");
+    expect(plan.phases.map((p) => `${p.id}/${p.group}/${p.status}`)).toEqual(["1/1/in progress", "2a/2/not started", "2b/2/not started", "3/3/not started", "4/4/not started"]);
+    // 1: 3 to 5 → 4; 2a: 1½ to 2½ → 2; 2b: ½; 3: the first range only, 2 to 3 → 2½; 4: ¾. Of 9¾ in all.
+    expect(plan.phases.map((p) => p.share)).toEqual([0.4103, 0.2051, 0.0513, 0.2564, 0.0769]);
+    expect(notes).toEqual(['the size table\'s row "All" names no phase of the status table: left out', "phase 0 has no size: left off the strip"]);
+    const written = planYaml(plan);
+    expect(written).not.toMatch(/\bsize\b|\b4\.0?\b|½/);
+    expect(parsePlan(written, "plans/installation.yaml").phases).toEqual(plan.phases);
+  });
+
+  it("reads a size as the middle of its first range, or its first number", () => {
+    expect(sizeOf("1¼ to 2¾")).toBe(2);
+    expect(sizeOf("**6½ to 7½**: 1 to 2 of it waiting")).toBe(7);
+    expect(sizeOf("½, and waiting")).toBe(0.5);
+    expect(sizeOf("2–3")).toBe(2.5);
+    expect(sizeOf("—")).toBeUndefined();
+  });
+
+  it("says when a plan has no table to read, or a row no mark", () => {
+    expect(error(() => planFromMarkdown("# A plan\n\nNo tables.", "x"))).toMatch(/no status table/);
+    expect(error(() => planFromMarkdown("| | # |\n|---|---|\n| ? | 1 |\n\n| Part | Size |\n|---|---|\n| 1 | 2 |\n", "x"))).toMatch(/row "1" has no mark/);
+  });
+
+  it("marks the report's phase in the report's own status, and counts the rest", () => {
+    const { report, plans } = shop();
+    const strip = planStrip(plans.get("installation") as PlanData, { title: "THE INSTALLATION PLAN", phase: "1", status: "in review" });
+    expect(strip.count).toBe("1 in review  ·  4 not started");
+    expect(strip.key).toEqual(["In review", "Not started"]);
+    expect(strip.steps[0]).toMatchObject({ label: "1", status: "In review", current: true });
+    expect(strip.steps.filter((s) => s.current)).toHaveLength(1);
+    expect(error(() => planStrip(plans.get("installation") as PlanData, { title: "T", phase: "9", status: "done" }))).toMatch(/has no phase "9"/);
+    const scene = systemScene(shop().model, report, plans);
+    expect(scene.plan?.title).toBe("THE INSTALLATION PLAN");
+    expect(scene.frame.flags["Show plan"]).toBe(true);
+    expect(error(() => systemScene(shop().model, report, new Map()))).toMatch(/no installation\.yaml/);
+  });
+
+  it("sizes the bars by share, none under the least, the gaps kept, the total exact", () => {
+    const steps = [
+      { group: "1", share: 0.6 },
+      { group: "1", share: 0.01 },
+      { group: "2", share: 0.29 },
+      { group: "3", share: 0.1 },
+    ];
+    const bars = barWidths(steps, 400);
+    // 400 less two gaps between groups (12 each) and one inside the first (2): 374 to share
+    expect(bars.reduce((a, b) => a + b, 0)).toBe(374);
+    expect(bars[1]).toBe(26);
+    expect(Math.min(...bars)).toBeGreaterThanOrEqual(26);
+    // The rest shared in proportion once the short one is fixed: 0.6 : 0.29 : 0.1 of 348
+    expect(bars).toEqual([211, 26, 102, 35]);
+    expect(error(() => barWidths(steps, 100))).toMatch(/no room for 4 bars/);
+  });
+
+  it("is laid out across the Report frame, less the inset the measure pass found", async () => {
+    const { model, report, plans } = shop();
+    const scene = systemScene(model, report, plans);
+    const m: Measures = { boxes: {}, containers: {}, labels: {} };
+    for (const b of scene.boxes) {
+      if (b.container) m.containers[b.id] = { top: 58, left: 18, right: 18, bottom: 18, minWidth: 300, minHeight: 76 };
+      else m.boxes[b.id] = { w: 160, h: 59 };
+    }
+    for (const e of scene.edges) if (e.label) m.labels[e.id] = { w: 98, h: 18 };
+    await expect(layoutScene(scene, m)).rejects.toThrow(/the plan strip's inset/);
+    const placed = await layoutScene(scene, { ...m, frame: { planInset: 96 } });
+    expect(placed.frame?.width).toBe(Math.max(1440, placed.width + 96));
+    expect(placed.frame?.plan?.width).toBe((placed.frame?.width ?? 0) - 96);
+    expect(placed.frame?.plan?.bars).toHaveLength(5);
+  });
+});
+
+describe("pinning a report", () => {
+  const dirs: string[] = [];
+  afterEach(() => {
+    for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  });
+  const git = (cwd: string, ...args: string[]): string =>
+    execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", ...args], { cwd, encoding: "utf8" }).trim();
+  const temp = (): string => {
+    const d = mkdtempSync(join(tmpdir(), "shchn-pin-"));
+    dirs.push(d);
+    return d;
+  };
+
+  /** The Shop as a repository of its own, its plan in another, named only in local.yaml. */
+  function repos(): { project: string; plans: string } {
+    const plans = temp();
+    writeFileSync(join(plans, "plan.md"), readFileSync(new URL("../examples/system/shop/docs/installation-plan.md", import.meta.url), "utf8"));
+    git(plans, "init", "-q");
+    git(plans, "add", ".");
+    git(plans, "commit", "-qm", "plan");
+    const project = temp();
+    cpSync(SHOP, join(project, ".shchn"), { recursive: true });
+    writeFileSync(join(project, ".shchn/config.yaml"), "extract:\n  plan:\n    installation: {from: plans}\n");
+    writeFileSync(join(project, ".shchn/local.yaml"), `sources: {plans: ${plans}}\nextract:\n  plan: {installation: {file: plan.md}}\n`);
+    writeFileSync(join(project, ".shchn/.gitignore"), "local.yaml\n");
+    mkdirSync(join(project, ".shchn/evidence"));
+    writeFileSync(join(project, ".shchn/evidence/laptop-arch.yaml"), evidenceYaml({ name: "laptop-arch", run: "uname -m", read: "2026-12-11", output: "arm64", element: "laptop", fact: "arch", value: "arm64" }));
+    git(project, "init", "-q");
+    git(project, "add", ".");
+    git(project, "commit", "-qm", "shop");
+    return { project, plans };
+  }
+
+  it("follows HEAD while open; once pinned, shows its sources at their commits whatever they become", () => {
+    const { project, plans } = repos();
+    const open = loadProject(project);
+    expect(dataFor(open, open.views.get("installation-1") as View).from).toBe("head");
+
+    expect(pinView(open, "installation-1", new Date("2026-12-14"))).toMatch(/^pinned installation-1 at self [0-9a-f]{9}, plans [0-9a-f]{9}/);
+    const view = readFileSync(join(project, ".shchn/views/installation-1.yaml"), "utf8");
+    expect(view).toMatch(/as_of:\n {2}date: 2026-12-14\n {2}commits: \{self: [0-9a-f]{40}, plans: [0-9a-f]{40}\}/);
+    expect(view).toMatch(/^# The report on phase 1/);
+    expect(readFileSync(join(project, ".shchn/locks/installation-1.yaml"), "utf8")).not.toContain(plans);
+    git(project, "add", ".");
+    git(project, "commit", "-qm", "pin");
+
+    // The sources move on: the plan's next phase lands, a title changes, the evidence is read again
+    writeFileSync(join(plans, "plan.md"), readFileSync(join(plans, "plan.md"), "utf8").replace("| ⬜ | 2a |", "| ✅ | 2a |"));
+    git(plans, "commit", "-qam", "2a done");
+    const hand = join(project, ".shchn/model/hand.yaml");
+    writeFileSync(hand, readFileSync(hand, "utf8").replace("title: Gateway", "title: Front door"));
+    writeFileSync(join(project, ".shchn/evidence/laptop-arch.yaml"), evidenceYaml({ name: "laptop-arch", run: "uname -m", read: "2026-12-20", output: "x86_64", element: "laptop", fact: "arch", value: "x86_64" }));
+    git(project, "commit", "-qam", "moved on");
+
+    const later = loadProject(project);
+    const pinned = dataFor(later, later.views.get("installation-1") as View);
+    expect(pinned.from).toBe("commits");
+    expect(pinned.plans.get("installation")?.phases.find((p) => p.id === "2a")?.status).toBe("not started");
+    expect(pinned.model.elements.get("gateway")?.facts.title?.value).toBe("Gateway");
+    expect(pinned.model.elements.get("laptop")?.facts.arch?.value).toBe("arm64");
+    expect(later.model.elements.get("gateway")?.facts.title?.value).toBe("Front door");
+  });
+
+  it("falls back to its lock when its sources cannot be read at those commits", () => {
+    const { project, plans } = repos();
+    pinView(loadProject(project), "installation-1");
+    writeFileSync(join(project, ".shchn/local.yaml"), `sources: {plans: ${temp()}}\nextract:\n  plan: {installation: {file: plan.md}}\n`);
+    rmSync(plans, { recursive: true, force: true });
+    const p = loadProject(project);
+    const data = dataFor(p, p.views.get("installation-1") as View);
+    expect(data.from).toBe("lock");
+    expect(data.notes[0]).toMatch(/^drawn from its lock/);
+    expect(data.plans.get("installation")?.phases).toHaveLength(5);
+  });
+
+  it("refuses to pin what is not committed, and pins a done report by itself", () => {
+    const { project, plans } = repos();
+    writeFileSync(join(plans, "plan.md"), `${readFileSync(join(plans, "plan.md"), "utf8")}\nA line not committed.\n`);
+    expect(error(() => pinView(loadProject(project), "installation-1"))).toMatch(/cannot pin installation-1: plans has changes not committed in plan\.md/);
+    git(plans, "commit", "-qam", "line");
+    const file = join(project, ".shchn/views/installation-1.yaml");
+    writeFileSync(file, readFileSync(file, "utf8").replace(/^status: .*$/m, "status: done"));
+    const lines = pinDoneViews(loadProject(project));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatch(/^pinned installation-1/);
+    expect(pinDoneViews(loadProject(project))).toEqual([]);
+  });
+
+  it("keeps a command's answer as evidence, and reads it as a fact", () => {
+    const e = { name: "laptop-os", run: "uname -s", read: "2026-12-11", output: "Darwin", element: "laptop", fact: "os", value: "macos" };
+    expect(parseEvidence(evidenceYaml(e), "evidence/laptop-os.yaml")).toEqual(e);
+    const { fragment } = evidenceExtraction([e]);
+    expect(fragment.elements).toEqual([{ id: "laptop", os: "macos", source: "evidence/laptop-os.yaml" }]);
   });
 });

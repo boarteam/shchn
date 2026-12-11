@@ -9,3 +9,8 @@ design:
 extract:
   compose:
     file: deploy/compose.yml
+  # The plan its reports draw as a strip: here a file of the Shop's own. A plan in another repository
+  # names it under `from:`, and its path goes in .shchn/local.yaml, which is not committed.
+  plan:
+    installation:
+      file: docs/installation-plan.md

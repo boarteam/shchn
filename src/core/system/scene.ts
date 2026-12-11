@@ -1,4 +1,5 @@
-import { type Element, type ElementKind, type Relation, type Step, type SystemModel, fact, hostOf, relationKey, stateOf, stepOf, textFact } from "./model";
+import { type Element, type ElementKind, type Relation, type Step, type SystemModel, SystemModelError, fact, hostOf, relationKey, stateOf, stepOf, textFact } from "./model";
+import { type PlanData, type PlanStrip, planStatus, planStrip } from "./plan";
 import { type LegendMark, type View, selectView, titleOf } from "./view";
 
 // The mapping: which design-system component draws each part of a system on one
@@ -86,6 +87,8 @@ export interface SystemScene {
   edges: SceneEdge[];
   legend: { heading: string; rows: LegendRow[] };
   layout: { direction: "RIGHT" | "DOWN"; columns?: Record<string, string[][]>; below: Record<string, string> };
+  /** A report's plan, as a strip across its header: the Report frame's Plan. */
+  plan?: PlanStrip;
   /** What the model has that the picture leaves out or cannot draw, and why. */
   notes: string[];
 }
@@ -106,6 +109,7 @@ export const LOGOS: Record<string, string> = {
   nestjs: "Logo/NestJS",
   bash: "Logo/Bash",
   "github-actions": "Logo/GitHub Actions",
+  docker: "Logo/Docker",
 };
 
 /** The operating systems the library has a logo for, by a host's `os`. */
@@ -206,7 +210,22 @@ function stepRows(model: SystemModel, view: View, elements: Element[]): LegendRo
   return rows;
 }
 
-export function systemScene(model: SystemModel, view: View): SystemScene {
+/** The strip of a report's plan, from the plans the project has; an error says what is missing. */
+export function stripOf(view: View, plans: ReadonlyMap<string, PlanData>): PlanStrip | undefined {
+  if (!view.plan) return undefined;
+  const plan = plans.get(view.plan.id);
+  if (!plan) throw new SystemModelError(`view ${view.id}: plan names "${view.plan.id}", and .shchn/plans has no ${view.plan.id}.yaml. Run \`npm run system -- extract\``);
+  if (!view.status) throw new SystemModelError(`view ${view.id}: a report with a plan needs its own status, its phase's on the strip`);
+  return planStrip(plan, {
+    title: view.plan.title,
+    phase: view.plan.phase,
+    status: planStatus(view.status, `view ${view.id}: status`),
+    ...(view.plan.note ? { note: view.plan.note } : {}),
+    ...(view.plan.marker ? { marker: view.plan.marker } : {}),
+  });
+}
+
+export function systemScene(model: SystemModel, view: View, plans: ReadonlyMap<string, PlanData> = new Map()): SystemScene {
   const selection = selectView(model, view);
   const notes: string[] = [];
   const shown = new Set(selection.elements.map((e) => e.id));
@@ -313,11 +332,12 @@ export function systemScene(model: SystemModel, view: View): SystemScene {
 
   if (!view.layout.columns) notes.push("no placement yet: a layout engine places the boxes as a first draft. Run `npm run system -- place` to decide where they go");
   const summary = view.frame.summary.join("\n");
+  const plan = stripOf(view, plans);
   return {
     name: pictureName(view.id),
     frame: {
       text: { Eyebrow: view.frame.eyebrow, Title: view.frame.title, Summary: summary, ...(view.frame.source ? { Source: view.frame.source } : {}) },
-      flags: { "Show summary": summary.length > 0, "Show meta": false },
+      flags: { "Show summary": summary.length > 0, "Show meta": false, "Show plan": plan !== undefined },
     },
     boxes,
     edges: drawnEdges,
@@ -327,6 +347,7 @@ export function systemScene(model: SystemModel, view: View): SystemScene {
       ...(view.layout.columns ? { columns: view.layout.columns } : {}),
       below: view.layout.below,
     },
+    ...(plan ? { plan } : {}),
     notes,
   };
 }

@@ -5,6 +5,7 @@ import { relationKey, stateOf, textFact } from "../../src/core/system/model";
 import { checkPlacement, containerOf } from "../../src/core/system/placement";
 import { TOP, parseView, selectView, titleOf } from "../../src/core/system/view";
 import { fail } from "./cli";
+import { dataFor } from "./systemPin";
 import { type Project, loadProject, viewOf } from "./systemProject";
 
 // Where each box of a picture goes is decided once, by Claude or a person, and kept
@@ -54,16 +55,17 @@ export function layoutBlock(text: string): string {
 
 export function placementBrief(project: Project, viewId: string, command = "npm run system -- place"): string {
   const view = viewOf(project, viewId);
-  const selection = selectView(project.model, view);
+  const model = dataFor(project, view).model;
+  const selection = selectView(model, view);
   const shown = new Map(selection.elements.map((e) => [e.id, e]));
   const rows = selection.elements.map((e) => {
-    const s = stateOf(project.model, e.id);
-    const kind = [e.kind, textFact(e, "type") ?? textFact(e, "runs"), project.model.elements.get(e.id)?.facts.off?.value === true ? "off" : undefined].filter(Boolean).join(", ");
+    const s = stateOf(model, e.id);
+    const kind = [e.kind, textFact(e, "type") ?? textFact(e, "runs"), model.elements.get(e.id)?.facts.off?.value === true ? "off" : undefined].filter(Boolean).join(", ");
     const container = containerOf(e, shown);
     return `| ${e.id} | ${cell(titleOf(view, e) ?? "")} | ${kind} | ${container === TOP ? "(the top level)" : container} | ${cell(s ? s.is + (s.note ? `; ${s.note}` : "") : "")} |`;
   });
   const lines = selection.relations.map((r) => {
-    const s = stateOf(project.model, relationKey(r.from, r.to));
+    const s = stateOf(model, relationKey(r.from, r.to));
     return `- ${r.from} ${r.kind} ${r.to}${s ? ` (${s.is})` : ""}`;
   });
   const current = view.layout.columns ? layoutBlock(readFileSync(project.viewFiles.get(view.id) as string, "utf8")) : undefined;
@@ -137,7 +139,7 @@ export function writePlacement(project: Project, viewId: string, answer: string)
   } catch (error) {
     return [error instanceof Error ? error.message : String(error)];
   }
-  const errors = checkPlacement(project.model, next);
+  const errors = checkPlacement(dataFor(project, next).model, next);
   if (!next.layout.columns) errors.push("the answer has no `columns`");
   if (errors.length > 0) return errors;
   writeFileSync(file, text);

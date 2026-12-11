@@ -2,6 +2,22 @@
 
 Why pictures of where a system runs are built from data the way they are. Newest first; an entry is not edited after it is written, a later one replaces it. What exists and how to use it is in [system-pictures.md](../system-pictures.md).
 
+## 2026-12-11: a report draws its plan from the plan, as shares; and shows the state it was in, pinned to its sources' commits
+
+**Decided** by the user the same day, after the hand-drawn report gained a plan strip: the generated picture must draw it from data, not have it made up; and a report must stay redrawable with future layouts, and even gain new parts, while showing each phase's status as it was then.
+
+| Decision | Why | Rejected |
+|---|---|---|
+| **The strip is read from the plan's own text** by an extractor: its status table for the order and the statuses, its size table for the sizes | The plan is where the order and the statuses are kept; a strip written by hand drifts from it the day a phase lands | Phases and statuses listed by hand in the view |
+| **Only shares are written, never sizes** | A plan's sizes may be estimates nobody has agreed to; a picture for others shows proportions, and the files beside it hold no more than the picture | Writing the sizes and hiding them on the picture: they would still be in a committed file |
+| **The report's own phase takes the report's status** | The report knows first: a phase in review is "in review" on its report while the plan still marks it in progress | The plan's mark alone |
+| **Bars by share, none under 26 px, rounded on the running total** | A short phase keeps a readable label; rounding each bar alone loses pixels, and the strip must end at its edge | Equal bars; a bar per day |
+| **A plan in another repository is named by a source whose path is this machine's (`local.yaml`, not committed)** | A project's committed files must not hold another repository's private path; a source's name and commit say enough to read it again | The path in `config.yaml` |
+| **A report follows HEAD while its phase is open, and pins itself when it lands**: `as_of` gets each source's commit | An open report should show the work as it is; a finished one should not change when the sources move | Pinning by hand only, which is forgotten; pinning a copy of the picture, which cannot be redrawn |
+| **A pinned report is drawn by today's extractors from its sources at those commits**, and today's view | So it can be redrawn with a newer layout and library, and gain what a newer extractor finds in the old sources, while its states and plan stay as they were | Keeping the model as it was drawn: a newer extractor then adds nothing to an old picture |
+| **A lock of what it was drawn from, used only when the sources cannot be read** | An old source may not parse with a newer extractor, or a repository may be missing; the picture must still draw | The lock as the source of truth: it would freeze the extractors too |
+| **Facts read from outside any repository are captured into committed evidence files**, then extracted from them | A pin names commits; an answer from a running system has none until it is kept | Reading the running system at every draw, which a pin cannot reproduce |
+
 ## 2026-12-11: where the boxes go is decided once per picture, by Claude or a person, and kept as data
 
 **Changed** by the user the same day, after the first real report drawn by ELK was laid beside the hand-drawn one: "I have never seen examples of locating nodes automatically in good positions. [The] hand written variant now looks much nicer." The renderer had been given layout hints one at a time (`first`, `last`), each a rule meant to hold for every picture; the next difference needed another.

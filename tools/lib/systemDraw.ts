@@ -3,6 +3,7 @@ import { parseArgs } from "node:util";
 import { type Measures, layoutScene } from "../../src/core/system/layout";
 import { type SystemScene, systemScene } from "../../src/core/system/scene";
 import { fail } from "./cli";
+import { dataFor } from "./systemPin";
 import { type Project, loadProject, viewOf } from "./systemProject";
 
 // The Node half of drawing a view in Figma.
@@ -38,8 +39,13 @@ export function script(input: Record<string, unknown>): string {
   return code;
 }
 
+/** The view's scene, from what it is drawn from: the project as it is, or its pinned sources. */
 export function sceneOf(project: Project, viewId: string): SystemScene {
-  return systemScene(project.model, viewOf(project, viewId));
+  const view = viewOf(project, viewId);
+  const data = dataFor(project, view);
+  const scene = systemScene(data.model, view, data.plans);
+  scene.notes.push(...data.notes);
+  return scene;
 }
 
 function readMeasures(file: string): Measures {

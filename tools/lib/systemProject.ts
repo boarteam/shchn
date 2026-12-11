@@ -2,16 +2,31 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
 import { type SystemModel, SystemModelError, loadModel } from "../../src/core/system/model";
+import { type PlanData, parsePlan } from "../../src/core/system/plan";
 import { type View, parseView } from "../../src/core/system/view";
 
 // A project's pictures as files: its .shchn/config.yaml, the model's fragments in
-// .shchn/model/ and a view per picture in .shchn/views/. Node only: core reads
-// the text, this finds the files.
+// .shchn/model/, the plans its reports draw in .shchn/plans/, and a view per picture
+// in .shchn/views/. Node only: core reads the text, this finds the files.
+//
+// .shchn/local.yaml is this machine's own and is never committed (.shchn/.gitignore):
+// where the repositories outside the project are (`sources:`), and any extractor
+// setting that must not be committed, such as the path of a file in a private
+// repository. Its `extract:` is laid over config.yaml's, key by key.
+//
+//   sources:
+//     plans: /home/me/projects/handbook        # a repository on this machine, by the name config.yaml uses
+//   extract:
+//     plan: { installation: { file: plans/installation.md } }
 
 export interface ProjectConfig {
   design?: { file?: string; library?: string };
-  /** Each extractor's settings, by its name; an extractor writes model/<name>.yaml. */
+  /** Each extractor's settings, by its name; an extractor writes model/<name>.yaml, the plan extractor plans/<id>.yaml. */
   extract: Record<string, Record<string, unknown>>;
+  /** Facts read from outside any repository (a command's output), each kept as evidence when captured. */
+  capture: Record<string, Record<string, unknown>>;
+  /** The repositories outside the project, by name: local.yaml's. */
+  sources: Record<string, string>;
 }
 
 export interface Project {
@@ -20,30 +35,74 @@ export interface Project {
   dir: string;
   config: ProjectConfig;
   model: SystemModel;
+  /** The plans the reports draw, by id. */
+  plans: Map<string, PlanData>;
   views: Map<string, View>;
   /** Each view's file, by the view's id. */
   viewFiles: Map<string, string>;
 }
 
-const yamlFiles = (dir: string): string[] => (existsSync(dir) ? readdirSync(dir).filter((f) => /\.ya?ml$/.test(f)).sort() : []);
+export const yamlFiles = (dir: string): string[] => (existsSync(dir) ? readdirSync(dir).filter((f) => /\.ya?ml$/.test(f)).sort() : []);
+
+type Dict = Record<string, unknown>;
+const isDict = (v: unknown): v is Dict => typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** `over` laid on `base`, mapping by mapping. */
+function overlay(base: Dict, over: Dict): Dict {
+  const out: Dict = { ...base };
+  for (const [k, v] of Object.entries(over)) out[k] = isDict(v) && isDict(out[k]) ? overlay(out[k] as Dict, v) : v;
+  return out;
+}
+
+function mapping(value: unknown, at: string): Dict {
+  if (value === undefined || value === null) return {};
+  if (!isDict(value)) throw new SystemModelError(`${at}: expected a mapping`);
+  return value;
+}
+
+/** The project's settings from config.yaml's text (today's, or a commit's) and this machine's local.yaml. */
+export function configFrom(root: string, text: string | undefined, file = join(root, ".shchn", "config.yaml")): ProjectConfig {
+  const raw = mapping(text === undefined ? {} : parse(text), file);
+  const localFile = join(root, ".shchn", "local.yaml");
+  const local = existsSync(localFile) ? mapping(parse(readFileSync(localFile, "utf8")), localFile) : {};
+  for (const key of Object.keys(local)) {
+    if (key !== "sources" && key !== "extract") throw new SystemModelError(`${localFile}: unknown key "${key}". Known keys: sources, extract`);
+  }
+  const extract = overlay(mapping(raw.extract, `${file}: extract`), mapping(local.extract, `${localFile}: extract`));
+  const sources = mapping(local.sources, `${localFile}: sources`);
+  for (const [name, path] of Object.entries(sources)) {
+    if (typeof path !== "string") throw new SystemModelError(`${localFile}: sources.${name}: expected a path`);
+  }
+  return {
+    ...(raw.design ? { design: raw.design as ProjectConfig["design"] } : {}),
+    extract: extract as ProjectConfig["extract"],
+    capture: mapping(raw.capture, `${file}: capture`) as ProjectConfig["capture"],
+    sources: sources as Record<string, string>,
+  };
+}
 
 export function readConfig(root: string): ProjectConfig {
   const file = join(root, ".shchn", "config.yaml");
-  if (!existsSync(file)) return { extract: {} };
-  const raw = (parse(readFileSync(file, "utf8")) ?? {}) as Record<string, unknown>;
-  const extract = raw.extract;
-  if (extract !== undefined && (typeof extract !== "object" || extract === null || Array.isArray(extract))) {
-    throw new SystemModelError(`${file}: extract: expected a mapping of extractors`);
-  }
-  return { ...(raw.design ? { design: raw.design as ProjectConfig["design"] } : {}), extract: (extract ?? {}) as ProjectConfig["extract"] };
+  return configFrom(root, existsSync(file) ? readFileSync(file, "utf8") : undefined, file);
 }
+
+export function readPlans(files: Array<{ file: string; text: string }>): Map<string, PlanData> {
+  const plans = new Map<string, PlanData>();
+  for (const { file, text } of files) {
+    const plan = parsePlan(text, file);
+    plans.set(plan.id, plan);
+  }
+  return plans;
+}
+
+const read = (dir: string, under: string): Array<{ file: string; text: string }> =>
+  yamlFiles(dir).map((f) => ({ file: `${under}/${f}`, text: readFileSync(join(dir, f), "utf8") }));
 
 export function loadProject(root: string): Project {
   const dir = join(root, ".shchn");
   if (!existsSync(dir)) throw new SystemModelError(`${root} has no .shchn folder`);
-  const modelDir = join(dir, "model");
-  const fragments = yamlFiles(modelDir).map((f) => ({ file: `model/${f}`, text: readFileSync(join(modelDir, f), "utf8") }));
-  if (fragments.length === 0) throw new SystemModelError(`${modelDir} holds no fragments`);
+  const fragments = read(join(dir, "model"), "model");
+  if (fragments.length === 0) throw new SystemModelError(`${join(dir, "model")} holds no fragments`);
   const model = loadModel(fragments);
   const viewDir = join(dir, "views");
   const views = new Map<string, View>();
@@ -53,7 +112,7 @@ export function loadProject(root: string): Project {
     views.set(view.id, view);
     viewFiles.set(view.id, join(viewDir, f));
   }
-  return { root, dir, config: readConfig(root), model, views, viewFiles };
+  return { root, dir, config: readConfig(root), model, plans: readPlans(read(join(dir, "plans"), "plans")), views, viewFiles };
 }
 
 export function viewOf(project: Project, id: string): View {

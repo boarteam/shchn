@@ -2,7 +2,7 @@
 // "Index the library" command): returns the index tools/figma/library.json holds,
 // each component the system pictures use, by name, with its key. Read-only.
 
-const NAMES = ['Report frame', 'Host', 'Zone', 'Service', 'Store', 'External system', 'Tag', 'Edge', 'Legend', 'Legend row'];
+const NAMES = ['Report frame', 'Host', 'Zone', 'Service', 'Store', 'External system', 'Tag', 'Edge', 'Legend', 'Legend row', 'Plan strip', 'Plan step', 'Plan key item'];
 const page = figma.root.children.find((p) => p.name === 'Components');
 if (!page) return { error: 'No page "Components": run this in the design file' };
 await page.loadAsync();

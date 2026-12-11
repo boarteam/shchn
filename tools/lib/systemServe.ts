@@ -4,10 +4,12 @@ import { relative } from "node:path";
 import { Scalar, parseDocument } from "yaml";
 import { type Measures, layoutScene } from "../../src/core/system/layout";
 import { systemScene } from "../../src/core/system/scene";
+import { dataFor } from "./systemPin";
 import { loadProject, viewOf } from "./systemProject";
 
 // The local server the Figma plugin (tools/figma/plugin) talks to. It holds
-// everything but the drawing: it reads the project's files afresh on every request,
+// everything but the drawing: it reads the project's files afresh on every request
+// (a pinned view's sources at its commits: systemPin.ts),
 // maps a view to its scene, lays the scene out with ELK once the plugin has
 // measured it, and writes back where the picture was drawn. The plugin only
 // builds in Figma what it is handed, so drawing a picture takes one click and no
@@ -63,7 +65,9 @@ export async function handle(root: string, req: IncomingMessage, res: ServerResp
     if (parts[0] === "views" && parts[1] && parts.length === 3) {
       const project = loadProject(root);
       const view = viewOf(project, parts[1]);
-      const scene = systemScene(project.model, view);
+      const data = dataFor(project, view);
+      const scene = systemScene(data.model, view, data.plans);
+      scene.notes.push(...data.notes);
       if (req.method === "GET" && parts[2] === "measure") return send(res, 200, { mode: "measure", scene, library: library(), notes: scene.notes });
       if (req.method === "POST" && parts[2] === "draw") {
         const { measures, place, beside } = (await body(req)) as { measures: Measures; place?: string; beside?: string };

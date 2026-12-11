@@ -43,6 +43,18 @@
       "key": "1fa723baf195b5d275b151c5daf06a0017f12dd9",
       "set": false
     },
+    "Plan strip": {
+      "key": "13016a82fc667fd3b26480bc6e1ba7ca5e09fdbe",
+      "set": false
+    },
+    "Plan step": {
+      "key": "7491b884378a8a1d182ab62dc303c56de8c52dcd",
+      "set": true
+    },
+    "Plan key item": {
+      "key": "1ede682cff249a7ff8ed4c044e9b2194b83b0f94",
+      "set": true
+    },
     "Logo/Traefik": {
       "key": "fff02edcb9021ab1db536ffe99f48874b8df58ee",
       "set": false
@@ -85,6 +97,10 @@
     },
     "Logo/Debian": {
       "key": "e6f96debaedbdba20916f1df3199afdcc81991b8",
+      "set": false
+    },
+    "Logo/Docker": {
+      "key": "8c199ddd618ead6d1aebf867a18ee7d07cc05c1f",
       "set": false
     }
   }
