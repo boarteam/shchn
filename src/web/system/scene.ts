@@ -195,26 +195,34 @@ function picture(scene: SceneJson, select: (id: string) => void): SVGSVGElement 
   return svg;
 }
 
+const SANS = "Inter,system-ui,sans-serif";
+const MONO = '"JetBrains Mono",ui-monospace,monospace';
+// What the page around the picture looks like, on the progress site's system (its template, tools/site/index.html):
+// Inter's steps title 20/28, lead 16/24, body 14/20 (prose 14/22), caption 12/16, small 11/14, label 10/12 upper;
+// JetBrains Mono 11/14 for ids. The strip, the title, the summary and the legend are spaced as src/core/system/svg.ts
+// draws them, so the page and the picture's PNG agree.
 const CSS = `
-.shchn-scene{font-family:Inter,system-ui,sans-serif;color:${color("text/primary")}}
-.shchn-eyebrow{font:600 10px/12px Inter;letter-spacing:.6px;text-transform:uppercase;color:${color("infra/fg")};margin:0 0 8px}
-.shchn-strip{margin:0 0 8px}
-.shchn-strip-head{display:flex;justify-content:space-between;gap:12px;font:600 10px/12px Inter;letter-spacing:.6px;text-transform:uppercase;color:${color("text/secondary")}}
-.shchn-strip-head span:last-child{font:400 12px/16px Inter;letter-spacing:0;text-transform:none}
-.shchn-bars{position:relative;height:56px;margin-top:8px}
+.shchn-scene{font-family:${SANS};color:${color("text/primary")}}
+.shchn-eyebrow{font:600 10px/12px ${SANS};letter-spacing:.6px;text-transform:uppercase;color:${color("infra/fg")};margin:0 0 8px}
+.shchn-strip{margin:0 0 24px}
+.shchn-strip-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font:600 10px/12px ${SANS};letter-spacing:.6px;text-transform:uppercase;color:${color("infra/fg")}}
+.shchn-strip-head span:last-child{font:400 12px/16px ${SANS};letter-spacing:0;text-transform:none;color:${color("text/secondary")}}
+.shchn-bars{position:relative;height:56px;margin-top:16px}
 .shchn-bar{position:absolute;top:20px;height:14px;border-radius:4px;box-sizing:border-box;display:block}
 a.shchn-bar:hover{filter:brightness(.92)}
 .shchn-bar:focus-visible{outline:2px solid #3b82f6;outline-offset:2px}
-.shchn-bar span{position:absolute;top:18px;left:0;right:0;text-align:center;font:400 11px/14px "JetBrains Mono";color:${color("text/secondary")}}
+.shchn-bar span{position:absolute;top:20px;left:0;right:0;text-align:center;font:400 11px/14px ${MONO};color:${color("text/secondary")}}
 .shchn-bar.current span{color:${color("text/primary")}}
-.shchn-marker{position:absolute;top:0;font:500 11px/14px Inter;white-space:nowrap}
-.shchn-key{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:14px;font:500 11px/14px Inter;color:${color("text/secondary")}}
+.shchn-marker{position:absolute;top:0;font:500 11px/14px ${SANS};white-space:nowrap}
+.shchn-key{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:12px;font:500 11px/14px ${SANS};color:${color("text/secondary")}}
 .shchn-key i{display:inline-block;width:16px;height:8px;border-radius:4px;margin-right:6px;vertical-align:1px;box-sizing:border-box}
-.shchn-title{font:600 20px/28px Inter;margin:8px 0 0}
-.shchn-summary{font:400 16px/24px Inter;margin:8px 0 0;padding-left:24px;max-width:960px}
+.shchn-title{font:600 20px/28px ${SANS};margin:0;max-width:960px}
+.shchn-summary{font:400 16px/24px ${SANS};margin:8px 0 0;padding-left:24px;max-width:960px;list-style:none}
+.shchn-summary li{position:relative}
+.shchn-summary li::before{content:"•";position:absolute;left:-16px}
 .shchn-stage{margin-top:24px}
 .shchn-tools{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
-.shchn-hint{margin-right:auto;font:400 13px/18px Inter;color:${color("text/secondary")};padding-right:12px}
+.shchn-hint{margin-right:auto;font:400 12px/16px ${SANS};color:${color("text/secondary")};padding-right:12px}
 .shchn-view{position:relative;overflow:hidden;margin-top:8px;cursor:grab;touch-action:none}
 .shchn-stage.full{position:fixed;inset:0;z-index:2147483000;margin:0;padding:16px;background:${color("surface/canvas")};display:flex;flex-direction:column;box-sizing:border-box}
 .shchn-stage.full .shchn-view{flex:1 1 auto;min-height:0}
@@ -226,26 +234,27 @@ a.shchn-bar:hover{filter:brightness(.92)}
 .shchn-part:not(.shchn-container):hover>.shchn-outline,.shchn-part:focus-visible>.shchn-outline,.shchn-part.selected>.shchn-outline{opacity:1}
 .shchn-part:hover>.shchn-line,.shchn-part:focus-visible>.shchn-line,.shchn-part.selected>.shchn-line{stroke:#3b82f6;stroke-width:2.5}
 .shchn-part:hover>.shchn-head,.shchn-part:focus-visible>.shchn-head,.shchn-part.selected>.shchn-head{fill:#3b82f6}
-.shchn-tools button{font:500 13px Inter;min-width:32px;height:32px;border:1px solid ${color("border/default")};border-radius:6px;background:#fff;color:${color("text/primary")};cursor:pointer}
+.shchn-tools button,.shchn-facts h3 button{font:500 14px/20px ${SANS};min-width:32px;height:32px;padding:0 10px;border:1px solid ${color("border/default")};border-radius:8px;background:#fff;color:${color("text/primary")};cursor:pointer}
+.shchn-tools button:hover,.shchn-facts h3 button:hover{background:${color("infra/chip/bg")}}
+.shchn-tools button[aria-pressed=true]{background:${color("text/primary")};border-color:${color("text/primary")};color:#fff}
 .shchn-facts{margin-top:16px;border:1px solid ${color("border/default")};border-radius:8px;padding:12px 16px;background:#fff}
-.shchn-facts h3{font:600 13px/16px Inter;margin:0 0 8px;display:flex;justify-content:space-between;gap:8px}
-.shchn-brief{font:400 12px/17px "JetBrains Mono";margin:0 0 10px;max-width:90ch;color:${color("text/secondary")}}
-.shchn-plain{background:#eff6ff;border-radius:8px;padding:10px 14px 12px;margin:0 0 4px;max-width:78ch}
-.shchn-plain span{display:block;font:600 10px/12px Inter;letter-spacing:.6px;text-transform:uppercase;color:#1d4ed8;margin-bottom:4px}
-.shchn-explain{font:400 15px/23px Inter;margin:0;color:${color("text/primary")}}
-.shchn-details p{font:400 14px/21px Inter;margin:0 0 10px;max-width:80ch}
-.shchn-facts h4{font:600 10px/12px Inter;letter-spacing:.6px;text-transform:uppercase;color:${color("infra/fg")};margin:14px 0 4px}
-.shchn-none{font:400 13px/18px Inter;color:${color("text/secondary")};margin:0}
-.shchn-facts h3 button{border:0;background:none;font:inherit;color:${color("text/secondary")};cursor:pointer}
-.shchn-facts table{border-collapse:collapse;width:100%;font:400 12px/16px Inter}
+.shchn-facts h3{font:600 16px/24px ${SANS};margin:0 0 8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.shchn-brief{font:400 14px/22px ${SANS};margin:0 0 12px;max-width:720px;color:${color("text/secondary")}}
+.shchn-plain{background:#eff6ff;border-radius:8px;padding:12px 16px;margin:0 0 8px;max-width:720px}
+.shchn-plain span{display:block;font:600 10px/12px ${SANS};letter-spacing:.6px;text-transform:uppercase;color:#1d4ed8;margin-bottom:4px}
+.shchn-explain{font:400 16px/24px ${SANS};margin:0;color:${color("text/primary")}}
+.shchn-details p{font:400 14px/22px ${SANS};margin:0 0 12px;max-width:720px}
+.shchn-facts h4{font:600 10px/12px ${SANS};letter-spacing:.6px;text-transform:uppercase;color:${color("infra/fg")};margin:16px 0 8px}
+.shchn-none{font:400 14px/20px ${SANS};color:${color("text/secondary")};margin:0}
+.shchn-facts table{border-collapse:collapse;width:100%;font:400 12px/16px ${SANS}}
 .shchn-facts td{padding:4px 12px 4px 0;vertical-align:top;border-top:1px solid ${color("border/default")}}
-.shchn-facts td:first-child,.shchn-facts td:nth-child(2){font-family:"JetBrains Mono";white-space:nowrap}
+.shchn-facts td:first-child,.shchn-facts td:nth-child(2){font-family:${MONO};white-space:nowrap}
 .shchn-facts td:nth-child(n+3){color:${color("text/secondary")}}
 .shchn-legend{margin-top:48px;padding-top:24px;border-top:1px solid ${color("border/default")}}
-.shchn-legend-box{display:inline-block;border:1px solid ${color("border/default")};border-radius:8px;padding:13px 17px;background:#fff}
-.shchn-legend-box h4{font:600 10px/12px Inter;letter-spacing:.6px;text-transform:uppercase;color:${color("infra/fg")};margin:0 0 8px}
-.shchn-legend-row{display:flex;align-items:center;gap:8px;font:500 11px/14px Inter;color:${color("text/secondary")};margin-top:8px}
-.shchn-source{margin-top:24px;padding-top:16px;border-top:1px solid ${color("border/default")};font:500 11px/14px Inter;color:${color("text/secondary")}}
+.shchn-legend-box{display:inline-block;border:1px solid ${color("border/default")};border-radius:8px;padding:12px 16px;background:#fff}
+.shchn-legend-box h4{font:600 10px/12px ${SANS};letter-spacing:.6px;text-transform:uppercase;color:${color("infra/fg")};margin:0 0 8px}
+.shchn-legend-row{display:grid;grid-template-columns:96px auto;column-gap:8px;align-items:center;font:500 11px/14px ${SANS};color:${color("text/secondary")};margin-top:8px}
+.shchn-source{margin-top:24px;padding-top:16px;border-top:1px solid ${color("border/default")};font:500 11px/14px ${SANS};color:${color("text/secondary")}}
 `;
 
 function html(tag: string, cls: string, parent: Element, textContent?: string): HTMLElement {
@@ -296,7 +305,7 @@ function strip(root: Element, plan: NonNullable<SceneJson["plan"]>, o: DrawOptio
       const a = html(to ? "a" : "span", `shchn-bar${s.current ? " current" : ""}`, bars);
       if (to) (a as HTMLAnchorElement).href = to;
       a.title = `${s.id}${s.name ? ` · ${s.name}` : ""} · ${s.status}`;
-      a.setAttribute("style", `left:${x}px;width:${w}px;${barStyle(s.status)}${s.current ? `outline:2px solid ${color("plan/current/border")};outline-offset:-1px;` : ""}`);
+      a.setAttribute("style", `left:${x}px;width:${w}px;${barStyle(s.status)}${s.current ? `border:2px solid ${color("plan/current/border")};` : ""}`);
       html("span", "", a, s.id);
       if (s.current) html("div", "shchn-marker", bars, plan.marker ?? "This report").setAttribute("style", `left:${x}px`);
       x += w;
@@ -400,6 +409,8 @@ export async function drawScene(root: HTMLElement, scene: SceneJson, o: DrawOpti
     selected = selected === id ? null : id;
     for (const g of svg.querySelectorAll(".shchn-part")) g.classList.toggle("selected", g.getAttribute("data-part") === selected);
     factsPanel(panel, scene, selected);
+    // Below the frame it can open out of sight, on a phone above all: bring it into view, unless full screen holds it
+    if (selected && !stage.classList.contains("full")) panel.scrollIntoView({ block: "nearest", behavior: "smooth" });
   };
   panel.addEventListener("shchn-close", () => select(null));
   const svg = picture(scene, select);

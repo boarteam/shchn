@@ -63,7 +63,12 @@ ids where it does not; the build says which.
 ## The page
 
 **Light only**, whatever the reader's or the host's theme: the pictures are drawn light, and a
-dark page around them would read as two designs.
+dark page around them would read as two designs. **One system with the pictures' viewer**: Inter
+in seven steps (display 28/36, title 20/28, lead 16/24, body 14/20, caption 12/16, small 11/14,
+label 10/12 upper case) and JetBrains Mono for ids; spaces of 4 to 48; radii of 4 (chips, bars,
+blocks) and 8 (buttons, rows, cards); the pictures' own colour tokens. Every word starts on the
+column's left edge, and what is under the phases (a report, the overview, a line saying there is
+none) is one band across the window. The template's head lists the steps and what uses each.
 
 - **The plans** as a row of buttons, the chosen one dark.
 - **The chosen plan's phases**, one row each: the id in a column of its own, then the name; the open

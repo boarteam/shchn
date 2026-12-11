@@ -42,6 +42,8 @@ const MARGIN = 48;
 const GAP = { header: 8, section: 24, body: 48 };
 const TEXT_WIDTH = 960;
 const BULLET_INDENT = 24;
+/** The legend's samples, a line or a tag, in one column this wide, so that the meanings start on one edge. */
+const LEGEND_SAMPLE = 96;
 
 export const num = (v: number): string => String(Math.round(v * 100) / 100);
 const esc = (s: string): string => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -261,7 +263,7 @@ const BAR: Record<string, { fill: ColorToken; stroke?: ColorToken }> = {
 
 /** The Plan strip at `y`, `width` wide: 130 high. */
 function strip(c: Canvas, p: PlanStrip, bars: number[], x: number, y: number, width: number): number {
-  c.text(p.title, x, y + 10, TEXT.label, color("text/secondary"));
+  c.text(p.title, x, y + 10, TEXT.label, color("infra/fg")); // every caps label in one colour, as the eyebrow
   c.text(p.count, x + width, y + 8, TEXT.count, color("text/secondary"), "end");
   const steps = y + 32;
   let bx = x;
@@ -289,7 +291,7 @@ function strip(c: Canvas, p: PlanStrip, bars: number[], x: number, y: number, wi
 }
 
 function legendSize(c: Canvas, rows: LegendRow[], heading: string): { w: number; h: number } {
-  const widths = rows.map((r) => (r.tag ? tagWidth(c, r.tag.label) : 96) + 8 + c.width(r.meaning, TEXT.small));
+  const widths = rows.map((r) => LEGEND_SAMPLE + 8 + c.width(r.meaning, TEXT.small));
   const heights = rows.map((r) => (r.tag ? 18 : 16));
   return {
     w: 34 + Math.max(c.width(heading, TEXT.label), ...widths),
@@ -305,10 +307,9 @@ function legend(c: Canvas, scene: SystemScene, x: number, y: number): number {
   let ry = y + 13 + 12 + 8;
   for (const row of rows) {
     const h = row.tag ? 18 : 16;
-    let sample = 96;
-    if (row.tag) sample = tag(c, row.tag, x + 17, ry);
-    else if (row.edge) edge(c, { kind: row.edge, planned: row.planned ?? false, arrow: row.edge === "Call" }, [{ x: x + 17, y: ry + 8 }, { x: x + 17 + 96, y: ry + 8 }]);
-    c.text(row.meaning, x + 17 + sample + 8, ry + (h - 14) / 2, TEXT.small, color("text/secondary"));
+    if (row.tag) tag(c, row.tag, x + 17, ry);
+    else if (row.edge) edge(c, { kind: row.edge, planned: row.planned ?? false, arrow: row.edge === "Call" }, [{ x: x + 17, y: ry + 8 }, { x: x + 17 + LEGEND_SAMPLE, y: ry + 8 }]);
+    c.text(row.meaning, x + 17 + LEGEND_SAMPLE + 8, ry + (h - 14) / 2, TEXT.small, color("text/secondary"));
     ry += h + 8;
   }
   return size.h;

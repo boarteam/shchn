@@ -202,11 +202,17 @@ describe("the bundle", () => {
     const page = readFileSync(join(one, "site", "index.html"), "utf8");
     expect(page).toMatch(/<script src="viewer\.js">/);
     expect(page).not.toMatch(/https?:\/\/(?!www\.w3\.org)/);
-    // The picture's frame spans the window, less the page's margin, out of a report band as wide as the window whose
-    // words keep the column; full screen, the stage is the screen
-    expect(page).toMatch(/\.report\{[^}]*margin-inline:calc\(50% - 50vw\)/);
-    expect(page).toMatch(/\.report \.shchn-view\{margin-inline:calc\(50% - 50vw \+ var\(--gutter\)\)\}/);
+    // What is under the phases is one band as wide as the window, its words on the column (no padding beyond it), for a
+    // report, the overview and a line saying there is none alike; the picture's frame alone spans the window, less the
+    // page's margin; full screen, the stage is the screen
+    expect(page).toMatch(/\.band\{[^}]*margin-inline:calc\(50% - var\(--vw,100vw\)\/2\);padding:var\(--rp\) calc\(var\(--vw,100vw\)\/2 - 50%\)\}/);
+    for (const view of ["report band", "figure band", "ov band"]) expect(page).toContain(`class="${view}"`);
+    expect(page).toMatch(/\.report \.shchn-view\{margin-inline:calc\(50% - var\(--vw,100vw\)\/2 \+ var\(--gutter\)\)\}/);
     expect(page).toMatch(/\.report \.shchn-stage\.full \.shchn-view\{margin-inline:0\}/);
+    // The open phase keeps its highlight whether or not it opens: its rule comes after a still row's
+    expect(page.indexOf(".ph[aria-current=page],.ph[aria-current=page]:hover{")).toBeGreaterThan(page.indexOf(".ph.still:hover{"));
+    // A status chip is coloured by its status, not by being open
+    expect(page).toContain('class="st ${KIND[x.status]||\'not\'}"');
     // Light only, as the pictures are: no dark scheme, whatever the reader's or the host's theme
     expect(page).toMatch(/color-scheme:light;/);
     expect(page).not.toMatch(/light-dark\(|prefers-color-scheme|data-theme=["']?dark|color-scheme:\s*(light\s+)?dark/);

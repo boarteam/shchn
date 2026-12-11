@@ -724,6 +724,12 @@ describe("a picture drawn without Figma", () => {
     expect(svg.replace('xmlns="http://www.w3.org/2000/svg"', "")).not.toMatch(/https?:|href=/);
     expect(glyphs.get("JetBrains Mono 500")?.has("G")).toBe(true);
     expect(sceneSvg(scene, placement, { assets: {}, measure: fake }).svg).toBe(svg);
+    // The legend's meanings start on one edge, whatever sample (a line, or a tag of any width) stands before each
+    const meaningX = scene.legend.rows.map((r) => svg.match(new RegExp(`<text xml:space="preserve" x="([\\d.]+)"[^>]*>${r.meaning.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}</text>`))?.[1]);
+    expect(meaningX.every((x) => x !== undefined)).toBe(true);
+    expect(new Set(meaningX).size).toBe(1);
+    // The strip's label is in the eyebrow's colour, as every caps label is
+    expect(svg).toMatch(/fill="#334155">THE INSTALLATION PLAN</);
   });
 
   it("embeds its fonts as subsets, and gives the same bytes every time, as SVG and as PNG", async () => {

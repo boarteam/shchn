@@ -13,61 +13,77 @@
    COLOUR and TYPE: white page, slate text, slate 900 for the chosen plan, blue 50 and blue 500 for the open phase; Inter.
    LAYOUT: one column, 40 px padding, 24 px between blocks.
    The template of `npm run system -- site` (docs/system-site.md): the same bytes on every build; its data is site.json beside it. */
-/* Light only, whatever the reader's or the host's theme: the pictures are drawn light, and a dark page around them reads as two designs. */
+/* Light only, whatever the reader's or the host's theme: the pictures are drawn light, and a dark page around them reads as two designs.
+   One system with the pictures' viewer (src/web/system/scene.ts):
+   TYPE (Inter; JetBrains Mono for ids): display 28/36 600 (24/32 on a phone) · title 20/28 600 · lead 16/24 · body 14/20
+   (14/22 for prose; 400 text, 500 controls, 600 the selected) · caption 12/16 · small 11/14 500 · label 10/12 600 upper +0.6 ·
+   mono 11/14. SPACE: 4 8 12 16 24 32 48. RADII: 4 chips, bars, blocks; 8 buttons, rows, cards; 0 the band.
+   COLOUR: ink, ink2 for labels and links, ink3 for secondary text, mute for what is not a link; line for every hairline.
+   EDGES: every word starts on the column's left edge; a phase row's highlight hangs 12 px into the gutter. */
 :root{color-scheme:light;
-  --bg:#ffffff;--ink:#0f172a;--ink2:#334155;--mute:#64748b;
-  --chip:#f1f5f9;--open:#eff6ff;--blue:#2563eb;--blue5:#3b82f6;--paper:#f8fafc;
-  --gutter:clamp(16px,3.4vw,40px)}
+  --bg:#ffffff;--paper:#f8fafc;--card:#ffffff;
+  --ink:#0f172a;--ink2:#334155;--ink3:#475569;--mute:#64748b;
+  --line:#e2e8f0;--chip:#f1f5f9;--open:#eff6ff;--blue5:#3b82f6;--blue7:#1d4ed8;
+  --sans:Inter,system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,monospace;
+  --gutter:16px}
+@media(min-width:700px){:root{--gutter:24px}}
+@media(min-width:1180px){:root{--gutter:40px}}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 14px/20px var(--sans);overflow-x:clip}
 a{color:inherit;text-decoration:none}
-a:focus-visible,button:focus-visible{outline:3px solid var(--blue5);outline-offset:2px;border-radius:8px}
+a:focus-visible,button:focus-visible{outline:2px solid var(--blue5);outline-offset:2px}
 .page{max-width:1280px;margin:0 auto;padding:40px var(--gutter)}
-h1{font-size:28px;line-height:1.2;font-weight:600;margin:0 0 24px}
+h1{font:600 28px/36px var(--sans);margin:0 0 24px}
+@media(max-width:700px){h1{font-size:24px;line-height:32px}}
 .plans{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:0 0 24px;padding:0}
-.plans a{display:inline-block;font-size:14px;font-weight:500;padding:8px 14px;border-radius:8px;background:var(--chip);color:var(--ink2)}
+.plans a{display:inline-flex;align-items:center;gap:6px;font:500 14px/20px var(--sans);padding:7px 13px;border:1px solid transparent;border-radius:8px;background:var(--chip);color:var(--ink2)}
 .plans a:hover{color:var(--ink)}
-.plans a[aria-current=page]{background:var(--ink);color:var(--bg)}
-.phases{list-style:none;margin:0 0 24px;padding:0}
-.ph{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:0 12px;align-items:center;width:100%;padding:8px 12px;border:0;border-radius:6px;background:none;font:inherit;text-align:left;color:var(--ink2)}
-.ph:hover{background:var(--chip)}
-.ph .id{color:var(--mute);font-weight:500}
-.ph .st{font-size:12px;font-weight:500;padding:1px 8px;border-radius:4px;background:var(--chip);color:var(--ink2);white-space:nowrap}
-.ph[aria-current=page]{background:var(--open);color:var(--ink);font-weight:600}
-.ph[aria-current=page] .id{color:var(--blue)}
-.ph[aria-current=page] .st{background:var(--blue5);color:#fff}
-.ph.more{color:var(--mute);cursor:pointer}
-.ph.still{color:var(--mute)}
-.ph.still:hover{background:none}
-.ph.still .id{color:var(--mute)}
-.figure{background:var(--paper);border-radius:4px;overflow:hidden}
-/* The report is a band as wide as the window, its words in the page's column. The picture's frame alone spans the
-   window, less the page's margin: a picture wider than the window starts at its left and is dragged, a narrower one is
-   centred (the viewer places it in its frame). Full screen, the stage is the screen. Both rules need the column
-   centred in the window, as .page is. */
-.report{--rp:48px;background:#f8fafc;color:#0f172a;margin-inline:calc(50% - 50vw);padding:var(--rp) calc(50vw - 50% + var(--rp))}
-@media(max-width:700px){.report{--rp:20px}}
-.report .shchn-view{margin-inline:calc(50% - 50vw + var(--gutter))}
-.report .shchn-stage.full .shchn-view{margin-inline:0}
-.empty{padding:56px 24px;text-align:center;color:var(--mute)}
-.plans a.ov-link{display:inline-flex;align-items:center;gap:6px;background:none;border:1px solid var(--chip);color:var(--ink2)}
-.plans a.ov-link[aria-current=page]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.plans a.ov-link{background:var(--card);border-color:var(--line)}
+.plans a[aria-current=page]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .plans a.ov-link svg{width:14px;height:14px}
-.ov h2{font-size:20px;line-height:28px;font-weight:600;margin:0 0 4px}
-.ov-count{color:var(--mute);margin:0 0 12px}
-.ov-total{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--chip);margin:0 0 24px;max-width:720px}
+.phases{list-style:none;margin:0 -12px 24px;padding:0}
+.ph{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:0 12px;align-items:center;width:100%;padding:8px 12px;border:0;border-radius:8px;background:none;font:400 14px/20px var(--sans);text-align:left;color:var(--ink2)}
+.ph:hover{background:var(--chip)}
+.ph .id{color:var(--ink3);font-weight:500}
+.ph.more,.ph.still,.ph.still .id{color:var(--mute)}
+.ph.more{cursor:pointer}
+.ph.still:hover{background:none}
+/* The open phase, after the rows above so that it keeps its highlight whether or not it opens */
+.ph[aria-current=page],.ph[aria-current=page]:hover{background:var(--open);color:var(--ink);font-weight:600}
+.ph[aria-current=page] .id{color:var(--blue7)}
+/* A status chip is coloured by its status, as the strip's bars and the overview's blocks are */
+.st{font:500 12px/16px var(--sans);padding:2px 8px;border-radius:4px;white-space:nowrap}
+.st.done{background:#64748b;color:#fff}.st.review{background:var(--blue5);color:#fff}
+.st.progress{background:var(--open);box-shadow:inset 0 0 0 1px var(--blue5);color:var(--blue7)}
+.st.not{background:var(--chip);box-shadow:inset 0 0 0 1px #cbd5e1;color:var(--ink3)}
+/* What is under the phases (a report, the overview, a line saying there is none) is a band as wide as the window, its
+   words on the page's column. The picture's frame alone spans the window, less the page's margin: a picture wider than
+   the window starts at its left and is dragged, a narrower one is centred (the viewer places it in its frame). Full
+   screen, the stage is the screen. Both rules need the column centred in the window, as .page is; --vw is the window
+   without its scrollbar, set by the script. */
+.band{--rp:48px;background:var(--paper);color:var(--ink);margin-inline:calc(50% - var(--vw,100vw)/2);padding:var(--rp) calc(var(--vw,100vw)/2 - 50%)}
+@media(max-width:700px){.band{--rp:20px}}
+.report .shchn-view{margin-inline:calc(50% - var(--vw,100vw)/2 + var(--gutter))}
+.report .shchn-stage.full .shchn-view{margin-inline:0}
+.empty{font:400 14px/20px var(--sans);color:var(--ink3)}
+.ov h2{font:600 20px/28px var(--sans);margin:0 0 4px}
+.ov-count{font:400 14px/20px var(--sans);color:var(--ink3);margin:0 0 12px}
+.ov-total{display:flex;height:14px;border-radius:4px;overflow:hidden;background:var(--chip);margin:0;max-width:720px}
+.ov-key{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:12px 0 24px;font:500 11px/14px var(--sans);color:var(--ink3)}
+.ov-key .blk{width:16px;min-width:16px;height:8px;padding:0;border-radius:4px;margin-right:6px;vertical-align:1px}
 .ov-scroll{overflow-x:auto;padding-bottom:4px}
-.ov-grid{display:grid;gap:6px 10px;min-width:760px;align-items:start}
-.ov-grid .sh{font-size:12px;line-height:16px;color:var(--mute);border-bottom:1px solid var(--chip);padding-bottom:6px}
+.ov-grid{--pl:8.5rem;display:grid;gap:0;min-width:760px}
+@media(max-width:700px){.ov-grid{--pl:6.5rem}}
+.ov-grid .sh,.ov-grid .pl,.ov-cell{padding:8px 12px 8px 0;border-bottom:1px solid var(--line)}
+.ov-grid .sh{font:400 12px/16px var(--sans);color:var(--ink3)}
 .ov-grid .sh b{display:block;color:var(--ink2);font-weight:600}
-.ov-grid .pl{font-weight:500;padding-top:3px}
-.ov-cell{display:flex;flex-wrap:wrap;gap:3px;padding:2px 0 8px;border-bottom:1px solid var(--chip);min-height:30px}
-.blk{display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:22px;padding:0 5px;border-radius:4px;font:500 11px/1 "JetBrains Mono",ui-monospace,monospace;box-sizing:border-box;text-decoration:none}
+.ov-grid .pl{font:500 14px/22px var(--sans)}
+.ov-grid .pl,.ov-grid .sh:first-child{position:sticky;left:0;background:var(--paper);z-index:1}
+.ov-cell{display:flex;flex-wrap:wrap;align-content:flex-start;gap:4px}
+.blk{display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:22px;padding:0 6px;border-radius:4px;font:500 11px/14px var(--mono);text-decoration:none}
 a.blk:hover{filter:brightness(.92)}
-.blk.done{background:#64748b;color:#fff}.blk.review{background:#3b82f6;color:#fff}
-.blk.progress{background:#eff6ff;border:1px solid #3b82f6;color:#1d4ed8}.blk.not{background:#f1f5f9;border:1px solid #cbd5e1;color:#64748b}
-.ov-key{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:16px;font-size:13px;color:var(--mute)}
-.ov-key .blk{min-width:18px;height:12px;padding:0;margin-right:6px;vertical-align:-1px}
+.blk.done{background:#64748b;color:#fff}.blk.review{background:var(--blue5);color:#fff}
+.blk.progress{background:var(--open);border:1px solid var(--blue5);color:var(--blue7)}.blk.not{background:var(--chip);border:1px solid #cbd5e1;color:var(--mute)}
 </style>
 </head>
 <body>
@@ -75,11 +91,14 @@ a.blk:hover{filter:brightness(.92)}
   <h1 id="title">Progress</h1>
   <nav aria-label="Plans"><ul class="plans" id="plans"></ul></nav>
   <nav aria-label="Phases"><ul class="phases" id="phases"></ul></nav>
-  <main id="view"><div class="figure"><div class="empty">Loading</div></div></main>
+  <main id="view"><div class="figure band"><div class="empty">Loading</div></div></main>
 </div>
 <script src="viewer.js"></script>
 <script>
 {
+// The window's width without its scrollbar, for the band and the picture's frame (100vw counts a classic scrollbar)
+const setVw=()=>document.documentElement.style.setProperty('--vw',document.documentElement.clientWidth+'px');
+setVw();window.addEventListener('resize',setVw);
 const STATUS={'done':'Done','in review':'In review','in progress':'In progress','not started':'Not started'};
 // The open phase and this many on each side are shown; a row at either end stands for the rest.
 const AROUND=2;
@@ -108,11 +127,11 @@ function overview(){
     return x.report?`<a class="blk ${KIND[x.status]||'not'}" href="#${esc(p.id+'-'+x.id)}" title="${t}">${esc(x.id)}</a>`:`<span class="blk ${KIND[x.status]||'not'}" title="${t}">${esc(x.id)}</span>`};
   let grid=`<div class="sh"></div>`+cols.map(c=>`<div class="sh">${c.head}</div>`).join('');
   for(const p of DATA.plans)grid+=`<a class="pl" href="#${esc(p.id)}">${esc(p.title)}</a>`+cols.map(c=>`<div class="ov-cell">${p.phases.filter(x=>x.stage===c.n).map(x=>blk(p,x)).join('')}</div>`).join('');
-  document.getElementById('view').innerHTML=`<div class="ov"><h2>The whole build</h2>
+  document.getElementById('view').innerHTML=`<div class="ov band"><h2>The whole build</h2>
     <p class="ov-count">${phases.length} phases in ${DATA.plans.length} plans: ${order.map(k=>`${count(k)} ${esc((STATUS[k]||k).toLowerCase())}`).join(' · ')}</p>
-    <div class="ov-total" role="img" aria-label="${order.map(k=>count(k)+' '+k).join(', ')}">${order.map(k=>count(k)?`<span class="blk ${KIND[k]}" style="flex:${count(k)};min-width:0;padding:0;border-radius:0;height:12px"></span>`:'').join('')}</div>
-    <div class="ov-scroll"><div class="ov-grid" style="grid-template-columns:8.5rem repeat(${cols.length},minmax(0,1fr))">${grid}</div></div>
-    <div class="ov-key">${order.map(k=>`<span><span class="blk ${KIND[k]}"></span>${esc(STATUS[k])}</span>`).join('')}<span>A block is a phase; one with a report opens it. There are no dates.</span></div></div>`;
+    <div class="ov-total" role="img" aria-label="${order.map(k=>count(k)+' '+k).join(', ')}">${order.map(k=>count(k)?`<span class="blk ${KIND[k]}" style="flex:${count(k)};min-width:0;padding:0;border-radius:0;height:14px"></span>`:'').join('')}</div>
+    <div class="ov-key">${order.map(k=>`<span><span class="blk ${KIND[k]}"></span>${esc(STATUS[k])}</span>`).join('')}<span>A block is a phase; one with a report opens it. There are no dates.</span></div>
+    <div class="ov-scroll"><div class="ov-grid" style="grid-template-columns:var(--pl) repeat(${cols.length},minmax(0,1fr))">${grid}</div></div></div>`;
 }
 function route(){
   // An address is #<plan> or #<plan>-<phase>: a host that passes only a plain #name to the page can still open it on a phase.
@@ -121,7 +140,7 @@ function route(){
   let plan=DATA.plans.filter(p=>h===p.id||h.startsWith(p.id+'-')).sort((a,b)=>b.id.length-a.id.length)[0],cur=null;
   if(plan)cur=plan.phases.find(x=>x.id===h.slice(plan.id.length+1))||null;
   if(!plan){const r=latest();plan=r?DATA.plans.find(p=>p.id===r.plan):DATA.plans[0];cur=r?plan.phases.find(x=>x.id===r.phase):null}
-  if(!plan){document.getElementById('view').innerHTML='<div class="figure"><div class="empty">No plans yet.</div></div>';return}
+  if(!plan){document.getElementById('view').innerHTML='<div class="figure band"><div class="empty">No plans yet.</div></div>';return}
   if(!cur)cur=plan.phases.find(x=>x.report)||plan.phases.find(x=>x.status!=='not started')||plan.phases[0];
   if(plan!==lastPlan){whole=false;lastPlan=plan}
   plansRow(plan);
@@ -130,7 +149,7 @@ function route(){
   if(to-from<n){if(from===0)to=Math.min(all.length,n);else from=Math.max(0,all.length-n)}
   if(whole){from=0;to=all.length}
   // Only a phase with a report opens: the others are listed, and are not links.
-  const row=x=>{const open=x===cur,st=open||x.status!=='not started'?`<span class="st">${esc(STATUS[x.status]||x.status)}</span>`:'<span></span>';
+  const row=x=>{const open=x===cur,st=open||x.status!=='not started'?`<span class="st ${KIND[x.status]||'not'}">${esc(STATUS[x.status]||x.status)}</span>`:'<span></span>';
     const inner=`<span class="id">${esc(x.id)}</span><span>${x.name===x.id?'':esc(x.name)}</span>${st}`;
     return x.report?`<li><a class="ph" href="#${esc(plan.id+'-'+x.id)}"${open?' aria-current="page"':''}>${inner}</a></li>`
       :`<li><div class="ph still"${open?' aria-current="page"':''}>${inner}</div></li>`};
@@ -144,18 +163,18 @@ function route(){
   list.querySelectorAll('[data-more]').forEach(b=>b.onclick=()=>{whole=true;route()});
   list.querySelectorAll('[data-less]').forEach(b=>b.onclick=()=>{whole=false;route()});
   const r=cur.report&&DATA.reports.find(x=>x.id===cur.report),v=document.getElementById('view');
-  if(!r||!r.scene){v.innerHTML=`<div class="figure"><div class="empty">${r?esc(r.title)+' — its picture is not drawn yet.':'No report on phase '+esc(cur.id)+' yet.'}</div></div>`;return}
+  if(!r||!r.scene){v.innerHTML=`<div class="figure band"><div class="empty">${r?esc(r.title)+' — its picture is not drawn yet.':'No report on phase '+esc(cur.id)+' yet.'}</div></div>`;return}
   // The report's picture, drawn here from its scene by viewer.js: zoom and drag, a part's facts on a click, the strip's bars as links.
   const at=++drawn;
-  scene(r.scene).then(s=>{if(at!==drawn)return;v.innerHTML='<div class="report"></div>';return ShchnScene.drawScene(v.firstChild,s,{href:(p,ph)=>{const q=DATA.plans.find(x=>x.id===p),x=q&&q.phases.find(y=>y.id===ph);return x&&x.report?'#'+p+'-'+ph:undefined}})})
-    .catch(()=>{if(at===drawn)v.innerHTML='<div class="figure"><div class="empty">The picture could not be drawn.</div></div>'});
+  scene(r.scene).then(s=>{if(at!==drawn)return;v.innerHTML='<div class="report band"></div>';return ShchnScene.drawScene(v.firstChild,s,{href:(p,ph)=>{const q=DATA.plans.find(x=>x.id===p),x=q&&q.phases.find(y=>y.id===ph);return x&&x.report?'#'+p+'-'+ph:undefined}})})
+    .catch(()=>{if(at===drawn)v.innerHTML='<div class="figure band"><div class="empty">The picture could not be drawn.</div></div>'});
 }
 const SCENES={};let drawn=0;
 const scene=src=>SCENES[src]||(SCENES[src]=fetch(src).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}));
 fetch('site.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(d=>{
   DATA=d;document.title=d.title;document.getElementById('title').textContent=d.title;
   window.addEventListener('hashchange',route);route();
-}).catch(()=>{document.getElementById('view').innerHTML='<div class="figure"><div class="empty">The page’s data could not be loaded.</div></div>'});
+}).catch(()=>{document.getElementById('view').innerHTML='<div class="figure band"><div class="empty">The page’s data could not be loaded.</div></div>'});
 }
 </script>
 </body>
