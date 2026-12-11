@@ -210,11 +210,13 @@ describe("the bundle", () => {
       boxes: [{ id: "api", name: "API", about: { brief: "The API", explain: "The brain" } }],
       facts: { api: [{ fact: "image", value: "shop-api", writer: "compose", source: "deploy/compose.yml", repo: "self" }] },
       sources: { from: "head", commits: { self: { commit: "3f2a9c1", dirty: false } } },
+      plan: { id: "installation", title: "Installation", read: [{ from: "handbook", commit: "8b0e4d2" }], steps: [] },
     });
     const makers: PictureMakers = { scene: () => scene };
     const team = JSON.parse((await bundleOf(loadProject(SHOP), { title: "T" }, makers)).files.get("scenes/installation-1.json") as string);
     expect(team.facts).toEqual({});
     expect(team.sources).toEqual({ from: "head", commits: {} });
+    expect(team.plan).toEqual({ id: "installation", title: "Installation", read: [], steps: [] });
     expect(team.boxes[0].about).toEqual({ brief: "The API", explain: "The brain" });
     const owner = (await bundleOf(loadProject(SHOP), { title: "T", audience: "owner" }, makers)).files.get("scenes/installation-1.json");
     expect(owner).toBe(scene);

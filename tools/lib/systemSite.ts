@@ -50,10 +50,10 @@ export interface SiteSettings {
 export const AUDIENCES = ["team", "owner"] as const;
 export type Audience = (typeof AUDIENCES)[number];
 
-/** A scene as a page for the team gets it: the same picture and words, with no facts and no commits. */
+/** A scene as a page for the team gets it: the same picture and words, with no facts and no commits, the plan's included. */
 export function forTeam(json: string): string {
   const scene = JSON.parse(json) as SceneJson;
-  return stableJson({ ...scene, facts: {}, sources: { ...scene.sources, commits: {} } });
+  return stableJson({ ...scene, facts: {}, sources: { ...scene.sources, commits: {} }, ...(scene.plan ? { plan: { ...scene.plan, read: [] } } : {}) });
 }
 
 /** What the pictures side makes, where it can: each is looked up when the site is built. */
