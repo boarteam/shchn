@@ -68,8 +68,8 @@ export async function svgOf(project: Project, viewId: string, data?: PictureData
   return { ...result, svg: result.svg.replace(FONTS, await fonts.fontFaces(result.glyphs)) };
 }
 
-/** The view's full picture as PNG: its SVG rendered by resvg. `data` as for `svgOf`; the same bytes every run. */
-export async function pngOf(project: Project, viewId: string, data?: PictureData, scale = 1): Promise<Buffer> {
+/** The view's full picture as PNG: its SVG rendered by resvg, at `scale` (2 by default, as the teaser: a post's image is read on screens of two pixels to the point, where one at 1× blurs). `data` as for `svgOf`; the same bytes every run. */
+export async function pngOf(project: Project, viewId: string, data?: PictureData, scale = 2): Promise<Buffer> {
   return renderPng(await svgOf(project, viewId, data), scale);
 }
 

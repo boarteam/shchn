@@ -237,7 +237,7 @@ The same scene and placement as one standalone SVG ([`svg.ts`](../src/core/syste
 
 `tools/figma/assets.json` is cut from the library's frames of icons and logos, exported as SVG: `npm run system -- assets --sheet icons.svg --sheet logos.svg --at positions.json`, the positions being each component's place in its frame.
 
-For code: `svgOf(project, viewId, data?)`, `pngOf(project, viewId, data?, scale?)` and `renderPng(picture, scale)` in [`tools/lib/systemSvg.ts`](../tools/lib/systemSvg.ts); `data` is what the view is drawn from, `dataFor`'s by default, so a pinned report is drawn as it was.
+For code: `svgOf(project, viewId, data?)`, `pngOf(project, viewId, data?, scale = 2)` and `renderPng(picture, scale = 1)` in [`tools/lib/systemSvg.ts`](../tools/lib/systemSvg.ts); `data` is what the view is drawn from, `dataFor`'s by default, so a pinned report is drawn as it was. `pngOf` draws at 2×, as the teaser does: it is the post's full picture, read on screens of two pixels to the point, where an image at 1× blurs.
 
 ### A report's card, for the team's chat
 

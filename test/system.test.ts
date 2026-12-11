@@ -735,7 +735,10 @@ describe("a picture drawn without Figma", () => {
     expect(a.svg).toMatch(/@font-face\{font-family:"Inter";font-weight:600;src:url\(data:font\/woff2;base64,/);
     const png = await pngOf(loadProject(root), "installation-1");
     expect(png.subarray(1, 4).toString()).toBe("PNG");
-    expect((await renderPng(b)).equals(png)).toBe(true);
+    expect((await renderPng(b, 2)).equals(png)).toBe(true);
+    // At 2× by default, as the teaser: the post's full picture, at 1×, blurs on a screen of two pixels to the point
+    const once = await renderPng(b);
+    expect(png.readUInt32BE(16)).toBe(2 * once.readUInt32BE(16));
   }, 30_000);
 
   it("exports the laid-out scene as JSON for a page: placed boxes, routed lines, the strip's shares, every fact's provenance, the same bytes twice", async () => {
