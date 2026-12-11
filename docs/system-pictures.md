@@ -239,6 +239,30 @@ The same scene and placement as one standalone SVG ([`svg.ts`](../src/core/syste
 
 For code: `svgOf(project, viewId, data?)`, `pngOf(project, viewId, data?, scale?)` and `renderPng(picture, scale)` in [`tools/lib/systemSvg.ts`](../tools/lib/systemSvg.ts); `data` is what the view is drawn from, `dataFor`'s by default, so a pinned report is drawn as it was.
 
+### For a page: the scene as JSON
+
+```bash
+npm run system -- web <project> <view> [--out scene.json]
+```
+
+A page that draws the picture itself (with zoom, drag and a part's facts on a click) takes the laid-out scene as one JSON document, `sceneJsonOf(project, viewId, data?)` in [`tools/lib/systemWeb.ts`](../tools/lib/systemWeb.ts), built by [`web.ts`](../src/core/system/web.ts). Every object's keys are sorted, so the same data gives the same bytes; a pinned report is exported as it was. **Schema `shchn.scene/1`:**
+
+| Key | What |
+|---|---|
+| `schema` | `"shchn.scene/1"`; a change that a page must know of is a new version |
+| `view`, `goal`, `status`, `asOf` | The view's id, goal and status, and its `as_of` as written (a date, and the commits once pinned) |
+| `sources` | `from`: `head`, `commits` or `lock`; `commits`: by source name (`self`, and each repository `local.yaml` names), the commit read, and `dirty` when the working tree differed |
+| `frame` | `eyebrow`, `title`, `summary` (a list), `source`: the Report frame's text |
+| `size` | The picture's `width` and `height`. Every position is from the picture's top-left corner; the frame's text is the page's to set |
+| `boxes` | Containers before what they hold, each: `id`, `parent`, `container`, `component` (Host, Zone, Service, Store, External system), `variant`, `name`, `detail`, `icon` and `label` with `labelIcon` (the kind, state or badge the component shows), `logo`, `tags` (label, step), `state` (`is`, `note`, `step`: not-yet, proved, real), and `x`, `y`, `w`, `h` at the sizes Figma measured |
+| `edges` | `id`, `from`, `to`, `kind` (Call, Stands in for), `planned`, `arrow`, `points` (the route), `label` and `labelAt` (its Tag's top-left corner) |
+| `legend` | `heading`, and `rows`: `mark`, `meaning`, and an edge sample (`edge`, `planned`) or a Tag (`tag`) |
+| `plan` | For a report: `id`, `title`, `phase`, `count`, `note`, `marker`, `key` (the statuses shown), `steps` (`id`, `group`, `status`, `current`, `share`, `name`), `groups` (names), `read` (the plan's repository and commit), and `rule`: no bar under `minBar`, `gapInGroup` and `gapBetweenGroups`. A page lays the bars out at its own width with `barWidths` ([`plan.ts`](../src/core/system/plan.ts)) |
+| `facts` | By box or line id, what a click shows: each fact (`fact`, `value`) with its `writer`, its `source` (where it was read) and its `repo`, whose commit is in `sources`; a part's kind and state, a line's relations and state included |
+| `assets` | The library's icons and logos the scene names, each `w`, `h` and its SVG from its own top-left corner |
+
+The fonts are the page's to load: Inter and JetBrains Mono at the weights the text styles use, whole files from `fontFiles()` in [`systemFonts.ts`](../tools/lib/systemFonts.ts).
+
 ### Traps of the plugin interface, met building it
 
 - **A slot given one child is drawn at its empty size**, though the API reports the right one: a box with one Tag showed two letters of it. The runtime turns `Show badges` off and on, which lays the slot out again.

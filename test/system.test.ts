@@ -12,10 +12,12 @@ import { type PlanData, barWidths, parsePlan, planStrip } from "../src/core/syst
 import { FONTS, sceneSvg } from "../src/core/system/svg";
 import type { TextMeasure } from "../src/core/system/svgTheme";
 import { type View, parseView, selectView } from "../src/core/system/view";
+import type { SceneJson } from "../src/core/system/web";
 import { planFromMarkdown, planYaml, sizeOf } from "../tools/lib/extract/plan";
 import { evidenceExtraction, evidenceYaml, parseEvidence } from "../tools/lib/systemExtract";
 import { dataFor, pinDoneViews, pinView } from "../tools/lib/systemPin";
 import { pngOf, readMeasures, renderPng, svgOf, writeMeasures } from "../tools/lib/systemSvg";
+import { sceneJsonOf } from "../tools/lib/systemWeb";
 import { placementBrief, placingRules, writePlacement } from "../tools/lib/systemPlace";
 import { loadProject, readPlans } from "../tools/lib/systemProject";
 
@@ -565,6 +567,24 @@ describe("pinning a report", () => {
     expect(later.model.elements.get("gateway")?.facts.title?.value).toBe("Front door");
   });
 
+  it("exports a pinned report with the commits it was read at", async () => {
+    const { project } = repos();
+    pinView(loadProject(project), "installation-1");
+    const p = loadProject(project);
+    const scene = systemScene(p.model, p.views.get("installation-1") as View, p.plans);
+    const m: Measures = { boxes: {}, containers: {}, labels: {}, frame: { planInset: 96 } };
+    for (const b of scene.boxes) {
+      if (b.container) m.containers[b.id] = { top: 60, left: 18, right: 18, bottom: 18, minWidth: 300, minHeight: 78 };
+      else m.boxes[b.id] = { w: 180, h: 59 };
+    }
+    for (const e of scene.edges) if (e.label) m.labels[e.id] = { w: 98, h: 18 };
+    writeMeasures(p, "installation-1", m);
+    const json = JSON.parse(await sceneJsonOf(loadProject(project), "installation-1")) as SceneJson;
+    expect(json.sources.from).toBe("commits");
+    expect(Object.keys(json.sources.commits).sort()).toEqual(["plans", "self"]);
+    expect(json.asOf?.commits?.self).toMatch(/^[0-9a-f]{40}$/);
+  });
+
   it("falls back to its lock when its sources cannot be read at those commits", () => {
     const { project, plans } = repos();
     pinView(loadProject(project), "installation-1");
@@ -715,6 +735,24 @@ describe("a picture drawn without Figma", () => {
     expect(png.subarray(1, 4).toString()).toBe("PNG");
     expect((await renderPng(b)).equals(png)).toBe(true);
   }, 30_000);
+
+  it("exports the laid-out scene as JSON for a page: placed boxes, routed lines, the strip's shares, every fact's provenance, the same bytes twice", async () => {
+    const root = await measuredShop();
+    const json = await sceneJsonOf(loadProject(root), "installation-1");
+    expect(await sceneJsonOf(loadProject(root), "installation-1")).toBe(json);
+    const scene = JSON.parse(json) as SceneJson;
+    expect(scene.schema).toBe("shchn.scene/1");
+    expect(scene.sources.from).toBe("head");
+    const gateway = scene.boxes.find((b) => b.id === "gateway");
+    expect(gateway).toMatchObject({ component: "Service", name: "Gateway", icon: "Icon/Service", w: 180, h: 59, state: { is: "rehearsed", step: "proved" } });
+    expect(scene.facts.gateway?.find((f) => f.fact === "title")).toMatchObject({ value: "Gateway", writer: "hand", repo: "self" });
+    expect(scene.edges.find((e) => e.kind === "Stands in for")?.labelAt).toBeDefined();
+    expect(scene.plan?.steps[0]).toMatchObject({ id: "1", status: "in review", current: true, name: "Build the kit, and rehearse it on a laptop" });
+    expect(scene.plan?.rule).toEqual({ minBar: 26, gapInGroup: 2, gapBetweenGroups: 12 });
+    expect(Object.keys(scene.assets)).toContain("Icon/Service");
+    // Keys sorted at every level: the same data gives the same bytes
+    expect(Object.keys(scene)).toEqual([...Object.keys(scene)].sort());
+  });
 
   it("needs the view measured, and says how", () => {
     const root = mkdtempSync(join(tmpdir(), "shchn-svg-"));

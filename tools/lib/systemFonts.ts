@@ -19,6 +19,11 @@ const FILES: Record<string, string> = {
   "JetBrains Mono 500": "@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff2",
 };
 
+/** The font files, whole, by "Inter 600": for a page that sets the scene's text itself. */
+export function fontFiles(): Record<string, string> {
+  return Object.fromEntries(Object.entries(FILES).map(([key, file]) => [key, require.resolve(file)]));
+}
+
 interface LoadedFont {
   family: FontFamily;
   /** The font's own family name (name ID 1), one per weight: "Inter SemiBold". */

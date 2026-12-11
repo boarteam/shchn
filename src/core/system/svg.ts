@@ -124,6 +124,28 @@ const STORE_ICON: Record<string, string> = { Database: "Icon/Database", Volume: 
 const EXTERNAL_ICON: Record<string, string> = { Live: "Icon/External", Emulated: "Icon/Emulated", Development: "Icon/External" };
 const EXTERNAL_KIND: Record<string, string> = { Live: "External", Emulated: "Emulated", Development: "Development" };
 const STATE_ICON: Record<string, string> = { "One-shot": "Icon/Once", Off: "Icon/Off" };
+const ZONE_ICON: Record<string, string> = { Network: "Icon/Network", Internet: "Icon/Internet", Owner: "Icon/Owner", Site: "Icon/Site", Engine: "Logo/Docker" };
+const HOST_BADGE_ICON: Record<string, string> = { Rehearsal: "Icon/Rehearsal", Temporary: "Icon/Temporary", Production: "Icon/Production", Development: "Icon/Development" };
+
+/** The icons a box's component shows, as the library draws it: its own, and its state's or its badge's. */
+export function iconsOf(b: SceneBox): { icon: string; label?: string; labelIcon?: string } {
+  const kind = b.variant.Kind ?? "";
+  switch (b.component) {
+    case "Host":
+      return { icon: "Icon/Host", label: kind || "Development", labelIcon: HOST_BADGE_ICON[kind] ?? "Icon/Development" };
+    case "Zone":
+      return { icon: ZONE_ICON[kind] ?? "Icon/Network", label: kind || "Network" };
+    case "Service": {
+      const state = b.variant.State ?? "";
+      const stateIcon = STATE_ICON[state];
+      return { icon: "Icon/Service", ...(stateIcon ? { label: state, labelIcon: stateIcon } : {}) };
+    }
+    case "Store":
+      return { icon: STORE_ICON[kind] ?? "Icon/Database", label: kind };
+    case "External system":
+      return { icon: EXTERNAL_ICON[kind] ?? "Icon/External", label: EXTERNAL_KIND[kind] ?? kind };
+  }
+}
 
 /** A Service, Store or External system: the header (icon, name, its kind or state), its Tags, its logo. */
 function card(c: Canvas, b: SceneBox, r: Rect): void {
@@ -179,8 +201,6 @@ function host(c: Canvas, b: SceneBox, r: Rect): void {
   if (b.flags["Show detail"] && b.text.Detail) c.text(b.text.Detail, r.x + 18, r.y + 34, TEXT.detail, color("text/secondary"));
   if (b.logo && b.flags["Show logo"]) c.asset(b.logo, r.x + r.w - 32, r.y + 12, 16);
 }
-
-const ZONE_ICON: Record<string, string> = { Network: "Icon/Network", Internet: "Icon/Internet", Owner: "Icon/Owner", Site: "Icon/Site", Engine: "Logo/Docker" };
 
 function zone(c: Canvas, b: SceneBox, r: Rect): void {
   const kind = b.variant.Kind ?? "Network";
