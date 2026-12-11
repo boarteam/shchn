@@ -237,22 +237,7 @@ The same scene and placement as one standalone SVG ([`svg.ts`](../src/core/syste
 
 `tools/figma/assets.json` is cut from the library's frames of icons and logos, exported as SVG: `npm run system -- assets --sheet icons.svg --sheet logos.svg --at positions.json`, the positions being each component's place in its frame.
 
-For code: `svgOf(project, viewId, data?)` and `pngOf(picture, scale)` in [`tools/lib/systemSvg.ts`](../tools/lib/systemSvg.ts); `data` is what the view is drawn from, `dataFor`'s by default, so a pinned report is drawn as it was.
-
-### A report's post
-
-```bash
-npm run system -- post <project> <view> [--link <the page, opened on the phase>]
-```
-
-The text that takes a report to the team's chat beside its image, from the view and its plan alone ([`post.ts`](../src/core/system/post.ts)): the plan and phase in the report's status, the report's goal, the plan's next phase that is not done (named when the plan has names), and the link. A person reads it and posts it.
-
-```
-**The Shop's installation plan · phase 1: in review**
-Which services phase 1 builds, and which of them calls which.
-Next: phase 2a, Back it up, and bring it back.
-https://example.com/progress#installation-1
-```
+For code: `svgOf(project, viewId, data?)`, `pngOf(project, viewId, data?, scale?)` and `renderPng(picture, scale)` in [`tools/lib/systemSvg.ts`](../tools/lib/systemSvg.ts); `data` is what the view is drawn from, `dataFor`'s by default, so a pinned report is drawn as it was.
 
 ### Traps of the plugin interface, met building it
 

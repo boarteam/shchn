@@ -8,7 +8,6 @@
 //   npm run system -- scene <project> <view>        the scene as JSON: which component draws what
 //   npm run system -- draw <project> <view> ...     the scripts that draw it in Figma (see `draw --help`)
 //   npm run system -- svg <project> <view>          the same picture as one standalone SVG, or a PNG, with no Figma
-//   npm run system -- post <project> <view>         the text of the post that takes a report to the team's chat
 //   npm run system -- serve <project>               serve the views for the Figma plugin
 //   npm run system -- plugin                        build the Figma plugin into out/figma-plugin
 //   npm run system -- library                       the script that reads the library's index from the design file
@@ -22,14 +21,13 @@ import { parseArgs } from "node:util";
 import { backlogByKind, checkView, leftOut } from "../src/core/system/check";
 import { SystemModelError } from "../src/core/system/model";
 import { planStatus } from "../src/core/system/plan";
-import { postText } from "../src/core/system/post";
 import { stripOf } from "../src/core/system/scene";
 import { pinOf, selectView } from "../src/core/system/view";
 import { fail } from "./lib/cli";
 import { dataFor } from "./lib/systemPin";
 import { loadProject, viewOf } from "./lib/systemProject";
 
-const USAGE = "Usage: npm run system -- <check|extract|capture|pin|place|scene|draw|svg|post|serve|plugin|library|assets> [<project>] [...]";
+const USAGE = "Usage: npm run system -- <check|extract|capture|pin|place|scene|draw|svg|serve|plugin|library|assets> [<project>] [...]";
 
 const [command, ...rest] = process.argv.slice(2);
 
@@ -47,8 +45,6 @@ async function main(): Promise<void> {
       return (await import("./lib/systemPlace")).placeCommand(rest);
     case "plugin":
       return (await import("./lib/systemPlugin")).pluginCommand(rest);
-    case "post":
-      return post(rest);
     case "svg":
       return (await import("./lib/systemSvg")).svgCommand(rest);
     case "assets":
@@ -101,16 +97,6 @@ function check(args: string[]): void {
     if (result.errors.length > 0) failed = true;
   }
   if (failed) process.exit(1);
-}
-
-function post(args: string[]): void {
-  const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { link: { type: "string" } } });
-  const [root, id] = positionals;
-  if (!root || !id) fail("Usage: npm run system -- post <project> <view> [--link <the page, opened on the phase>]");
-  const project = loadProject(root);
-  const view = viewOf(project, id);
-  const data = dataFor(project, view);
-  process.stdout.write(postText(view, view.plan ? data.plans.get(view.plan.id) : undefined, values.link ? { link: values.link } : {}));
 }
 
 function isDone(status: string): boolean {

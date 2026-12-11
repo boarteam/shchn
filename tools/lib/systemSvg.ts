@@ -67,8 +67,13 @@ export async function svgOf(project: Project, viewId: string, data?: PictureData
   return { ...result, svg: result.svg.replace(FONTS, await fonts.fontFaces(result.glyphs)) };
 }
 
+/** The view's full picture as PNG: its SVG rendered by resvg. `data` as for `svgOf`; the same bytes every run. */
+export async function pngOf(project: Project, viewId: string, data?: PictureData, scale = 1): Promise<Buffer> {
+  return renderPng(await svgOf(project, viewId, data), scale);
+}
+
 /** A picture as PNG, by resvg, at `scale`, set in the same font subsets: the same bytes every run. */
-export async function pngOf(picture: Picture, scale = 1): Promise<Buffer> {
+export async function renderPng(picture: Picture, scale = 1): Promise<Buffer> {
   const { Resvg } = await import("@resvg/resvg-js");
   const fonts = await loadFonts();
   const dir = mkdtempSync(join(tmpdir(), "shchn-fonts-"));
@@ -101,7 +106,7 @@ export async function svgCommand(args: string[]): Promise<void> {
     process.stderr.write(`Wrote ${values.out} (${picture.width}×${picture.height}, ${picture.svg.length} characters)\n`);
   } else if (!values.png) process.stdout.write(picture.svg);
   if (values.png) {
-    writeFileSync(values.png, await pngOf(picture, Number(values.scale)));
+    writeFileSync(values.png, await renderPng(picture, Number(values.scale)));
     process.stderr.write(`Wrote ${values.png}\n`);
   }
 }
