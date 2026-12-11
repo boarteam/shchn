@@ -7,6 +7,7 @@
 //   npm run system -- place <project> <view>        the brief for placing its boxes; --write <file> writes the answer
 //   npm run system -- scene <project> <view>        the scene as JSON: which component draws what
 //   npm run system -- draw <project> <view> ...     the scripts that draw it in Figma (see `draw --help`)
+//   npm run system -- svg <project> <view>          the same picture as one standalone SVG, or a PNG, with no Figma
 //   npm run system -- serve <project>               serve the views for the Figma plugin
 //   npm run system -- plugin                        build the Figma plugin into out/figma-plugin
 //   npm run system -- library                       the script that reads the library's index from the design file
@@ -26,7 +27,7 @@ import { fail } from "./lib/cli";
 import { dataFor } from "./lib/systemPin";
 import { loadProject, viewOf } from "./lib/systemProject";
 
-const USAGE = "Usage: npm run system -- <check|extract|capture|pin|place|scene|draw|serve|plugin|library> [<project>] [...]";
+const USAGE = "Usage: npm run system -- <check|extract|capture|pin|place|scene|draw|svg|serve|plugin|library|assets> [<project>] [...]";
 
 const [command, ...rest] = process.argv.slice(2);
 
@@ -44,6 +45,10 @@ async function main(): Promise<void> {
       return (await import("./lib/systemPlace")).placeCommand(rest);
     case "plugin":
       return (await import("./lib/systemPlugin")).pluginCommand(rest);
+    case "svg":
+      return (await import("./lib/systemSvg")).svgCommand(rest);
+    case "assets":
+      return (await import("./lib/systemAssets")).assetsCommand(rest);
     case "library":
       process.stdout.write(readFileSync(new URL("./figma/libraryIndex.js", import.meta.url), "utf8"));
       return;

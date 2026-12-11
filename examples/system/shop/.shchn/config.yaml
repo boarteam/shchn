@@ -14,3 +14,4 @@ extract:
   plan:
     installation:
       file: docs/installation-plan.md
+      names: plan    # its own words may be shown: it names the page's plan, groups and phases

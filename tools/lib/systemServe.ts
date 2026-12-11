@@ -5,6 +5,7 @@ import { Scalar, parseDocument } from "yaml";
 import { type Measures, layoutScene } from "../../src/core/system/layout";
 import { systemScene } from "../../src/core/system/scene";
 import { dataFor } from "./systemPin";
+import { writeMeasures } from "./systemSvg";
 import { loadProject, viewOf } from "./systemProject";
 
 // The local server the Figma plugin (tools/figma/plugin) talks to. It holds
@@ -71,6 +72,7 @@ export async function handle(root: string, req: IncomingMessage, res: ServerResp
       if (req.method === "GET" && parts[2] === "measure") return send(res, 200, { mode: "measure", scene, library: library(), notes: scene.notes });
       if (req.method === "POST" && parts[2] === "draw") {
         const { measures, place, beside } = (await body(req)) as { measures: Measures; place?: string; beside?: string };
+        writeMeasures(project, view.id, measures);
         const placement = await layoutScene(scene, measures);
         const where = place === "replace" && view.drawn?.frame ? { replace: view.drawn.frame } : place === "beside" && (beside ?? view.drawn?.frame) ? { beside: beside ?? view.drawn?.frame } : {};
         return send(res, 200, { mode: "draw", scene, library: library(), placement, ...(view.drawn?.page ? { page: view.drawn.page } : {}), ...where });

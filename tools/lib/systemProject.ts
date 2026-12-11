@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
 import { type SystemModel, SystemModelError, loadModel } from "../../src/core/system/model";
-import { type PlanData, parsePlan } from "../../src/core/system/plan";
+import { type PlanData, parsePlan, parsePlanNames, withNames } from "../../src/core/system/plan";
 import { type View, parseView } from "../../src/core/system/view";
 
 // A project's pictures as files: its .shchn/config.yaml, the model's fragments in
@@ -86,11 +86,19 @@ export function readConfig(root: string): ProjectConfig {
   return configFrom(root, existsSync(file) ? readFileSync(file, "utf8") : undefined, file);
 }
 
+/** The plans of these files, each with its names file (plans/<id>.names.yaml) laid over it. */
 export function readPlans(files: Array<{ file: string; text: string }>): Map<string, PlanData> {
   const plans = new Map<string, PlanData>();
-  for (const { file, text } of files) {
+  const isNames = (file: string): boolean => /\.names\.ya?ml$/.test(file);
+  for (const { file, text } of files.filter((f) => !isNames(f.file))) {
     const plan = parsePlan(text, file);
     plans.set(plan.id, plan);
+  }
+  for (const { file, text } of files.filter((f) => isNames(f.file))) {
+    const id = file.replace(/^.*\//, "").replace(/\.names\.ya?ml$/, "");
+    const plan = plans.get(id);
+    if (!plan) throw new SystemModelError(`${file}: names for plan "${id}", and there is no plans/${id}.yaml`);
+    plans.set(id, withNames(plan, parsePlanNames(text, file), file));
   }
   return plans;
 }

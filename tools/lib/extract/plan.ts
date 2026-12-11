@@ -22,6 +22,11 @@ import { type PlanData, type PlanPhase, type PlanStatus, PLAN_STATUSES } from ".
 // own drafting, a row of sums) is noted and left out. Phases keep the status table's
 // order and are grouped by the number their id starts with. The sizes themselves are
 // never written: each phase's share of the sum is.
+//
+// With `names: plan` the plan's own words name it, for a page that lists it: the title
+// is its first heading (up to a dash), a group's name its heading "Phase 2 — Back it
+// up", a phase's name its status table's `Phase` cell. Without it no name is written:
+// a plan's words may be its own business, and a names file can name it instead.
 
 export interface PlanSettings {
   /** The status table's column of phase ids. */
@@ -32,6 +37,10 @@ export interface PlanSettings {
   size?: string;
   /** A status's mark in a status row's first cell. */
   marks?: Record<string, PlanStatus>;
+  /** `plan`: name the plan, its groups and phases in its own words. */
+  names?: "plan";
+  /** The status table's column of phase names. */
+  phase?: string;
 }
 
 export const DEFAULT_MARKS: Record<string, PlanStatus> = { "✅": "done", "🔍": "in review", "⏳": "in progress", "⬜": "not started" };
@@ -149,12 +158,43 @@ export function planFromMarkdown(markdown: string, id: string, settings: PlanSet
     status: p.status,
     share: Math.round(((sizes.get(p.id) as number) / sum) * 1e4) / 1e4,
   }));
+  if (settings.names === "plan") return { plan: named({ id, writer: "plan", read: [], phases }, markdown, statusTable, settings.phase ?? "Phase", notes), notes };
   return { plan: { id, writer: "plan", read: [], phases }, notes };
+}
+
+/** A name as the plan writes it, without its emphasis or its status marks. */
+const nameOf = (text: string): string =>
+  plain(text)
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2300}-\u{23FF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}]/gu, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+function named(plan: PlanData, markdown: string, statusTable: Table, phaseColumn: string, notes: string[]): PlanData {
+  const heading = /^#\s+(.+)$/m.exec(markdown)?.[1];
+  const title = heading ? nameOf(heading.split(/\s+[—–-]\s+/)[0] ?? heading) : undefined;
+  const groups: Record<string, string> = {};
+  for (const m of markdown.matchAll(/^#{2,3}\s+Phase\s+(\w+)\s+[—–-]\s+(.+)$/gm)) {
+    const name = nameOf(m[2] as string);
+    if (name) groups[m[1] as string] = name;
+  }
+  const idAt = column(statusTable, "#");
+  const nameAt = column(statusTable, phaseColumn);
+  if (nameAt < 0) notes.push(`the status table has no "${phaseColumn}" column: the phases are not named`);
+  const names = new Map<string, string>();
+  for (const row of statusTable.rows) if (nameAt >= 0) names.set(plain(row[idAt] ?? ""), nameOf(row[nameAt] ?? ""));
+  const used = new Set(plan.phases.map((p) => p.group));
+  const ownGroups = Object.fromEntries(Object.entries(groups).filter(([g]) => used.has(g)));
+  return {
+    ...plan,
+    ...(title ? { title } : {}),
+    ...(Object.keys(ownGroups).length > 0 ? { groups: ownGroups } : {}),
+    phases: plan.phases.map((p) => (names.get(p.id) ? { ...p, name: names.get(p.id) as string } : p)),
+  };
 }
 
 /** The plan's file as the extractor writes it, every run whole. */
 export function planYaml(plan: PlanData): string {
-  const doc = new Document({ writer: plan.writer, read: plan.read, plan: plan.id, phases: plan.phases });
+  const doc = new Document({ writer: plan.writer, read: plan.read, plan: plan.id, ...(plan.title ? { title: plan.title } : {}), ...(plan.groups ? { groups: plan.groups } : {}), phases: plan.phases });
   doc.commentBefore = [
     " Written by `npm run system -- extract` in shchn (its plan extractor) from the plan under `read`, at",
     " that commit. Do not edit it by hand: the next run writes it again. A share is a phase's part of the",

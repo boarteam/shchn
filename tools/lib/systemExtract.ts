@@ -35,6 +35,7 @@ import { SELF, type Source, lastChange, sourceAt } from "./systemSources";
 //         file: docs/installation-plan.md
 //         from: plans                   # optional: a repository local.yaml names; the project's own by default
 //         size: Days                    # optional: the size table's column (id: "#", part: Part, size: Size)
+//         names: plan                   # optional: name the plan, its groups and phases in its own words
 //
 // `npm run system -- capture <project> [<name>]...` reads what no file holds, by
 // running the commands config.yaml lists under `capture:`, and keeps each answer as
@@ -175,7 +176,8 @@ function knownIds(root: string): Set<string> {
 export function planSettings(config: ProjectConfig, id: string): { from: string; file: string; settings: PlanSettings } {
   const at = `${CONFIG}: extract.${PLAN}.${id}`;
   const s = settingsOf(config.extract[PLAN]?.[id], at);
-  only(s, at, ["file", "from", "id", "part", "size", "marks"]);
+  only(s, at, ["file", "from", "id", "part", "size", "marks", "names", "phase"]);
+  if (s.names !== undefined && s.names !== "plan") throw new SystemModelError(`${at}.names: expected plan, to name the plan in its own words; leave it out to write no names`);
   const from = s.from === undefined ? SELF : String(s.from);
   if (from !== SELF && !config.sources[from]) throw new SystemModelError(`${at}.from: "${from}" is not a source of .shchn/local.yaml (sources: ${Object.keys(config.sources).join(", ") || "none"})`);
   const file = path(s.file, `${at}.file (in config.yaml, or in local.yaml when its path must not be committed)`);

@@ -9,12 +9,15 @@ import { type SystemModel, SystemModelError, loadModel, mergeFragments, parseFra
 import { checkPlacement } from "../src/core/system/placement";
 import { type SystemScene, systemScene } from "../src/core/system/scene";
 import { type PlanData, barWidths, parsePlan, planStrip } from "../src/core/system/plan";
+import { FONTS, sceneSvg } from "../src/core/system/svg";
+import type { TextMeasure } from "../src/core/system/svgTheme";
 import { type View, parseView, selectView } from "../src/core/system/view";
 import { planFromMarkdown, planYaml, sizeOf } from "../tools/lib/extract/plan";
 import { evidenceExtraction, evidenceYaml, parseEvidence } from "../tools/lib/systemExtract";
 import { dataFor, pinDoneViews, pinView } from "../tools/lib/systemPin";
+import { pngOf, readMeasures, svgOf, writeMeasures } from "../tools/lib/systemSvg";
 import { placementBrief, placingRules, writePlacement } from "../tools/lib/systemPlace";
-import { loadProject } from "../tools/lib/systemProject";
+import { loadProject, readPlans } from "../tools/lib/systemProject";
 
 const SHOP = new URL("../examples/system/shop/.shchn/", import.meta.url).pathname;
 
@@ -655,5 +658,97 @@ relations:
     const x = placed.boxes.x as { y: number };
     expect(label?.y).toBeGreaterThanOrEqual(machine.y + machine.h);
     expect((label?.y ?? 0) + 18).toBeLessThanOrEqual(x.y);
+  });
+});
+
+describe("a picture drawn without Figma", () => {
+  const dirs: string[] = [];
+  afterEach(() => {
+    for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  });
+  /** A copy of the Shop with measures of its own, as a measure pass would keep them. */
+  async function measuredShop(): Promise<string> {
+    const root = mkdtempSync(join(tmpdir(), "shchn-svg-"));
+    dirs.push(root);
+    cpSync(join(SHOP, ".."), root, { recursive: true });
+    const project = loadProject(root);
+    const scene = systemScene(project.model, project.views.get("installation-1") as View, project.plans);
+    const m: Measures = { boxes: {}, containers: {}, labels: {}, frame: { planInset: 96 } };
+    for (const b of scene.boxes) {
+      if (b.container) m.containers[b.id] = { top: 60, left: 18, right: 18, bottom: 18, minWidth: 300, minHeight: 78 };
+      else m.boxes[b.id] = { w: 180, h: 59 };
+    }
+    for (const e of scene.edges) if (e.label) m.labels[e.id] = { w: 98, h: 18 };
+    writeMeasures(project, "installation-1", m);
+    return root;
+  }
+  const fake: TextMeasure = { width: (t, s) => [...t].length * s.size * 0.6, extents: (s) => ({ ascender: s.size, descender: -s.size * 0.25 }) };
+
+  it("draws the frame, the strip, every box and its text, with nothing loaded from outside", async () => {
+    const { model, report, plans } = shop();
+    const scene = systemScene(model, report, plans);
+    const m: Measures = { boxes: {}, containers: {}, labels: {}, frame: { planInset: 96 } };
+    for (const b of scene.boxes) {
+      if (b.container) m.containers[b.id] = { top: 60, left: 18, right: 18, bottom: 18, minWidth: 300, minHeight: 78 };
+      else m.boxes[b.id] = { w: 180, h: 59 };
+    }
+    for (const e of scene.edges) if (e.label) m.labels[e.id] = { w: 98, h: 18 };
+    const placement = await layoutScene(scene, m);
+    const { svg, width, glyphs } = sceneSvg(scene, placement, { assets: {}, measure: fake });
+    expect(width).toBe(placement.frame?.width);
+    expect(svg).toContain(FONTS);
+    for (const text of ["SHOP · INSTALLATION · PHASE 1", "THE INSTALLATION PLAN", "1 in review  ·  4 not started", "Gateway", "Stands in for", "LEGEND"]) expect(svg).toContain(text);
+    // Nothing but its namespace names an address
+    expect(svg.replace('xmlns="http://www.w3.org/2000/svg"', "")).not.toMatch(/https?:|href=/);
+    expect(glyphs.get("JetBrains Mono 500")?.has("G")).toBe(true);
+    expect(sceneSvg(scene, placement, { assets: {}, measure: fake }).svg).toBe(svg);
+  });
+
+  it("embeds its fonts as subsets, and gives the same bytes every time, as SVG and as PNG", async () => {
+    const root = await measuredShop();
+    const a = await svgOf(loadProject(root), "installation-1");
+    const b = await svgOf(loadProject(root), "installation-1");
+    expect(a.svg).toBe(b.svg);
+    expect(a.svg).not.toContain(FONTS);
+    expect(a.svg).toMatch(/@font-face\{font-family:"Inter";font-weight:600;src:url\(data:font\/woff2;base64,/);
+    const png = await pngOf(a);
+    expect(png.subarray(1, 4).toString()).toBe("PNG");
+    expect((await pngOf(b)).equals(png)).toBe(true);
+  }, 30_000);
+
+  it("needs the view measured, and says how", () => {
+    const root = mkdtempSync(join(tmpdir(), "shchn-svg-"));
+    dirs.push(root);
+    cpSync(join(SHOP, ".."), root, { recursive: true });
+    expect(error(() => readMeasures(loadProject(root), "installation-1"))).toMatch(/has not been measured: run the measure pass in Figma/);
+  });
+});
+
+describe("a plan's names", () => {
+  const SHOP_PLAN = new URL("../examples/system/shop/docs/installation-plan.md", import.meta.url).pathname;
+
+  it("are the plan's own words only when the project allows it", () => {
+    const md = readFileSync(SHOP_PLAN, "utf8");
+    const own = planFromMarkdown(md, "installation", { names: "plan" }).plan;
+    expect(own.title).toBe("The Shop's installation plan");
+    expect(own.groups).toEqual({ "1": "Build the kit", "2": "Back it up, and watch it", "3": "Stand the server up", "4": "Open the shop" });
+    expect(own.phases.find((p) => p.id === "2b")?.name).toBe("Watch it from outside");
+    const none = planFromMarkdown(md, "installation").plan;
+    expect(none.title).toBeUndefined();
+    expect(none.phases.some((p) => p.name)).toBe(false);
+  });
+
+  it("given by hand win over the plan's, and must name what the plan has", () => {
+    const plan = planFromMarkdown(readFileSync(SHOP_PLAN, "utf8"), "installation", { names: "plan" }).plan;
+    const plans = readPlans([
+      { file: "plans/installation.yaml", text: planYaml(plan) },
+      { file: "plans/installation.names.yaml", text: "title: Installation\ngroups: {\"2\": Backups}\nphases: {2a: Backups and restores}\n" },
+    ]);
+    const named = plans.get("installation");
+    expect(named?.title).toBe("Installation");
+    expect(named?.groups?.["2"]).toBe("Backups");
+    expect(named?.groups?.["1"]).toBe("Build the kit");
+    expect(named?.phases.find((p) => p.id === "2a")?.name).toBe("Backups and restores");
+    expect(error(() => readPlans([{ file: "plans/installation.yaml", text: planYaml(plan) }, { file: "plans/installation.names.yaml", text: "phases: {9z: Nothing}\n" }]))).toMatch(/has no phase "9z"/);
   });
 });

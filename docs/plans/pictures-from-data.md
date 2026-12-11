@@ -24,7 +24,7 @@ Decided before drafting (the user, 2026-12-11): **the model is not tied to any p
 | ⬜ | 6 | The next extractors, by the backlog | Not started, gated on 5 |
 | ✅ | 7 | A report's plan, drawn from the plan | **Done 2026-12-11**: the plan extractor and the Plan strip; the first real report redrawn with it beside its hand-drawn frame, the same bars to a pixel's rounding |
 | 🟢 | 8 | A report pinned: the state it was in, redrawn with today's renderer | **Built 2026-12-11**: `as_of` with each source's commit, extraction at those commits, the lock, evidence captured into files. Left: the first real report pins itself when its phase lands |
-| ⬜ | 9 | One scene, several outputs: an SVG, a teaser image, the post's text | Not started, proposed 2026-12-11 (the user's direction: everything a report is shown in built by script from the same source). The teaser card's layout waits on the user's pick of a sketch; the progress site's template and bundle are the sharing work's |
+| ⏳ | 9 | One scene, several outputs: an SVG, a teaser image, the post's text | **Started 2026-12-11**: the picture as one standalone SVG and PNG with no Figma, the same bytes every run, the first real report's matching its Figma frame; a plan's names. Left: the post's text, then the teaser card, whose layout waits on the user's pick of a sketch. The progress site's template and bundle are the sharing work's |
 
 **Sequencing.** The format comes first because every other phase reads it. The renderer comes before the extractors so that a picture can be reproduced from hand-written data before any of it is extracted: that proves the format holds everything a picture needs. Phases 2 and 4 are independent once 1 is done.
 
@@ -120,17 +120,18 @@ The user's, 2026-12-11: pictures must be redrawable with future layouts and even
 - [x] **Tested**, 2026-12-11, on the Shop in repositories of its own, its plan in another: a pinned report keeps its plan's statuses, its titles and its evidence after all three move; it falls back to its lock when the plan's repository is gone; the tests went red with the pin ignored
 - [ ] **The first real report pins itself** when its phase is merged: its status set to done, then `extract`
 
-## Phase 9 — One scene, several outputs: an SVG, a teaser image, the post's text ⬜
+## Phase 9 — One scene, several outputs: an SVG, a teaser image, the post's text ⏳
 
 The user's direction, 2026-12-11: everything a report is shown in (the Figma picture, the parts of the progress page, a teaser image for the team's chat) is built by script from the same source, with as little LLM as possible and the same bytes every time. One scene, several outputs; the pinned state holds for every one.
 
-- [ ] **The scene as one standalone SVG**, `src/core/system/svg.ts`: the same placement and the same tokens (the CSS mirror of the design system's variables) as the Figma picture, the plan strip included; fonts embedded as subsets of the glyphs used, logos inline, ids deterministic, nothing loaded from outside
-- [ ] **Sizes without Figma**: the measures a Figma pass took, kept per view beside it, so the SVG has Figma's geometry; text metrics from the embedded fonts for a view never measured
-- [ ] **The teaser card**, a card form of a view (at least 32 px type, a phase stepper in place of the strip, at most six boxes made by grouping parts, a group's state its weakest member's step, what the phase did not build left out and said in the text). Its layout waits on the user's pick of a sketch
-- [ ] **The teaser as PNG** from the card's SVG by a renderer that gives the same bytes every run (resvg), its fonts given as files: no browser, no Figma, no LLM
+- [x] **The scene as one standalone SVG**, `src/core/system/svg.ts`, 2026-12-11: the same placement, tokens (`svgTheme.ts`, the Light mode of the library's Color collection) and component insides as the Figma picture, the plan strip and the legend included; text measured by HarfBuzz with the same fonts; fonts embedded as WOFF2 subsets, icons and logos inline (`tools/figma/assets.json`, cut from the library's exported frames), nothing loaded from outside. `npm run system -- svg`. The first real report's SVG is 1485×1406 like its Figma frame, and drawn by resvg it is the Figma frame to a pixel or two
+- [x] **Sizes from Figma, kept with the view**, 2026-12-11: the measure pass writes `measures/<view>.json` (the plugin's draw and `draw --measures`); the SVG refuses a view never measured. Text metrics for a view never measured are not built
+- [x] **The same bytes every run**, 2026-12-11: the SVG and its PNG (resvg, the same font subsets) built twice and compared, in the tests and on the first real report
+- [ ] **The teaser card**, a card form of a view (at least 36 px type on a 1200 px canvas: on a phone the image is about a quarter of its size, a phase stepper in place of the strip, at most six boxes made by grouping parts, a group's state its weakest member's step, what the phase did not build left out and said in the text). Its layout waits on the user's pick of a sketch
+- [ ] **The teaser as PNG** from the card's SVG by a renderer that gives the same bytes every run (resvg), its fonts given as files: no browser, no Figma, no LLM. The renderer is built (`pngOf`); the card is not
 - [ ] **The post's text** from the view: its goal, its status and the plan's next phase, with the link to the page opened on the phase
-- [ ] **Names in a plan file** for the page: the plan's title, its groups' names and each phase's name, read from the plan when the project allows it, or from a hand names file that wins
-- [ ] **The interface with the progress site**, agreed with the session that builds it: it calls these functions with what `dataFor` returns; one writer per file
+- [x] **Names in a plan file** for the page, 2026-12-11: the plan's title, its groups' names and each phase's name, all optional; read from the plan's own words only with `names: plan`; a hand file, `plans/<id>.names.yaml`, wins, and names nothing the plan lacks
+- [ ] ⏳ **The interface with the progress site**, agreed with the session that builds it, 2026-12-11: `sceneSvg` (pure), `svgOf` and `teaserOf` with what `dataFor` returns; fonts embedded as subsets; names written here; one writer per file. Left: who writes the post's text
 
 ## Decisions this forces
 

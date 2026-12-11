@@ -1,0 +1,371 @@
+import type { Placement, Point, Rect } from "./layout";
+import type { PlanStrip } from "./plan";
+import type { LegendRow, SceneBox, SceneEdge, SceneTag, SystemScene } from "./scene";
+import { type ColorToken, TEXT, type TextMeasure, type TextStyle, color } from "./svgTheme";
+
+// A scene and its placement as one standalone SVG: the same picture the Figma runtime
+// builds from the library (tools/figma/systemRuntime.js), drawn by script with no Figma,
+// for pages and images built from the same data. Every size and gap is the library
+// component's own (read from it on 2026-12-11); the boxes are where the placement puts
+// them, at the sizes Figma measured; text is measured with the same fonts.
+//
+// It draws, like the Report frame: the eyebrow, the plan strip, the title and the
+// summary; the picture; the legend in its band; the source in the footer. Nothing is
+// loaded from outside the file: the icons and logos are inline, and the fonts are
+// embedded by whoever calls it (the placeholder FONTS is replaced by their @font-face
+// rules). The same input gives the same text.
+
+export interface SvgAsset {
+  w: number;
+  h: number;
+  svg: string;
+}
+
+export interface SvgOptions {
+  /** The library's icons and logos, by component name: "Icon/Service", "Logo/NGINX". */
+  assets: Record<string, SvgAsset>;
+  measure: TextMeasure;
+}
+
+export interface SvgResult {
+  svg: string;
+  width: number;
+  height: number;
+  /** Every character drawn, by font ("Inter 600"): what an embedded font must hold. */
+  glyphs: Map<string, Set<string>>;
+}
+
+/** Where the embedded fonts' @font-face rules go. */
+export const FONTS = "/*shchn:fonts*/";
+
+const MARGIN = 48;
+const GAP = { header: 8, section: 24, body: 48 };
+const TEXT_WIDTH = 960;
+const BULLET_INDENT = 24;
+
+const num = (v: number): string => String(Math.round(v * 100) / 100);
+const esc = (s: string): string => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+class Canvas {
+  readonly parts: string[] = [];
+  readonly glyphs = new Map<string, Set<string>>();
+  constructor(private readonly o: SvgOptions) {}
+
+  width(text: string, style: TextStyle): number {
+    return this.o.measure.width(style.upper ? text.toUpperCase() : text, style);
+  }
+
+  /** Text whose line box starts at `top`; its baseline where Figma puts it, the font's extents centred in the line. */
+  text(text: string, x: number, top: number, style: TextStyle, fill: string, anchor: "start" | "middle" | "end" = "start"): void {
+    const shown = style.upper ? text.toUpperCase() : text;
+    const { ascender, descender } = this.o.measure.extents(style);
+    const baseline = top + (style.lineHeight - (ascender - descender)) / 2 + ascender;
+    const key = `${style.family} ${style.weight}`;
+    const set = this.glyphs.get(key) ?? new Set<string>();
+    for (const ch of shown) set.add(ch);
+    this.glyphs.set(key, set);
+    const spacing = style.letterSpacing ? ` letter-spacing="${num(style.letterSpacing)}"` : "";
+    const a = anchor === "start" ? "" : ` text-anchor="${anchor}"`;
+    this.parts.push(
+      `<text xml:space="preserve" x="${num(x)}" y="${num(baseline)}" font-family="${style.family}" font-weight="${style.weight}" font-size="${style.size}"${spacing}${a} fill="${fill}">${esc(shown)}</text>`,
+    );
+  }
+
+  /** A rectangle whose stroke lies inside it, as Figma's inside strokes do. */
+  rect(r: Rect, o: { fill?: string; stroke?: string; strokeWidth?: number; radius?: number; dash?: number[] }): void {
+    const sw = o.stroke ? (o.strokeWidth ?? 1) : 0;
+    const inset = sw / 2;
+    const attrs = [
+      `x="${num(r.x + inset)}" y="${num(r.y + inset)}" width="${num(r.w - sw)}" height="${num(r.h - sw)}"`,
+      o.radius ? `rx="${num(Math.max(0, o.radius - inset))}"` : "",
+      `fill="${o.fill ?? "none"}"`,
+      o.stroke ? `stroke="${o.stroke}" stroke-width="${num(sw)}"` : "",
+      o.dash?.length ? `stroke-dasharray="${o.dash.map(num).join(" ")}"` : "",
+    ];
+    this.parts.push(`<rect ${attrs.filter(Boolean).join(" ")}/>`);
+  }
+
+  line(points: Point[], o: { stroke: string; width: number; dash?: number[] }): void {
+    const d = points.map((p, i) => `${i === 0 ? "M" : "L"}${num(p.x)} ${num(p.y)}`).join("");
+    this.parts.push(`<path d="${d}" fill="none" stroke="${o.stroke}" stroke-width="${num(o.width)}" stroke-linejoin="round"${o.dash?.length ? ` stroke-dasharray="${o.dash.map(num).join(" ")}"` : ""}/>`);
+  }
+
+  asset(name: string, x: number, y: number, size: number): void {
+    const a = this.o.assets[name];
+    if (!a) return;
+    const scale = size / a.w;
+    // As Figma exports them: nothing is filled unless it says so
+    this.parts.push(`<g transform="translate(${num(x)} ${num(y)})${scale === 1 ? "" : ` scale(${num(scale)})`}" fill="none">${a.svg}</g>`);
+  }
+}
+
+// ---------- the parts ----------
+
+const TAG: Record<SceneTag["step"], { fill: ColorToken; stroke?: ColorToken; text: ColorToken }> = {
+  Proved: { fill: "infra/chip/bg", text: "text/secondary" },
+  "Not yet": { fill: "state/not-yet/bg", stroke: "state/not-yet/border", text: "text/primary" },
+  Real: { fill: "state/real/bg", stroke: "state/real/border", text: "text/primary" },
+};
+
+function tagWidth(c: Canvas, label: string): number {
+  return 12 + c.width(label, TEXT.tag);
+}
+
+/** A Tag: 18 high, 6 either side of its text. Returns its width. */
+function tag(c: Canvas, t: SceneTag, x: number, y: number): number {
+  const style = TAG[t.step];
+  const w = tagWidth(c, t.label);
+  c.rect({ x, y, w, h: 18 }, { fill: color(style.fill), ...(style.stroke ? { stroke: color(style.stroke), strokeWidth: 1 } : {}), radius: 4 });
+  c.text(t.label, x + 6, y + 2, TEXT.tag, color(style.text));
+  return w;
+}
+
+const STORE_ICON: Record<string, string> = { Database: "Icon/Database", Volume: "Icon/Volume", Archive: "Icon/Archive", Folder: "Icon/Folder", "Remote copy": "Icon/Remote" };
+const EXTERNAL_ICON: Record<string, string> = { Live: "Icon/External", Emulated: "Icon/Emulated", Development: "Icon/External" };
+const EXTERNAL_KIND: Record<string, string> = { Live: "External", Emulated: "Emulated", Development: "Development" };
+const STATE_ICON: Record<string, string> = { "One-shot": "Icon/Once", Off: "Icon/Off" };
+
+/** A Service, Store or External system: the header (icon, name, its kind or state), its Tags, its logo. */
+function card(c: Canvas, b: SceneBox, r: Rect): void {
+  const kind = b.variant.Kind ?? "";
+  const state = b.variant.State ?? "";
+  const off = b.component === "Service" && state === "Off";
+  const external = b.component === "External system";
+  const fill = off ? undefined : external && kind !== "Emulated" ? color("infra/external/bg") : color("infra/card/bg");
+  const stroke = external ? color("infra/external/border") : color("infra/card/border");
+  const dashed = off || (external && kind === "Emulated");
+  c.rect(r, { ...(fill ? { fill } : {}), stroke, strokeWidth: 1.5, radius: 8, ...(dashed ? { dash: [4, 3] } : {}) });
+
+  const icon = b.component === "Service" ? "Icon/Service" : b.component === "Store" ? (STORE_ICON[kind] ?? "Icon/Database") : (EXTERNAL_ICON[kind] ?? "Icon/External");
+  c.asset(icon, r.x + 14, r.y + 10, 16);
+  const name = b.text.Name ?? b.id;
+  c.text(name, r.x + 36, r.y + 10, TEXT.boxName, color(off ? "text/secondary" : "text/primary"));
+  let x = r.x + 36 + c.width(name, TEXT.boxName) + 6;
+  if (b.component === "Service") {
+    const stateIcon = STATE_ICON[state];
+    if (stateIcon) {
+      c.asset(stateIcon, x, r.y + 12, 12);
+      c.text(state, x + 16, r.y + 12, TEXT.label, color("infra/fg"));
+    }
+  } else {
+    c.text(external ? (EXTERNAL_KIND[kind] ?? kind) : kind, x, r.y + 12, TEXT.label, color("infra/fg"));
+  }
+  if (b.flags["Show badges"]) {
+    x = r.x + 14;
+    for (const t of b.tags) x += tag(c, t, x, r.y + 32) + 4;
+  }
+  if (b.logo && b.flags["Show logo"]) c.asset(b.logo, r.x + r.w - 28, r.y + 8, 16);
+}
+
+const BADGE: Record<string, { icon: string; fill?: ColorToken; text: ColorToken; dashed: boolean }> = {
+  Rehearsal: { icon: "Icon/Rehearsal", text: "env/outline", dashed: true },
+  Temporary: { icon: "Icon/Temporary", text: "env/outline", dashed: true },
+  Production: { icon: "Icon/Production", fill: "env/production/bg", text: "env/production/fg", dashed: false },
+  Development: { icon: "Icon/Development", fill: "env/development/bg", text: "env/development/fg", dashed: false },
+};
+
+function host(c: Canvas, b: SceneBox, r: Rect): void {
+  c.rect(r, { fill: color("infra/host/bg"), stroke: color("infra/host/border"), strokeWidth: 1.5, radius: 12 });
+  c.asset("Icon/Host", r.x + 18, r.y + 15, 16);
+  const name = b.text.Name ?? b.id;
+  c.text(name, r.x + 42, r.y + 15, TEXT.hostName, color("text/primary"));
+  const kind = b.variant.Kind ?? "Development";
+  const badge = BADGE[kind] ?? (BADGE.Development as (typeof BADGE)[string]);
+  const bx = r.x + 42 + c.width(name, TEXT.hostName) + 8;
+  const bw = 8 + 12 + 4 + c.width(kind, TEXT.label) + 8;
+  c.rect({ x: bx, y: r.y + 14, w: bw, h: 18 }, { ...(badge.fill ? { fill: color(badge.fill) } : {}), ...(badge.dashed ? { stroke: color("env/outline"), strokeWidth: 1, dash: [3, 2] } : {}), radius: 9 });
+  c.asset(badge.icon, bx + 8, r.y + 17, 12);
+  c.text(kind, bx + 24, r.y + 17, TEXT.label, color(badge.text));
+  if (b.flags["Show detail"] && b.text.Detail) c.text(b.text.Detail, r.x + 18, r.y + 34, TEXT.detail, color("text/secondary"));
+  if (b.logo && b.flags["Show logo"]) c.asset(b.logo, r.x + r.w - 32, r.y + 12, 16);
+}
+
+const ZONE_ICON: Record<string, string> = { Network: "Icon/Network", Internet: "Icon/Internet", Owner: "Icon/Owner", Site: "Icon/Site", Engine: "Logo/Docker" };
+
+function zone(c: Canvas, b: SceneBox, r: Rect): void {
+  const kind = b.variant.Kind ?? "Network";
+  c.rect(r, { stroke: color("infra/zone/border"), strokeWidth: 1.5, radius: 12, ...(kind === "Engine" ? {} : { dash: [6, 4] }) });
+  c.asset(ZONE_ICON[kind] ?? "Icon/Network", r.x + 18, r.y + 10, 16);
+  c.text(kind, r.x + 40, r.y + 12, TEXT.label, color("infra/zone/fg"));
+  c.text(b.text.Name ?? b.id, r.x + 40 + c.width(kind, TEXT.label) + 6, r.y + 11, TEXT.zoneName, color("text/secondary"));
+}
+
+/** A line along its route, an equilateral arrowhead at its end when it has one, as Figma's cap draws it at 1.5 px. */
+function edge(c: Canvas, e: { kind: SceneEdge["kind"]; planned: boolean; arrow: boolean }, points: Point[]): void {
+  const stroke = e.kind === "Call" ? color("edge/strong") : color("edge/default");
+  const dash = e.kind === "Stands in for" ? [2, 3] : e.planned ? [4, 4] : undefined;
+  const pts = points.map((p) => ({ ...p }));
+  if (e.arrow && pts.length >= 2) {
+    const tip = pts[pts.length - 1] as Point;
+    const from = pts[pts.length - 2] as Point;
+    const len = Math.hypot(tip.x - from.x, tip.y - from.y) || 1;
+    const ux = (tip.x - from.x) / len;
+    const uy = (tip.y - from.y) / len;
+    pts[pts.length - 1] = { x: tip.x - ux * 6.75, y: tip.y - uy * 6.75 };
+    c.line(pts, { stroke, width: 1.5, ...(dash ? { dash } : {}) });
+    const base = { x: tip.x - ux * 7.5, y: tip.y - uy * 7.5 };
+    const half = 4.33;
+    const corner = (s: number): string => `${num(base.x - uy * half * s)} ${num(base.y + ux * half * s)}`;
+    c.parts.push(`<path d="M${num(tip.x)} ${num(tip.y)}L${corner(1)}L${corner(-1)}Z" fill="${stroke}"/>`);
+    return;
+  }
+  c.line(pts, { stroke, width: 1.5, ...(dash ? { dash } : {}) });
+}
+
+// ---------- the frame ----------
+
+/** Words broken into lines no wider than `width`, as Figma breaks a fixed-width text. */
+function wrap(c: Canvas, text: string, style: TextStyle, width: number): string[] {
+  const lines: string[] = [];
+  for (const paragraph of text.split("\n")) {
+    let line = "";
+    for (const word of paragraph.split(" ")) {
+      const next = line ? `${line} ${word}` : word;
+      if (line && c.width(next, style) > width) {
+        lines.push(line);
+        line = word;
+      } else line = next;
+    }
+    lines.push(line);
+  }
+  return lines;
+}
+
+const BAR: Record<string, { fill: ColorToken; stroke?: ColorToken }> = {
+  Done: { fill: "plan/done" },
+  "In review": { fill: "plan/in-review" },
+  "In progress": { fill: "plan/in-progress/bg", stroke: "plan/in-progress/border" },
+  "Not started": { fill: "plan/not-started/bg", stroke: "plan/not-started/border" },
+};
+
+/** The Plan strip at `y`, `width` wide: 130 high. */
+function strip(c: Canvas, p: PlanStrip, bars: number[], x: number, y: number, width: number): number {
+  c.text(p.title, x, y + 10, TEXT.label, color("text/secondary"));
+  c.text(p.count, x + width, y + 8, TEXT.count, color("text/secondary"), "end");
+  const steps = y + 32;
+  let bx = x;
+  p.steps.forEach((s, i) => {
+    if (i > 0) bx += p.steps[i - 1]?.group === s.group ? 2 : 12;
+    const w = bars[i] ?? 0;
+    const style = BAR[s.status] ?? (BAR["Not started"] as (typeof BAR)[string]);
+    const r = { x: bx, y: steps + 20, w, h: 14 };
+    if (s.current) c.rect(r, { fill: color(style.fill), stroke: color("plan/current/border"), strokeWidth: 2, radius: 4 });
+    else c.rect(r, { fill: color(style.fill), ...(style.stroke ? { stroke: color(style.stroke), strokeWidth: 1 } : {}), radius: 4 });
+    c.text(s.label, bx + w / 2, steps + 40, TEXT.tag, color(s.current ? "text/primary" : "text/secondary"), "middle");
+    if (s.current) c.text(p.marker ?? "This report", bx, steps, TEXT.small, color("text/primary"));
+    bx += w;
+  });
+  let kx = x;
+  const ky = y + 100;
+  for (const status of p.key) {
+    const style = BAR[status] ?? (BAR["Not started"] as (typeof BAR)[string]);
+    c.rect({ x: kx, y: ky + 3, w: 16, h: 8 }, { fill: color(style.fill), ...(style.stroke ? { stroke: color(style.stroke), strokeWidth: 1 } : {}), radius: 4 });
+    c.text(status, kx + 22, ky, TEXT.small, color("text/secondary"));
+    kx += 22 + c.width(status, TEXT.small) + 12;
+  }
+  c.text(p.note, kx - 12 + 16, ky, TEXT.small, color("text/secondary"));
+  return 130;
+}
+
+function legendSize(c: Canvas, rows: LegendRow[], heading: string): { w: number; h: number } {
+  const widths = rows.map((r) => (r.tag ? tagWidth(c, r.tag.label) : 96) + 8 + c.width(r.meaning, TEXT.small));
+  const heights = rows.map((r) => (r.tag ? 18 : 16));
+  return {
+    w: 34 + Math.max(c.width(heading, TEXT.label), ...widths),
+    h: 13 + 12 + 8 + heights.reduce((s, h) => s + h, 0) + 8 * (rows.length - 1) + 13,
+  };
+}
+
+function legend(c: Canvas, scene: SystemScene, x: number, y: number): number {
+  const { rows, heading } = scene.legend;
+  const size = legendSize(c, rows, heading);
+  c.rect({ x, y, ...size }, { fill: color("infra/card/bg"), stroke: color("border/default"), strokeWidth: 1, radius: 8 });
+  c.text(heading, x + 17, y + 13, TEXT.label, color("infra/fg"));
+  let ry = y + 13 + 12 + 8;
+  for (const row of rows) {
+    const h = row.tag ? 18 : 16;
+    let sample = 96;
+    if (row.tag) sample = tag(c, row.tag, x + 17, ry);
+    else if (row.edge) edge(c, { kind: row.edge, planned: row.planned ?? false, arrow: row.edge === "Call" }, [{ x: x + 17, y: ry + 8 }, { x: x + 17 + 96, y: ry + 8 }]);
+    c.text(row.meaning, x + 17 + sample + 8, ry + (h - 14) / 2, TEXT.small, color("text/secondary"));
+    ry += h + 8;
+  }
+  return size.h;
+}
+
+export function sceneSvg(scene: SystemScene, placement: Placement, o: SvgOptions): SvgResult {
+  const c = new Canvas(o);
+  const width = placement.frame?.width ?? Math.max(1440, placement.width + 2 * MARGIN);
+  const inner = width - 2 * MARGIN;
+  const x = MARGIN;
+  let y = MARGIN;
+
+  // The heading: eyebrow, plan, title, summary
+  c.text(scene.frame.text.Eyebrow ?? "", x, y, TEXT.label, color("infra/fg"));
+  y += 12 + GAP.header;
+  if (scene.plan && placement.frame?.plan) y += strip(c, scene.plan, placement.frame.plan.bars, x, y, placement.frame.plan.width) + GAP.header;
+  for (const line of wrap(c, scene.frame.text.Title ?? "", TEXT.title, TEXT_WIDTH)) {
+    c.text(line, x, y, TEXT.title, color("text/primary"));
+    y += TEXT.title.lineHeight;
+  }
+  const summary = scene.frame.flags["Show summary"] ? (scene.frame.text.Summary ?? "") : "";
+  if (summary) {
+    y += GAP.header;
+    for (const item of summary.split("\n")) {
+      c.text("•", x + 8, y, TEXT.summary, color("text/primary"));
+      for (const line of wrap(c, item, TEXT.summary, TEXT_WIDTH - BULLET_INDENT)) {
+        c.text(line, x + BULLET_INDENT, y, TEXT.summary, color("text/primary"));
+        y += TEXT.summary.lineHeight;
+      }
+    }
+  }
+  y += GAP.section;
+
+  // The picture: containers, then lines, then boxes on top, then the lines' labels
+  const top = y;
+  const at = (r: Rect): Rect => ({ x: r.x + x, y: r.y + top, w: r.w, h: r.h });
+  const placed = (id: string): Rect | undefined => (placement.boxes[id] ? at(placement.boxes[id] as Rect) : undefined);
+  for (const b of scene.boxes.filter((b) => b.container)) {
+    const r = placed(b.id);
+    if (!r) continue;
+    if (b.component === "Host") host(c, b, r);
+    else if (b.component === "Zone") zone(c, b, r);
+    else card(c, b, r);
+  }
+  for (const e of scene.edges) {
+    const route = placement.edges[e.id];
+    if (route && route.points.length >= 2) edge(c, e, route.points.map((p) => ({ x: p.x + x, y: p.y + top })));
+  }
+  for (const b of scene.boxes.filter((b) => !b.container)) {
+    const r = placed(b.id);
+    if (r) card(c, b, r);
+  }
+  for (const e of scene.edges) {
+    const label = placement.edges[e.id]?.label;
+    if (e.label && label) tag(c, { label: e.label, step: "Proved" }, label.x + x, label.y + top);
+  }
+  y = top + placement.height;
+
+  // The legend, in its band under a rule
+  if (scene.legend.rows.length > 0) {
+    y += GAP.body;
+    c.parts.push(`<rect x="${x}" y="${num(y)}" width="${num(inner)}" height="1" fill="${color("border/default")}"/>`);
+    y += 1 + 24 + legend(c, scene, x, y + 25);
+  }
+
+  // The footer: the source, under a rule
+  y += GAP.section;
+  c.parts.push(`<rect x="${x}" y="${num(y)}" width="${num(inner)}" height="1" fill="${color("border/default")}"/>`);
+  if (scene.frame.text.Source) c.text(scene.frame.text.Source, x, y + 17, TEXT.small, color("text/secondary"));
+  const height = Math.ceil(y + 31 + MARGIN);
+
+  const svg = [
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${num(width)}" height="${height}" viewBox="0 0 ${num(width)} ${height}">`,
+    `<title>${esc(scene.frame.text.Title ?? scene.name)}</title>`,
+    `<style>${FONTS}</style>`,
+    `<rect width="${num(width)}" height="${height}" fill="${color("surface/canvas")}"/>`,
+    ...c.parts,
+    "</svg>",
+  ].join("\n");
+  return { svg: `${svg}\n`, width, height, glyphs: c.glyphs };
+}

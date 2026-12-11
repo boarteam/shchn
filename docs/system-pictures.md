@@ -30,6 +30,8 @@ A project keeps its pictures beside its code, in `.shchn/`:
     installation-1.yaml   one picture
   locks/
     installation-1.yaml   what a pinned picture was drawn from, for when its sources cannot be read
+  measures/
+    installation-1.json   the sizes Figma measured, kept by the measure pass: what the SVG is laid out from
 ```
 
 **`local.yaml`** is this machine's and stays out of git: `sources:` names the repositories outside the project by a name the committed files use (`plans: /home/me/projects/handbook`), and its `extract:` is laid over `config.yaml`'s, key by key, for a setting that must not be committed, such as the path of a plan in a private repository.
@@ -109,6 +111,8 @@ The brief is what Claude reads to place the boxes; the rules are read from the d
 ### A report's plan
 
 A report names its plan (`plan:`), and the Report frame shows the plan as a strip across its header, the **Plan strip**: a bar per phase, in the plan's order, grouped by the phase's number, each as long as its **share of the work** and coloured by its status (Done, In review, In progress, Not started). The report's own phase is marked (Current), **in the report's own status**, which knows first: a phase whose work waits for review is "in review" on its report while the plan still says in progress. Above the bars, the title the view gives and a count ("1 in review · 4 not started"); under them, a key of the statuses drawn and a note, by default "A bar's length is its share of the work; there are no dates".
+
+**Names**, for a page that lists the plan: its `title`, a name per group and per phase, all optional. The extractor writes them only when the project allows the plan's own words to be shown (`names: plan`: the first heading up to a dash, each "Phase 2 — …" heading, each status row's `Phase` cell, without their status marks). A hand file beside the plan, `plans/<id>.names.yaml` (`title`, `groups: {"2": Backups}`, `phases: {2a: …}`), wins over them, and names nothing the plan does not have.
 
 The plan comes from the **plan extractor**, which reads a plan written in Markdown and writes `plans/<id>.yaml`: each phase's id, group, status and share. **A plan's sizes are never written**, only shares, which add up to 1: sizes may be estimates no one has agreed to, and a picture shows proportions. The bars' widths are worked out in the layout ([`plan.ts`](../src/core/system/plan.ts)): the strip's width less 12 px between groups and 2 px between the bars of a group, shared in proportion; no bar under 26 px, those fixed at it and the rest shared again; rounded on the running total, so the bars end exactly at the strip's edge. The strip's width is the Report frame's, less an inset the measure pass reads from the library.
 
@@ -221,6 +225,20 @@ npm run system -- draw <project> <view> --measures result.json [--replace [<id>]
 
 `--beside` puts the picture 160 px to the right of another frame, at its top, every time it is drawn; with `--replace` too, it takes the place of an earlier picture of its own there, so a redraw beside a reference picture (the hand-drawn one it is compared with) never touches the reference. `npm run system -- scene <project> <view>` prints the scene alone, the way to check the mapping without Figma. `npm run system -- library` prints the script that reads the library's index.
 
+### Without Figma: SVG and PNG
+
+```bash
+npm run system -- svg <project> <view> --out picture.svg [--png picture.png --scale 2]
+```
+
+The same scene and placement as one standalone SVG ([`svg.ts`](../src/core/system/svg.ts)), for a page or an image built from the same data, with no Figma and no LLM. The boxes are where the placement puts them, **at the sizes Figma measured**: the measure pass keeps them with the view, `measures/<view>.json` (the plugin's draw and `draw --measures` both write it), and the SVG refuses a view never measured, or one that gained a box since. Inside each box everything is the library component's own: its paddings, gaps, colours (the Light mode of the Color collection, mirrored in [`svgTheme.ts`](../src/core/system/svgTheme.ts)), text styles, icons and logos. The text is measured by HarfBuzz with Inter and JetBrains Mono (the `@fontsource` files, OFL) and set where Figma sets it.
+
+**Nothing is loaded from outside the file**, so it shows the same in an `<img>`, a `blob:` URL or a viewer: the icons and logos are inline, from [`tools/figma/assets.json`](../tools/figma/assets.json), and the fonts are embedded as WOFF2 subsets of the glyphs drawn. The PNG is the same SVG rendered by resvg with the same subsets, at any scale. **The same input gives the same bytes**, SVG and PNG alike.
+
+`tools/figma/assets.json` is cut from the library's frames of icons and logos, exported as SVG: `npm run system -- assets --sheet icons.svg --sheet logos.svg --at positions.json`, the positions being each component's place in its frame.
+
+For code: `svgOf(project, viewId, data?)` and `pngOf(picture, scale)` in [`tools/lib/systemSvg.ts`](../tools/lib/systemSvg.ts); `data` is what the view is drawn from, `dataFor`'s by default, so a pinned report is drawn as it was.
+
 ### Traps of the plugin interface, met building it
 
 - **A slot given one child is drawn at its empty size**, though the API reports the right one: a box with one Tag showed two letters of it. The runtime turns `Show badges` off and on, which lays the slot out again.
@@ -234,5 +252,6 @@ npm run system -- draw <project> <view> --measures result.json [--replace [<id>]
 ## Not built yet
 
 - Evidence from a rehearsal: states and calls read from a run, not given by hand ([the plan, phase 5](plans/pictures-from-data.md)). A captured command's answer is the first form of it.
-- The web viewer drawing these scenes: the scene names components the way Figma does, so React components with the same names can draw it.
+- The web viewer drawing these scenes interactively; the SVG above is the static form.
+- Sizes for a view never measured in Figma: today the SVG needs the measure pass once.
 - Process and Actor, and the other edge kinds, which the design system has not drawn yet.

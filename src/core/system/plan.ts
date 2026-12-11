@@ -17,6 +17,15 @@ import { SystemModelError } from "./model";
 // gets: a plan's own sizes (days, points) are never written here. The shares add up
 // to 1.
 //
+// Names are optional, for a page that lists the plan: the plan's `title`, a name per
+// group (`groups: { "1": Build the kit }`) and per phase (`name`). The extractor writes
+// them only where the project allows the plan's own words to be shown; a hand file
+// beside it, plans/<id>.names.yaml, gives them otherwise, and wins:
+//
+//   title: The Shop's installation
+//   groups: { "2": Back it up, and watch it }
+//   phases: { 2a: Backups and restores }
+//
 // On a report's picture the plan is a strip across the header (the Plan strip): a
 // bar per phase, as long as its share, coloured by its status; the report's own phase
 // is marked, in the report's own status, which may say more than the plan does yet.
@@ -37,13 +46,24 @@ export interface PlanPhase {
   group: string;
   status: PlanStatus;
   share: number;
+  name?: string;
 }
 
 export interface PlanData {
   id: string;
   writer: string;
   read: Array<{ from?: string; commit?: string; file?: string }>;
+  title?: string;
+  /** A group's name, by the group's id. */
+  groups?: Record<string, string>;
   phases: PlanPhase[];
+}
+
+/** A plan's names given by hand, laid over the plan's own. */
+export interface PlanNames {
+  title?: string;
+  groups: Record<string, string>;
+  phases: Record<string, string>;
 }
 
 type Dict = Record<string, unknown>;
@@ -70,22 +90,69 @@ export function parsePlan(source: string, file: string): PlanData {
   } catch (error) {
     throw new SystemModelError(`${file}: not valid YAML: ${error instanceof Error ? error.message : String(error)}`);
   }
-  const d = dict(raw, file, ["writer", "read", "plan", "phases"]);
+  const d = dict(raw, file, ["writer", "read", "plan", "title", "groups", "phases"]);
   if (typeof d.plan !== "string" || d.plan.trim() === "") throw new SystemModelError(`${file}: plan: expected the plan's id`);
   if (!Array.isArray(d.phases) || d.phases.length === 0) throw new SystemModelError(`${file}: phases: expected a list of phases`);
   const read = Array.isArray(d.read) ? d.read.map((r, i) => (typeof r === "string" ? { file: r } : (dict(r, `${file}: read[${i}]`, ["from", "commit", "file"]) as PlanData["read"][number]))) : [];
   const ids = new Set<string>();
   const phases = d.phases.map((p, i): PlanPhase => {
     const at = `${file}: phases[${i}]`;
-    const pd = dict(p, at, ["id", "group", "status", "share"]);
+    const pd = dict(p, at, ["id", "group", "status", "share", "name"]);
     const id = String(pd.id ?? "");
     if (id === "") throw new SystemModelError(`${at}.id: expected the phase's id`);
     if (ids.has(id)) throw new SystemModelError(`${at}.id: "${id}" is listed twice`);
     ids.add(id);
     if (typeof pd.share !== "number" || !(pd.share > 0)) throw new SystemModelError(`${at}.share: expected the phase's share of the plan, a number above 0`);
-    return { id, group: String(pd.group ?? id), status: planStatus(pd.status, `${at}.status`), share: pd.share };
+    return { id, group: String(pd.group ?? id), status: planStatus(pd.status, `${at}.status`), share: pd.share, ...(pd.name === undefined ? {} : { name: textOf(pd.name, `${at}.name`) }) };
   });
-  return { id: d.plan, writer: typeof d.writer === "string" ? d.writer : "hand", read, phases };
+  return {
+    id: d.plan,
+    writer: typeof d.writer === "string" ? d.writer : "hand",
+    read,
+    ...(d.title === undefined ? {} : { title: textOf(d.title, `${file}: title`) }),
+    ...(d.groups === undefined ? {} : { groups: namesOf(d.groups, `${file}: groups`) }),
+    phases,
+  };
+}
+
+function textOf(value: unknown, at: string): string {
+  if (typeof value !== "string" || value.trim() === "") throw new SystemModelError(`${at}: expected text`);
+  return value;
+}
+
+function namesOf(value: unknown, at: string): Record<string, string> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new SystemModelError(`${at}: expected a mapping from an id to a name`);
+  return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, textOf(v, `${at}.${k}`)]));
+}
+
+/** Reads a plan's names file, plans/<id>.names.yaml. */
+export function parsePlanNames(source: string, file: string): PlanNames {
+  let raw: unknown;
+  try {
+    raw = parse(source);
+  } catch (error) {
+    throw new SystemModelError(`${file}: not valid YAML: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  const d = dict(raw ?? {}, file, ["title", "groups", "phases"]);
+  return {
+    ...(d.title === undefined ? {} : { title: textOf(d.title, `${file}: title`) }),
+    groups: d.groups === undefined ? {} : namesOf(d.groups, `${file}: groups`),
+    phases: d.phases === undefined ? {} : namesOf(d.phases, `${file}: phases`),
+  };
+}
+
+/** The plan with the names given by hand laid over its own; a name for a phase or group it has not is an error. */
+export function withNames(plan: PlanData, names: PlanNames, file: string): PlanData {
+  const groups = new Set(plan.phases.map((p) => p.group));
+  for (const g of Object.keys(names.groups)) if (!groups.has(g)) throw new SystemModelError(`${file}: groups.${g}: plan ${plan.id} has no group "${g}"`);
+  for (const id of Object.keys(names.phases)) if (!plan.phases.some((p) => p.id === id)) throw new SystemModelError(`${file}: phases.${id}: plan ${plan.id} has no phase "${id}"`);
+  const merged = { ...(plan.groups ?? {}), ...names.groups };
+  return {
+    ...plan,
+    ...(names.title ? { title: names.title } : {}),
+    ...(Object.keys(merged).length > 0 ? { groups: merged } : {}),
+    phases: plan.phases.map((p) => (names.phases[p.id] ? { ...p, name: names.phases[p.id] as string } : p)),
+  };
 }
 
 // ---------- the strip ----------

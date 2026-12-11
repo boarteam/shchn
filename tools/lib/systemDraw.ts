@@ -4,6 +4,7 @@ import { type Measures, layoutScene } from "../../src/core/system/layout";
 import { type SystemScene, systemScene } from "../../src/core/system/scene";
 import { fail } from "./cli";
 import { dataFor } from "./systemPin";
+import { writeMeasures } from "./systemSvg";
 import { type Project, loadProject, viewOf } from "./systemProject";
 
 // The Node half of drawing a view in Figma.
@@ -93,7 +94,10 @@ export async function drawCommand(command: string, args: string[]): Promise<void
 
   if (values.measure) return output(script({ mode: "measure", scene, library: library() }), values.out);
   if (!values.measures) fail("draw needs --measure (the first pass) or --measures <file> (what the first pass returned)");
-  const placement = await layoutScene(scene, readMeasures(values.measures));
+  const measures = readMeasures(values.measures);
+  // Kept with the view: what its SVG is laid out from, without Figma
+  process.stderr.write(`Kept the measures in ${writeMeasures(project, viewId, measures)}\n`);
+  const placement = await layoutScene(scene, measures);
   // `--replace` alone takes the view's own frame; parseArgs gives an empty string for it only when written `--replace=`.
   const replace = values.replace === undefined ? undefined : values.replace || view.drawn?.frame;
   if (values.replace !== undefined && !replace) fail(`--replace: name a frame, or give the view ${view.id} a drawn.frame`);
