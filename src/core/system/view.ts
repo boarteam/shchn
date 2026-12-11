@@ -104,7 +104,7 @@ export interface ViewPlan {
   phase: string;
   /** The strip's name: not drawn (the eyebrow above names the plan), it names the strip for a screen reader. */
   title: string;
-  /** Under the bars, beside the key; the default says that a bar's length is its share of the work. */
+  /** Under the bars, beside the key; none by default. */
   note?: string;
   /** Not drawn any more (the report's own bar is outlined, which says it); still read, so a view that names one stays valid. */
   marker?: string;

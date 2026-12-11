@@ -284,7 +284,7 @@ function strip(c: Canvas, p: PlanStrip, bars: number[], x: number, y: number): n
     c.text(status, kx + 22, ky, TEXT.small, color("text/secondary"));
     kx += 22 + c.width(status, TEXT.small) + 12;
   }
-  c.text(p.note, kx - 12 + 16, ky, TEXT.small, color("text/secondary"));
+  if (p.note) c.text(p.note, kx - 12 + 16, ky, TEXT.small, color("text/secondary"));
   return 86;
 }
 

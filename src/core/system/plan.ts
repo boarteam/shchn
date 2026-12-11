@@ -198,7 +198,8 @@ export interface StripOptions {
   status: PlanStatus;
 }
 
-export const DEFAULT_NOTE = "A bar's length is its share of the work; there are no dates";
+/** No note under the bars unless the view gives one: the key says what the colours are, and a bar's length needs no caption. */
+export const DEFAULT_NOTE = "";
 
 /**
  * The strip a report draws for its plan: the plan's statuses, but the report's own for its phase, which it

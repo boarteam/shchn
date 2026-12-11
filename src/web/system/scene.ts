@@ -287,7 +287,7 @@ function strip(root: Element, plan: NonNullable<SceneJson["plan"]>, o: DrawOptio
     html("i", "", item).setAttribute("style", barStyle(status));
     item.append(status);
   }
-  html("span", "", key, plan.note);
+  if (plan.note) html("span", "", key, plan.note);
   const layout = (): void => {
     bars.replaceChildren();
     let ws: number[];
