@@ -5,10 +5,11 @@ import { parse } from "yaml";
 import { SystemModelError } from "../../src/core/system/model";
 import { postOf } from "../../src/core/system/post";
 import { type SitePlanInput, reportAddress, siteData, siteJson } from "../../src/core/system/site";
+import { type SceneJson, stableJson } from "../../src/core/system/web";
 import { fail } from "./cli";
 import { type Project, loadProject } from "./systemProject";
 
-// `npm run system -- site <project> [--out <dir>]`: the progress site, built from the
+// `npm run system -- site <project> [--out <dir>] [--audience team|owner]`: the progress site, built from the
 // project's .shchn/ alone, with no network and no LLM (docs/system-site.md). It writes
 // a folder that a host serves as it is:
 //
@@ -34,6 +35,20 @@ export interface SiteSettings {
   title: string;
   page?: string;
   plans?: string[];
+  /**
+   * Who the page is for. `team` (the default): a part's words, and no technical details: the scenes carry
+   * no facts and no commits. `owner`: the facts too, each with where it was read.
+   */
+  audience?: Audience;
+}
+
+export const AUDIENCES = ["team", "owner"] as const;
+export type Audience = (typeof AUDIENCES)[number];
+
+/** A scene as a page for the team gets it: the same picture and words, with no facts and no commits. */
+export function forTeam(json: string): string {
+  const scene = JSON.parse(json) as SceneJson;
+  return stableJson({ ...scene, facts: {}, sources: { ...scene.sources, commits: {} } });
 }
 
 /** What the pictures side makes, where it can: each is looked up when the site is built. */
@@ -132,10 +147,12 @@ export async function bundleOf(project: Project, settings: SiteSettings, makers:
     if (!view.plan || !makers.scene) continue;
     const id = reportAddress(view.plan.id, view.plan.phase);
     const file = `scenes/${id}.json`;
-    files.set(file, await makers.scene(project, view.id));
+    const json = await makers.scene(project, view.id);
+    files.set(file, settings.audience === "owner" ? json : forTeam(json));
     scenes[id] = file;
   }
 
+  if (makers.scene && settings.audience !== "owner") notes.push("built for the team: the scenes carry no technical details and no commits (--audience owner adds them)");
   const { data, errors, notes: shown } = siteData({ title: settings.title, plans, views, scenes });
   if (errors.length > 0) throw new SystemModelError(`the site cannot be built:\n  ${errors.join("\n  ")}`);
   notes.push(...shown);
@@ -179,9 +196,9 @@ export function writeBundle(out: string, files: Map<string, string | Buffer>): s
 }
 
 /** Builds the project's site into `out`; returns what it wrote, and what it left out and why. */
-export async function buildSite(root: string, out: string, makers: PictureMakers): Promise<{ files: string[]; notes: string[] }> {
+export async function buildSite(root: string, out: string, makers: PictureMakers, audience: Audience = "team"): Promise<{ files: string[]; notes: string[] }> {
   const project = loadProject(root);
-  const { files, notes } = await bundleOf(project, siteSettings(project), makers);
+  const { files, notes } = await bundleOf(project, { ...siteSettings(project), audience }, makers);
   return { files: writeBundle(out, files), notes };
 }
 
@@ -195,11 +212,12 @@ function clearOut(out: string): void {
 }
 
 export async function siteCommand(args: string[]): Promise<void> {
-  const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { out: { type: "string" } } });
+  const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { out: { type: "string" }, audience: { type: "string", default: "team" } } });
   const [root] = positionals;
-  if (!root) fail("Usage: npm run system -- site <project> [--out <dir>]");
+  if (!root) fail("Usage: npm run system -- site <project> [--out <dir>] [--audience team|owner]");
+  if (!(AUDIENCES as readonly string[]).includes(values.audience)) fail(`--audience: one of ${AUDIENCES.join(", ")}`);
   const out = resolve(values.out ?? join("out", "site"));
-  const { files, notes } = await buildSite(root, out, await pictureMakers());
+  const { files, notes } = await buildSite(root, out, await pictureMakers(), values.audience as Audience);
   process.stdout.write(`${out}: ${files.length} files\n${files.map((f) => `  ${f}\n`).join("")}`);
   for (const note of notes) process.stdout.write(`note: ${note}\n`);
 }

@@ -282,6 +282,7 @@ A page that draws the picture itself (with zoom, drag and a part's facts on a cl
 | `edges` | `id`, `from`, `to`, `kind` (Call, Stands in for), `planned`, `arrow`, `points` (the route), `label` and `labelAt` (its Tag's top-left corner) |
 | `legend` | `heading`, and `rows`: `mark`, `meaning`, and an edge sample (`edge`, `planned`) or a Tag (`tag`) |
 | `plan` | For a report: `id`, `title`, `phase`, `count`, `note`, `marker`, `key` (the statuses shown), `steps` (`id`, `group`, `status`, `current`, `share`, `name`), `groups` (names), `read` (the plan's repository and commit), and `rule`: no bar under `minBar`, `gapInGroup` and `gapBetweenGroups`. A page lays the bars out at its own width with `barWidths` ([`plan.ts`](../src/core/system/plan.ts)) |
+| `boxes[].about` | A part in words for a reader, where a person wrote them: `brief`, one line a technical reader is satisfied with, and `explain`, the context in plain words; the element's `brief` and `explain` in the model, which are then not among its `facts` |
 | `facts` | By box or line id, what a click shows: each fact (`fact`, `value`) with its `writer`, its `source` (where it was read) and its `repo`, whose commit is in `sources`; a part's kind and state, a line's relations and state included |
 | `assets` | The library's icons and logos the scene names, each `w`, `h` and its SVG from its own top-left corner |
 

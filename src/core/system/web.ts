@@ -50,6 +50,8 @@ export interface SceneJson {
     variant: Record<string, string>;
     name: string;
     detail?: string;
+    /** What it is in words, for a reader: `brief`, one line for a technical one, and `explain`, the context in plain words. */
+    about?: About;
     icon: string;
     label?: string;
     labelIcon?: string;
@@ -87,6 +89,26 @@ export interface SceneJson {
 const round = (v: number): number => Math.round(v * 100) / 100;
 const rect = (r: Rect): { x: number; y: number; w: number; h: number } => ({ x: round(r.x), y: round(r.y), w: round(r.w), h: round(r.h) });
 
+/** What a part is, in words a reader gets on a click: the element's `brief` and `explain`, written by a person. */
+export interface About {
+  brief?: string;
+  explain?: string;
+}
+
+/** The facts that are a reader's words rather than facts about the system: shown as text, not listed among the facts. */
+export const ABOUT_FACTS = ["brief", "explain"] as const;
+
+/** An element's words for a reader, from its `brief` and `explain`, where it has them. */
+export function aboutOf(facts: Record<string, { value: unknown }> | undefined): About | undefined {
+  const text = (key: string): string | undefined => {
+    const v = facts?.[key]?.value;
+    return typeof v === "string" && v.trim() !== "" ? v.trim() : undefined;
+  };
+  const brief = text("brief");
+  const explain = text("explain");
+  return brief || explain ? { ...(brief ? { brief } : {}), ...(explain ? { explain } : {}) } : undefined;
+}
+
 export function sceneJson(
   scene: SystemScene,
   placement: Placement,
@@ -108,6 +130,7 @@ export function sceneJson(
     .map((b) => {
       const icons = iconsOf(b);
       for (const name of [icons.icon, icons.labelIcon, b.flags["Show logo"] ? b.logo : undefined]) if (name) used.add(name);
+      const about = aboutOf(model.elements.get(b.id)?.facts);
       return {
         id: b.id,
         ...(b.parent ? { parent: b.parent } : {}),
@@ -116,6 +139,7 @@ export function sceneJson(
         variant: b.variant,
         name: b.text.Name ?? b.id,
         ...(b.text.Detail && b.flags["Show detail"] ? { detail: b.text.Detail } : {}),
+        ...(about ? { about } : {}),
         ...icons,
         ...(b.logo && b.flags["Show logo"] ? { logo: b.logo } : {}),
         tags: b.flags["Show badges"] ? b.tags : [],
@@ -147,6 +171,7 @@ export function sceneJson(
     if (!e) continue;
     const list: SceneFact[] = [{ fact: "kind", value: e.kind, writer: e.kindBy ?? e.declared.writer, ...(e.declared.source ? { source: e.declared.source } : {}), repo: "self" }];
     for (const key of Object.keys(e.facts).sort()) {
+      if ((ABOUT_FACTS as readonly string[]).includes(key)) continue;
       const f = e.facts[key];
       if (f) list.push({ fact: key, value: f.value, writer: f.writer, ...(f.source ? { source: f.source } : {}), repo: "self" });
     }

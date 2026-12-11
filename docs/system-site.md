@@ -17,8 +17,13 @@ give the same bytes, and a host serves the folder as it is.
 ## The command
 
 ```sh
-npm run system -- site examples/system/shop --out out/site
+npm run system -- site examples/system/shop --out out/site                  # for the team
+npm run system -- site examples/system/shop --out out/mine --audience owner # for its owner
 ```
+
+**Two readers, two builds.** A page for the team (`--audience team`, the default) gives each part
+its words and no technical details: the scenes it carries hold no facts and no commits, so nothing
+of how the system was read leaves with it. A page for its owner (`--audience owner`) adds them.
 
 It reads the project as `check` does, adds what the page needs that a picture does not, and writes:
 
@@ -69,8 +74,13 @@ it is zoomed past its width the wheel moves it too (before that the wheel scroll
 the browser's own full screen where the host allows it, else over the page's whole window; Escape
 or the button leaves it. A box is outlined on its own border as the pointer passes over it (a
 host, a zone or an engine, which hold the rest, only once chosen). A click or Enter on a box or a
-line chooses it and lists its facts under the picture: each fact, its value, its writer, and where
-it was read, with the commit; a second click, Close, or a click on the background clears it.
+line chooses it and says what it is under the picture, for a technical reader and for one who is
+not: first one line a technical reader is satisfied with (the element's `brief`), then the context
+in plain words (its `explain`), then, in the owner's page, **Technical details**: each fact, its
+value, its writer, and where it was read, with the commit. A second click, Close, or a click on the
+background clears it. `brief` and `explain` are free properties of an element in the model's hand
+fragment, written by a person, and published with the page: words for a reader, not facts about
+the system, so they are not listed among the facts.
 
 A reported phase shows its report's status, which may say more than the plan does yet ("in review"
 while the plan still says "in progress").

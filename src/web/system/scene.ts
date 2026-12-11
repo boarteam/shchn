@@ -226,6 +226,10 @@ const CSS = `
 .shchn-tools button{font:500 13px Inter;min-width:32px;height:32px;border:1px solid ${color("border/default")};border-radius:6px;background:#fff;color:${color("text/primary")};cursor:pointer}
 .shchn-facts{margin-top:16px;border:1px solid ${color("border/default")};border-radius:8px;padding:12px 16px;background:#fff}
 .shchn-facts h3{font:600 13px/16px Inter;margin:0 0 8px;display:flex;justify-content:space-between;gap:8px}
+.shchn-brief{font:500 13px/18px Inter;margin:0 0 6px;max-width:80ch}
+.shchn-explain{font:400 14px/21px Inter;margin:0;max-width:72ch;color:${color("text/secondary")}}
+.shchn-facts h4{font:600 10px/12px Inter;letter-spacing:.6px;text-transform:uppercase;color:${color("infra/fg")};margin:14px 0 4px}
+.shchn-none{font:400 13px/18px Inter;color:${color("text/secondary")};margin:0}
 .shchn-facts h3 button{border:0;background:none;font:inherit;color:${color("text/secondary")};cursor:pointer}
 .shchn-facts table{border-collapse:collapse;width:100%;font:400 12px/16px Inter}
 .shchn-facts td{padding:4px 12px 4px 0;vertical-align:top;border-top:1px solid ${color("border/default")}}
@@ -311,25 +315,39 @@ function legend(root: Element, scene: SceneJson): void {
   }
 }
 
+/**
+ * What a click on a part shows, for two readers: first one line a technical reader is satisfied with
+ * (`about.brief`), then the context in plain words (`about.explain`), then the technical details, each
+ * fact with where it was read, where the build carries them (a page for the team does not).
+ */
 function factsPanel(panel: HTMLElement, scene: SceneJson, id: string | null): void {
   panel.replaceChildren();
   panel.hidden = !id;
   if (!id) return;
   const box = scene.boxes.find((b) => b.id === id);
   const edge = scene.edges.find((e) => e.id === id);
-  const h = html("h3", "", panel, box ? box.name : edge ? `${edge.from} → ${edge.to}` : id);
+  const nameOf = (part: string): string => scene.boxes.find((b) => b.id === part)?.name ?? part;
+  const h = html("h3", "", panel, box ? box.name : edge ? `${nameOf(edge.from)} → ${nameOf(edge.to)}` : id);
   const close = html("button", "", h, "Close");
   close.setAttribute("type", "button");
   close.addEventListener("click", () => panel.dispatchEvent(new CustomEvent("shchn-close")));
-  const table = html("table", "", panel);
-  for (const f of scene.facts[id] ?? []) {
-    const tr = html("tr", "", table);
-    html("td", "", tr, f.fact);
-    html("td", "", tr, typeof f.value === "string" ? f.value : JSON.stringify(f.value));
-    html("td", "", tr, f.writer);
-    const commit = scene.sources.commits[f.repo]?.commit;
-    html("td", "", tr, [f.source, `${f.repo}${commit ? ` @ ${commit.slice(0, 7)}` : ""}`].filter(Boolean).join(" · "));
+  const about = box?.about;
+  if (about?.brief) html("p", "shchn-brief", panel, about.brief);
+  if (about?.explain) html("p", "shchn-explain", panel, about.explain);
+  const facts = scene.facts[id] ?? [];
+  if (facts.length > 0) {
+    html("h4", "", panel, "Technical details");
+    const table = html("table", "", panel);
+    for (const f of facts) {
+      const tr = html("tr", "", table);
+      html("td", "", tr, f.fact);
+      html("td", "", tr, typeof f.value === "string" ? f.value : JSON.stringify(f.value));
+      html("td", "", tr, f.writer);
+      const commit = scene.sources.commits[f.repo]?.commit;
+      html("td", "", tr, [f.source, `${f.repo}${commit ? ` @ ${commit.slice(0, 7)}` : ""}`].filter(Boolean).join(" · "));
+    }
   }
+  if (!about && facts.length === 0) html("p", "shchn-none", panel, "Nothing is written about this part yet.");
 }
 
 /** Draws the scene into `root`, replacing what it held; returns what undoes its listeners. */

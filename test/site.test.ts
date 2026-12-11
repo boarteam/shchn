@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { postOf } from "../src/core/system/post";
 import { type SitePlanInput, addressProblem, latestReport, siteData, siteJson } from "../src/core/system/site";
 import { type View } from "../src/core/system/view";
+import { aboutOf } from "../src/core/system/web";
 import { type PictureMakers, bundleOf, buildSite, siteSettings, writeBundle } from "../tools/lib/systemSite";
 import { type Project, loadProject } from "../tools/lib/systemProject";
 
@@ -95,6 +96,16 @@ describe("the site's data", () => {
   });
 });
 
+describe("a part's words", () => {
+  it("are its brief and its explain, written by a person, and nothing when it has neither", () => {
+    const fact = (value: unknown) => ({ value });
+    expect(aboutOf({ brief: fact("nginx: /api to the API"), explain: fact("A switchboard."), tech: fact("nginx") })).toEqual({ brief: "nginx: /api to the API", explain: "A switchboard." });
+    expect(aboutOf({ explain: fact("  A switchboard.  ") })).toEqual({ explain: "A switchboard." });
+    expect(aboutOf({ brief: fact(""), explain: fact(3) })).toBeUndefined();
+    expect(aboutOf(undefined)).toBeUndefined();
+  });
+});
+
 describe("the post", () => {
   it("says the phase, its status and what it built, and links to the phase, with no next step", () => {
     const { data } = siteData(shopInput(loadProject(SHOP)));
@@ -125,6 +136,22 @@ describe("the bundle", () => {
     const page = readFileSync(join(one, "site", "index.html"), "utf8");
     expect(page).toMatch(/<script src="viewer\.js">/);
     expect(page).not.toMatch(/https?:\/\/(?!www\.w3\.org)/);
+  }, 60_000);
+
+  it("gives the team a part's words and no technical details, and its owner both", async () => {
+    const scene = JSON.stringify({
+      schema: "shchn.scene/1",
+      boxes: [{ id: "api", name: "API", about: { brief: "The API", explain: "The brain" } }],
+      facts: { api: [{ fact: "image", value: "shop-api", writer: "compose", source: "deploy/compose.yml", repo: "self" }] },
+      sources: { from: "head", commits: { self: { commit: "3f2a9c1", dirty: false } } },
+    });
+    const makers: PictureMakers = { scene: () => scene };
+    const team = JSON.parse((await bundleOf(loadProject(SHOP), { title: "T" }, makers)).files.get("scenes/installation-1.json") as string);
+    expect(team.facts).toEqual({});
+    expect(team.sources).toEqual({ from: "head", commits: {} });
+    expect(team.boxes[0].about).toEqual({ brief: "The API", explain: "The brain" });
+    const owner = (await bundleOf(loadProject(SHOP), { title: "T", audience: "owner" }, makers)).files.get("scenes/installation-1.json");
+    expect(owner).toBe(scene);
   }, 60_000);
 
   it("says what it left out while the pictures' functions are not there", async () => {
