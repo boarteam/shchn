@@ -234,7 +234,7 @@ Agreed with the user on 2026-12-11, while the first real report was reviewed. Th
 - **States may be left off the boxes only when the header says them all at once** ("Everything here is rehearsed on a laptop").
 - **Each state is read from the plan's ticked boxes**, and changes when they do.
 
-🔑 **A state's colour is its step, the same on every picture** (2026-12-11, a first draft for review). Each kind's scale falls on three steps of how real a thing is, and the state's Tag takes its step's variant. Only the weakest and the strongest step take a colour: a picture stays grey where things are as its header says, and the colour shows where they are not. Green is never used for a state, since a green box is read as finished and working; it stays with Status and verdicts.
+🔑 **A state's colour is its step, the same on every picture** (agreed with the user on 2026-12-11). Each kind's scale falls on three steps of how real a thing is, and the state's Tag takes its step's variant. Only the weakest and the strongest step take a colour: a picture stays grey where things are as its header says, and the colour shows where they are not. Green is never used for a state, since a green box is read as finished and working; it stays with Status and verdicts.
 
 | Step | Tag | Service | Store | External system | Connection | Host |
 |---|---|---|---|---|---|---|
