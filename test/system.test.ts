@@ -719,10 +719,10 @@ describe("a picture drawn without Figma", () => {
     const { svg, width, glyphs } = sceneSvg(scene, placement, { assets: {}, measure: fake });
     expect(width).toBe(placement.frame?.width);
     expect(svg).toContain(FONTS);
-    for (const text of ["SHOP · INSTALLATION · PHASE 1", "1 in review  ·  4 not started", "Gateway", "Stands in for", "LEGEND"]) expect(svg).toContain(text);
-    // The strip draws no title and no marker: the eyebrow above it already names the plan, the report's bar is outlined
-    expect(svg).not.toContain("THE INSTALLATION PLAN");
-    expect(svg).not.toContain("This report");
+    for (const text of ["SHOP · INSTALLATION · PHASE 1", "Gateway", "Stands in for", "LEGEND"]) expect(svg).toContain(text);
+    // The strip draws no title, no count and no marker: the eyebrow names the plan, the bars show where its phases
+    // stand, the report's bar is outlined
+    for (const text of ["THE INSTALLATION PLAN", "1 in review  ·  4 not started", "This report"]) expect(svg).not.toContain(text);
     // Nothing but its namespace names an address
     expect(svg.replace('xmlns="http://www.w3.org/2000/svg"', "")).not.toMatch(/https?:|href=/);
     expect(glyphs.get("JetBrains Mono 500")?.has("G")).toBe(true);

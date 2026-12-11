@@ -95,7 +95,7 @@ as_of: 2026-12-11                   # follows HEAD; pinned when the phase lands 
 plan: { id: installation, phase: "1", title: THE INSTALLATION PLAN }
 ```
 
-The strip draws no title and no marker over the report's own bar: the eyebrow above it already names the plan and the phase, and the report's bar is outlined. `plan.title` only names the strip for a screen reader on the page; a `marker` is still read and not drawn.
+The strip draws no title, no count and no marker over the report's own bar: the eyebrow above it already names the plan and the phase, the bars show where its phases stand, and the report's bar is outlined. `plan.title` and `plan.count` only name the strip for a screen reader on the page; a `marker` is still read and not drawn.
 
 `logos` (on by default) and `images` turn those marks on and off. `states` is `steps` by default: each part's state is a Tag in its step's colour, amber for not there yet, the plain chip for proved, blue for real ([the mapping](nestjs-visualizations.md#how-a-reports-picture-is-built)), its note a plain Tag after it; `plain` draws every Tag alike, `none` draws no state. `drawn` is where the picture is; the plugin writes `frame` back after it draws.
 

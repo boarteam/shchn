@@ -261,10 +261,10 @@ const BAR: Record<string, { fill: ColorToken; stroke?: ColorToken }> = {
   "Not started": { fill: "plan/not-started/bg", stroke: "plan/not-started/border" },
 };
 
-/** The Plan strip at `y`, `width` wide: 110 high. No title and no marker over the current bar: the eyebrow names the plan, and the current bar is outlined. */
-function strip(c: Canvas, p: PlanStrip, bars: number[], x: number, y: number, width: number): number {
-  c.text(p.count, x + width, y + 8, TEXT.count, color("text/secondary"), "end");
-  const steps = y + 32;
+/** The Plan strip at `y`: 86 high, its bars, their ids and the key. No title, no count and no marker over the current
+ * bar: the eyebrow names the plan, the bars show where its phases stand, and the current bar is outlined. */
+function strip(c: Canvas, p: PlanStrip, bars: number[], x: number, y: number): number {
+  const steps = y + 8;
   let bx = x;
   p.steps.forEach((s, i) => {
     if (i > 0) bx += p.steps[i - 1]?.group === s.group ? 2 : 12;
@@ -277,7 +277,7 @@ function strip(c: Canvas, p: PlanStrip, bars: number[], x: number, y: number, wi
     bx += w;
   });
   let kx = x;
-  const ky = y + 80;
+  const ky = y + 56;
   for (const status of p.key) {
     const style = BAR[status] ?? (BAR["Not started"] as (typeof BAR)[string]);
     c.rect({ x: kx, y: ky + 3, w: 16, h: 8 }, { fill: color(style.fill), ...(style.stroke ? { stroke: color(style.stroke), strokeWidth: 1 } : {}), radius: 4 });
@@ -285,7 +285,7 @@ function strip(c: Canvas, p: PlanStrip, bars: number[], x: number, y: number, wi
     kx += 22 + c.width(status, TEXT.small) + 12;
   }
   c.text(p.note, kx - 12 + 16, ky, TEXT.small, color("text/secondary"));
-  return 110;
+  return 86;
 }
 
 function legendSize(c: Canvas, rows: LegendRow[], heading: string): { w: number; h: number } {
@@ -323,7 +323,7 @@ export function sceneSvg(scene: SystemScene, placement: Placement, o: SvgOptions
   // The heading: eyebrow, plan, title, summary
   c.text(scene.frame.text.Eyebrow ?? "", x, y, TEXT.label, color("infra/fg"));
   y += 12 + GAP.header;
-  if (scene.plan && placement.frame?.plan) y += strip(c, scene.plan, placement.frame.plan.bars, x, y, placement.frame.plan.width) + GAP.header;
+  if (scene.plan && placement.frame?.plan) y += strip(c, scene.plan, placement.frame.plan.bars, x, y) + GAP.header;
   for (const line of wrap(c, scene.frame.text.Title ?? "", TEXT.title, TEXT_WIDTH)) {
     c.text(line, x, y, TEXT.title, color("text/primary"));
     y += TEXT.title.lineHeight;

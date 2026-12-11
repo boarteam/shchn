@@ -206,8 +206,7 @@ const CSS = `
 .shchn-scene{font-family:${SANS};color:${color("text/primary")}}
 .shchn-eyebrow{font:600 10px/12px ${SANS};letter-spacing:.6px;text-transform:uppercase;color:${color("infra/fg")};margin:0 0 8px}
 .shchn-strip{margin:0 0 24px}
-.shchn-strip-head{display:flex;justify-content:flex-end;font:400 12px/16px ${SANS};color:${color("text/secondary")}}
-.shchn-bars{position:relative;height:36px;margin-top:16px}
+.shchn-bars{position:relative;height:36px;margin-top:8px}
 .shchn-bar{position:absolute;top:0;height:14px;border-radius:4px;box-sizing:border-box;display:block}
 a.shchn-bar:hover{filter:brightness(.92)}
 .shchn-bar:focus-visible{outline:2px solid #3b82f6;outline-offset:2px}
@@ -277,11 +276,10 @@ const barStyle = (status: string): string => {
 
 function strip(root: Element, plan: NonNullable<SceneJson["plan"]>, o: DrawOptions): () => void {
   const box = html("div", "shchn-strip", root);
-  // The strip's title is not drawn (the eyebrow above already names the plan): it only names the strip for a screen reader
+  // The strip's title and count are not drawn (the eyebrow above names the plan, the bars show where its phases stand):
+  // they only name the strip for a screen reader
   box.setAttribute("role", "group");
-  box.setAttribute("aria-label", plan.title);
-  const head = html("div", "shchn-strip-head", box);
-  html("span", "", head, plan.count);
+  box.setAttribute("aria-label", `${plan.title}: ${plan.count}`);
   const bars = html("div", "shchn-bars", box);
   const key = html("div", "shchn-key", box);
   for (const status of plan.key) {
