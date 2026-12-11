@@ -24,6 +24,7 @@ Decided before drafting (the user, 2026-12-11): **the model is not tied to any p
 | ⬜ | 6 | The next extractors, by the backlog | Not started, gated on 5 |
 | ✅ | 7 | A report's plan, drawn from the plan | **Done 2026-12-11**: the plan extractor and the Plan strip; the first real report redrawn with it beside its hand-drawn frame, the same bars to a pixel's rounding |
 | 🟢 | 8 | A report pinned: the state it was in, redrawn with today's renderer | **Built 2026-12-11**: `as_of` with each source's commit, extraction at those commits, the lock, evidence captured into files. Left: the first real report pins itself when its phase lands |
+| ⬜ | 9 | One scene, several outputs: an SVG, a teaser image, the post's text | Not started, proposed 2026-12-11 (the user's direction: everything a report is shown in built by script from the same source). The teaser card's layout waits on the user's pick of a sketch; the progress site's template and bundle are the sharing work's |
 
 **Sequencing.** The format comes first because every other phase reads it. The renderer comes before the extractors so that a picture can be reproduced from hand-written data before any of it is extracted: that proves the format holds everything a picture needs. Phases 2 and 4 are independent once 1 is done.
 
@@ -66,6 +67,7 @@ A view and the model become a scene: which component draws each element, with wh
 - [x] **A state's colour is its step**, 2026-12-11 (the user's, after seeing it drawn by hand: "Yes, switch on"): the Tag's Step variant (Not yet amber, Proved plain, Real blue) from each kind's scale (`stepOf` in the model, shared by the scene and the check), never real on a rehearsal host, a note plain, connections uncoloured; legend rows for the steps on the picture. The view's `states: steps` is the default, `plain` opts out. The first real report redrawn with it beside its hand-drawn frame: the same three amber Tags and the same two legend rows
   - [x] ⚠️ **The Not yet chip was 2 px taller than the plain one**: boxes measured with plain Tags were laid out 2 px short. The draw pass now warns when a box comes out at another size than it was laid out at, and that warning found a library bug (the Tag counted its stroke in its size), fixed the same day; measured again, every box is 59 px whatever its step
 - [x] **A host's operating system as its logo**, 2026-12-11 (the user's): a host's `os` fact (macos, linux, ubuntu, debian) picks its Logo, as `tech` does for the other kinds; the first real report's machine shows the Apple mark
+- [x] **An engine around the network**, 2026-12-11 (the user's, after approving a hand-drawn frame): a zone of type `engine` is the Zone's Engine variant, named with its `platform`, which is captured from the engine as evidence (`docker version`); a container that only wraps another takes its own sides out of the gap beside it, so the machine is no wider for it (44 px there, the hand-drawn frame's 48 counting the padding without the border); a line's label sits between the borders it crosses. The first real report redrawn with it
 
 ## Phase 3 — The plugin: draw with no LLM 🟢
 
@@ -117,6 +119,18 @@ The user's, 2026-12-11: pictures must be redrawable with future layouts and even
 - [x] **Evidence captured into files**, 2026-12-11: `capture` runs the commands `config.yaml` lists and keeps each answer in `evidence/`; `extract` turns them into a fragment
 - [x] **Tested**, 2026-12-11, on the Shop in repositories of its own, its plan in another: a pinned report keeps its plan's statuses, its titles and its evidence after all three move; it falls back to its lock when the plan's repository is gone; the tests went red with the pin ignored
 - [ ] **The first real report pins itself** when its phase is merged: its status set to done, then `extract`
+
+## Phase 9 — One scene, several outputs: an SVG, a teaser image, the post's text ⬜
+
+The user's direction, 2026-12-11: everything a report is shown in (the Figma picture, the parts of the progress page, a teaser image for the team's chat) is built by script from the same source, with as little LLM as possible and the same bytes every time. One scene, several outputs; the pinned state holds for every one.
+
+- [ ] **The scene as one standalone SVG**, `src/core/system/svg.ts`: the same placement and the same tokens (the CSS mirror of the design system's variables) as the Figma picture, the plan strip included; fonts embedded as subsets of the glyphs used, logos inline, ids deterministic, nothing loaded from outside
+- [ ] **Sizes without Figma**: the measures a Figma pass took, kept per view beside it, so the SVG has Figma's geometry; text metrics from the embedded fonts for a view never measured
+- [ ] **The teaser card**, a card form of a view (at least 32 px type, a phase stepper in place of the strip, at most six boxes made by grouping parts, a group's state its weakest member's step, what the phase did not build left out and said in the text). Its layout waits on the user's pick of a sketch
+- [ ] **The teaser as PNG** from the card's SVG by a renderer that gives the same bytes every run (resvg), its fonts given as files: no browser, no Figma, no LLM
+- [ ] **The post's text** from the view: its goal, its status and the plan's next phase, with the link to the page opened on the phase
+- [ ] **Names in a plan file** for the page: the plan's title, its groups' names and each phase's name, read from the plan when the project allows it, or from a hand names file that wins
+- [ ] **The interface with the progress site**, agreed with the session that builds it: it calls these functions with what `dataFor` returns; one writer per file
 
 ## Decisions this forces
 

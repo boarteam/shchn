@@ -136,6 +136,10 @@ capture:
     element: laptop
     fact: os
     values: { Darwin: macos, Linux: linux }    # optional: the answer's value in the model
+  engine-platform:
+    run: docker version --format '{{.Server.Os}}/{{.Server.Arch}}'
+    element: engine                            # a zone of type engine, inside the host it runs on
+    fact: platform
 ```
 
 `npm run system -- capture <project> [<name>]` runs each command and writes `evidence/<name>.yaml` (the command, the day, its answer and the fact it gives); `extract` turns the evidence into `model/evidence.yaml`. A capture runs what `config.yaml` says: run it only in a project you trust.
@@ -175,9 +179,10 @@ runs those `config.yaml` lists under `extract:`, each writing `model/<name>.yaml
 
 A view and the model become a **scene** ([`src/core/system/scene.ts`](../src/core/system/scene.ts)): which component draws each box, with which variant, text, logo and tags, which container holds it, and the edges. Box sizes are never guessed from text: **Figma builds each box once and measures it**, and the places follow from those sizes and the placement ([`layout.ts`](../src/core/system/layout.ts)), with no choice left:
 
-- each container's columns side by side, **40 px** apart, **80 px** beside a column that holds a container (a zone and what sits beside it on the host); the boxes of a column **28 px** apart, **lined up on its leading edge** (rule 7); each column centred on its row;
+- each container's columns side by side, **40 px** apart, **80 px** beside a column that holds a container (a zone and what sits beside it on the host), **less the sides of a container that only wraps another** (an engine around a network), so that the wrapper does not widen its row, and never under 40; the boxes of a column **28 px** apart, **lined up on its leading edge** (rule 7); each column centred on its row;
 - a container as large as its padding, measured from its Content slot, and its columns;
 - a box set below **40 px** under everything, at the leading edge of the column of the box it hangs from, a straight line down from that box's middle;
+- a line's label at the middle of its longest stretch between the container borders it crosses, so that it sits in a gap and never on a border;
 - **lines through the gaps between columns**: from the side facing the box called, turning in the channel just before that box's column (backwards from the left side, turning after it); straight across when the two share at least 20 px of a row; straight down within a column. A line that would still run under a box is reported, and the boxes are to be placed again.
 
 A view with no placement yet is drafted by **ELK** (layered, containers nested, the flow's columns on their leading edge) and the command says it is a draft.
@@ -185,7 +190,7 @@ A view with no placement yet is drafted by **ELK** (layered, containers nested, 
 | In the model | Component | Variant | On it |
 |---|---|---|---|
 | host | Host | Kind from `type` | Name; Detail = its state; its operating system's logo from `os` (macos, linux, ubuntu, debian) |
-| zone | Zone | Kind from `type` | Name |
+| zone | Zone | Kind from `type` (an `engine` is Kind=Engine, its icon the variant's own) | Name, then its `platform` where it has one: "Docker Engine · linux/amd64" |
 | service | Service | State: Running, One-shot, Off | Name; its state, then its note, as Tags: the state's in its step's variant (Not yet, Proved, Real), the note's plain |
 | store | Store | Kind from `type` | Name; state and note as Tags |
 | external | External system | Kind from `type` | Name; state and note as Tags |

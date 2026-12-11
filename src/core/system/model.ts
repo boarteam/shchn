@@ -29,7 +29,7 @@ import { parse } from "yaml";
 //
 // Kinds, and the property that picks each one's variant:
 //   host      type: development | production | rehearsal | temporary; os: macos | linux | ubuntu | debian
-//   zone      type: network | internet | owner | site
+//   zone      type: network | internet | owner | site | engine; an engine's platform: linux/amd64
 //   service   runs: always | one-shot; off: true while it is switched off
 //   store     type: database | volume | archive | folder | remote-copy
 //   external  type: live | development | emulated
@@ -39,7 +39,7 @@ export type ElementKind = (typeof ELEMENT_KINDS)[number];
 
 export const TYPES: Record<Exclude<ElementKind, "service">, readonly string[]> = {
   host: ["development", "production", "rehearsal", "temporary"],
-  zone: ["network", "internet", "owner", "site"],
+  zone: ["network", "internet", "owner", "site", "engine"],
   store: ["database", "volume", "archive", "folder", "remote-copy"],
   external: ["live", "development", "emulated"],
 };

@@ -27,7 +27,7 @@ export interface CheckResult {
 const HAND = "hand";
 
 /** The properties that decide how an element is drawn, and the backlog kind each is counted under. */
-const DRAWN_FACTS: Record<string, string> = { in: "containment", title: "title", type: "variant", runs: "variant", off: "variant", tech: "technology", os: "technology" };
+const DRAWN_FACTS: Record<string, string> = { in: "containment", title: "title", type: "variant", runs: "variant", off: "variant", tech: "technology", os: "technology", platform: "platform" };
 
 export function checkView(model: SystemModel, view: View): CheckResult {
   const errors: string[] = [];
@@ -57,6 +57,9 @@ export function checkView(model: SystemModel, view: View): CheckResult {
       const f = e.facts[key];
       if (!f) continue;
       if ((key === "tech" || key === "os") && !view.logos) continue;
+      // A zone's icon is its variant's, and only a zone shows its platform
+      if (key === "tech" && e.kind === "zone") continue;
+      if (key === "platform" && e.kind !== "zone") continue;
       if (key === "title" && view.titles[e.id]) continue;
       count(f.writer, { kind, of: e.id, ...(f.source ? { source: f.source } : {}) });
     }

@@ -10,7 +10,9 @@ import { TOP } from "./view";
 // Claude or a person (placement.ts). From it the places follow without a choice:
 //
 //   - each container's columns side by side, 40 px apart, 80 px beside a column
-//     that holds a container; the boxes of a column 28 px apart and lined up on its
+//     that holds a container, less the sides of a container that only wraps another
+//     (an engine around a network), so that the wrapper does not widen the row; never
+//     under 40; the boxes of a column 28 px apart and lined up on its
 //     leading edge (rule 7 of a picture); each column centred on its row;
 //   - a container as large as its padding (measured in Figma) and its columns;
 //   - a box set below the flow (`layout.below`) 40 px under everything, starting at
@@ -157,11 +159,23 @@ function placeByColumns(scene: SystemScene, m: Measures): Placement & { columns:
       return { ids, w: Math.max(...s.map((x) => x.w)), h: s.reduce((sum, x) => sum + x.h, 0) + GAP.box * (ids.length - 1) };
     });
     const holdsContainer = cols.map((c) => c.ids.some((id) => byId.get(id)?.container));
-    const gaps = cols.slice(1).map((_, i) => (holdsContainer[i] || holdsContainer[i + 1] ? GAP.besideContainer : GAP.column));
+    const wraps = cols.map((c) => Math.max(0, ...c.ids.map(wrapperSides)));
+    const gaps = cols.slice(1).map((_, i) =>
+      holdsContainer[i] || holdsContainer[i + 1] ? Math.max(GAP.column, GAP.besideContainer - Math.max(wraps[i] ?? 0, wraps[i + 1] ?? 0)) : GAP.column,
+    );
     const b = { cols, gaps, w: cols.reduce((sum, c) => sum + c.w, 0) + gaps.reduce((sum, g) => sum + g, 0), h: Math.max(0, ...cols.map((c) => c.h)) };
     blocks.set(container, b);
     return b;
   };
+  /** How much wider a container makes the row by only wrapping another container: its sides, and its child's if that wraps too. */
+  function wrapperSides(id: string): number {
+    if (!byId.get(id)?.container) return 0;
+    const inside = children(id);
+    const only = inside.length === 1 ? inside[0] : undefined;
+    if (!only || !byId.get(only)?.container) return 0;
+    const inset = m.containers[id] as Insets;
+    return inset.left + inset.right + wrapperSides(only);
+  }
   function size(id: string): Size {
     const known = sizes.get(id);
     if (known) return known;
@@ -363,20 +377,43 @@ function placeBelow(scene: SystemScene, m: Measures, p: Placement, columns: Map<
 }
 
 /** A label at the middle of its edge's longest straight run. */
+/**
+ * A label goes at the middle of the longest stretch of its line, a stretch ending wherever the line crosses a
+ * container's border: so it sits clear of a border, in the gap below a host rather than on its edge.
+ */
 function placeLabels(scene: SystemScene, m: Measures, p: Placement): void {
+  const containers = scene.boxes.filter((b) => b.container).map((b) => p.boxes[b.id]).filter((r): r is Rect => r !== undefined);
   for (const e of scene.edges) {
     const route = p.edges[e.id];
     const size = e.label ? m.labels[e.id] : undefined;
     if (!route || !size || route.points.length < 2) continue;
     let best = { a: route.points[0] as Point, b: route.points[1] as Point, len: -1 };
     for (let i = 1; i < route.points.length; i++) {
-      const a = route.points[i - 1] as Point;
-      const b = route.points[i] as Point;
-      const len = Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
-      if (len > best.len) best = { a, b, len };
+      for (const [a, b] of stretches(route.points[i - 1] as Point, route.points[i] as Point, containers)) {
+        const len = Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+        if (len > best.len) best = { a, b, len };
+      }
     }
     route.label = { x: Math.round((best.a.x + best.b.x) / 2 - size.w / 2), y: Math.round((best.a.y + best.b.y) / 2 - size.h / 2) };
   }
+}
+
+/** A straight segment cut where it crosses a container's border. */
+function stretches(a: Point, b: Point, containers: Rect[]): Array<[Point, Point]> {
+  const vertical = a.x === b.x;
+  const lo = vertical ? Math.min(a.y, b.y) : Math.min(a.x, b.x);
+  const hi = vertical ? Math.max(a.y, b.y) : Math.max(a.x, b.x);
+  const cuts = new Set<number>([lo, hi]);
+  for (const r of containers) {
+    const across = vertical ? a.x > r.x && a.x < right(r) : a.y > r.y && a.y < bottomOf(r);
+    if (!across) continue;
+    for (const edge of vertical ? [r.y, bottomOf(r)] : [r.x, right(r)]) if (edge > lo && edge < hi) cuts.add(edge);
+  }
+  const at = [...cuts].sort((x, y) => x - y);
+  return at.slice(1).map((v, i) => {
+    const u = at[i] as number;
+    return vertical ? [{ x: a.x, y: u }, { x: a.x, y: v }] : [{ x: u, y: a.y }, { x: v, y: a.y }];
+  });
 }
 
 /** The boxes, containers aside, that a polyline runs under: through their inside, not along their edge. */

@@ -12,8 +12,9 @@ import { type LegendMark, type View, selectView, titleOf } from "./view";
 //   ----------------------------  ---------------  -------------------------------------  ------------------------------------
 //   host                          Host             Kind = Development | Production |      Name; Detail = its state
 //                                                  Rehearsal | Temporary
-//   zone                          Zone             Kind = Network | Internet | Owner |    Name
-//                                                  Site
+//   zone                          Zone             Kind = Network | Internet | Owner |    Name, then its platform where it has one
+//                                                  Site | Engine                          ("Docker Engine · linux/amd64"); the
+//                                                                                         variant carries its own icon
 //   service                       Service          State = Running | One-shot | Off       Name; its state, then the note on it,
 //                                                                                         as Tags in Badges; the state's Tag
 //                                                                                         in its step's variant (Not yet,
@@ -96,7 +97,7 @@ export interface SystemScene {
 // ---------- the mapping's small tables ----------
 
 const HOST_KIND: Record<string, string> = { development: "Development", production: "Production", rehearsal: "Rehearsal", temporary: "Temporary" };
-const ZONE_KIND: Record<string, string> = { network: "Network", internet: "Internet", owner: "Owner", site: "Site" };
+const ZONE_KIND: Record<string, string> = { network: "Network", internet: "Internet", owner: "Owner", site: "Site", engine: "Engine" };
 const STORE_KIND: Record<string, string> = { database: "Database", volume: "Volume", archive: "Archive", folder: "Folder", "remote-copy": "Remote copy" };
 const EXTERNAL_KIND: Record<string, string> = { live: "Live", development: "Development", emulated: "Emulated" };
 
@@ -244,8 +245,8 @@ export function systemScene(model: SystemModel, view: View, plans: ReadonlyMap<s
       state && e.kind !== "host" && e.kind !== "zone"
         ? [{ label: capitalise(state.is), step }, ...(state.note ? [{ label: capitalise(state.note), step: "Proved" as const }] : [])]
         : [];
-    // A host's logo is its operating system's; every other box's, the technology behind it.
-    const tech = e.kind === "host" ? textFact(e, "os") : textFact(e, "tech");
+    // A host's logo is its operating system's; a zone's is its variant's own icon; every other box's, the technology behind it.
+    const tech = e.kind === "host" ? textFact(e, "os") : e.kind === "zone" ? undefined : textFact(e, "tech");
     const logo = view.logos && tech ? (e.kind === "host" ? OS_LOGOS : LOGOS)[tech] : undefined;
     if (view.logos && tech && !logo) notes.push(`${e.id}: no logo for "${tech}" in the library; drawn without one`);
     const withLogo = (flags: Record<string, boolean>): Record<string, boolean> => ({ ...flags, "Show logo": logo !== undefined });
@@ -261,7 +262,18 @@ export function systemScene(model: SystemModel, view: View, plans: ReadonlyMap<s
           tags: [],
         };
       case "zone":
-        return { ...base, container: true, component: "Zone", variant: { Kind: ZONE_KIND[textFact(e, "type") ?? "network"] ?? "Network" }, text: { Name: name }, flags: {}, tags: [] };
+      {
+        const platform = textFact(e, "platform");
+        return {
+          ...base,
+          container: true,
+          component: "Zone",
+          variant: { Kind: ZONE_KIND[textFact(e, "type") ?? "network"] ?? "Network" },
+          text: { Name: platform ? `${name} · ${platform}` : name },
+          flags: {},
+          tags: [],
+        };
+      }
       case "service": {
         const off = fact(e, "off") === true;
         const runs = textFact(e, "runs");

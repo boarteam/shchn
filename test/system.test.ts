@@ -594,3 +594,66 @@ describe("pinning a report", () => {
     expect(fragment.elements).toEqual([{ id: "laptop", os: "macos", source: "evidence/laptop-os.yaml" }]);
   });
 });
+
+describe("an engine around a network", () => {
+  const model = loadModel([
+    {
+      file: "model/hand.yaml",
+      text: `writer: hand
+elements:
+  - { id: box, kind: host, type: rehearsal, title: A machine }
+  - { id: engine, kind: zone, type: engine, in: box, title: Docker Engine, tech: docker }
+  - { id: net, kind: zone, in: engine, title: The network }
+  - { id: a, kind: service, in: net, title: A }
+  - { id: b, kind: service, in: net, title: B }
+  - { id: ops, kind: service, in: box, title: Ops }
+  - { id: x, kind: external, type: live, title: X }
+relations:
+  - { from: a, to: b, kind: calls }
+  - { from: ops, to: b, kind: calls }
+  - { from: b, to: x, kind: stands-in-for, label: Stands in for }
+`,
+    },
+    { file: "model/evidence.yaml", text: "writer: evidence\nelements:\n  - { id: engine, platform: linux/amd64, source: evidence/engine-platform.yaml }\n" },
+  ]);
+  const view = parseView(
+    "goal: G\nframe: { eyebrow: E, title: T }\nshow: [box, x]\nlayout:\n  columns:\n    box: [[engine], [ops]]\n    net: [[a], [b]]\n  below: {x: b}\n",
+    "views/v.yaml",
+  );
+  const measures = (scene: SystemScene): Measures => {
+    const m: Measures = { boxes: {}, containers: {}, labels: {} };
+    for (const b of scene.boxes) {
+      if (b.container) m.containers[b.id] = { top: 34, left: 18, right: 18, bottom: 18, minWidth: 200, minHeight: 52 };
+      else m.boxes[b.id] = { w: 100, h: 59 };
+    }
+    for (const e of scene.edges) if (e.label) m.labels[e.id] = { w: 98, h: 18 };
+    return m;
+  };
+
+  it("is a Zone of kind Engine, named with its platform, its icon the variant's own", () => {
+    const engine = systemScene(model, view).boxes.find((b) => b.id === "engine");
+    expect(engine).toMatchObject({ component: "Zone", variant: { Kind: "Engine" }, text: { Name: "Docker Engine · linux/amd64" } });
+    expect(engine?.logo).toBeUndefined();
+    const facts = checkView(model, view).backlog.map((f) => `${f.kind}:${f.of}`);
+    expect(facts).not.toContain("technology:engine");
+  });
+
+  it("takes its own sides out of the gap beside it, so the machine is no wider for it", async () => {
+    const scene = systemScene(model, view);
+    const placed = await layoutScene(scene, measures(scene));
+    const engine = placed.boxes.engine as { x: number; w: number };
+    const net = placed.boxes.net as { w: number };
+    expect(engine.w).toBe(net.w + 36);
+    expect((placed.boxes.ops as { x: number }).x - (engine.x + engine.w)).toBe(GAP.besideContainer - 36);
+  });
+
+  it("puts a line's label clear of the borders it crosses", async () => {
+    const scene = systemScene(model, view);
+    const placed = await layoutScene(scene, measures(scene));
+    const label = Object.entries(placed.edges).find(([id]) => id.startsWith("stands-in-for"))?.[1].label;
+    const machine = placed.boxes.box as { y: number; h: number };
+    const x = placed.boxes.x as { y: number };
+    expect(label?.y).toBeGreaterThanOrEqual(machine.y + machine.h);
+    expect((label?.y ?? 0) + 18).toBeLessThanOrEqual(x.y);
+  });
+});
