@@ -28,7 +28,7 @@ import { parse } from "yaml";
 //     - { fact: api.title, why: "the extractor's name is the container's" }
 //
 // Kinds, and the property that picks each one's variant:
-//   host      type: development | production | rehearsal | temporary
+//   host      type: development | production | rehearsal | temporary; os: macos | linux | ubuntu | debian
 //   zone      type: network | internet | owner | site
 //   service   runs: always | one-shot; off: true while it is switched off
 //   store     type: database | volume | archive | folder | remote-copy

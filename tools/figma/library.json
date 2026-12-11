@@ -70,6 +70,22 @@
     "Logo/GitHub Actions": {
       "key": "976bd8610718fda56aad0794c01c91447261f730",
       "set": false
+    },
+    "Logo/macOS": {
+      "key": "3fcd4eb3265150451fbce32ce8e4f035dceedbca",
+      "set": false
+    },
+    "Logo/Linux": {
+      "key": "f408e2933f02086b88666599acb67a1faa0f7b98",
+      "set": false
+    },
+    "Logo/Ubuntu": {
+      "key": "87ddaa9bbce797a0eee0b347ee325093e8ee70dd",
+      "set": false
+    },
+    "Logo/Debian": {
+      "key": "e6f96debaedbdba20916f1df3199afdcc81991b8",
+      "set": false
     }
   }
 }

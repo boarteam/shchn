@@ -62,7 +62,8 @@ A view and the model become a scene: which component draws each element, with wh
   - [x] ⚠️ **Writing a YAML document back reflowed the whole view** (`[ laptop, payments ]`, columns broken over many lines): it is written with no line folding and no padding inside brackets
   - [x] ⚠️ **A straight line through an 8 px shared row grazed both boxes' corners**: a line runs straight across only where the two share 20 px of a row
 - [x] **A state's colour is its step**, 2026-12-11 (the user's, after seeing it drawn by hand: "Yes, switch on"): the Tag's Step variant (Not yet amber, Proved plain, Real blue) from each kind's scale (`stepOf` in the model, shared by the scene and the check), never real on a rehearsal host, a note plain, connections uncoloured; legend rows for the steps on the picture. The view's `states: steps` is the default, `plain` opts out. The first real report redrawn with it beside its hand-drawn frame: the same three amber Tags and the same two legend rows
-  - [x] ⚠️ **The Not yet chip is 2 px taller than the plain one**: boxes measured with plain Tags were laid out 2 px short. The draw pass now warns when a box comes out at another size than it was laid out at
+  - [x] ⚠️ **The Not yet chip was 2 px taller than the plain one**: boxes measured with plain Tags were laid out 2 px short. The draw pass now warns when a box comes out at another size than it was laid out at, and that warning found a library bug (the Tag counted its stroke in its size), fixed the same day; measured again, every box is 59 px whatever its step
+- [x] **A host's operating system as its logo**, 2026-12-11 (the user's): a host's `os` fact (macos, linux, ubuntu, debian) picks its Logo, as `tech` does for the other kinds; the first real report's machine shows the Apple mark
 
 ## Phase 3 — The plugin: draw with no LLM 🟢
 

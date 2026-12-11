@@ -23,7 +23,8 @@ import { type LegendMark, type View, selectView, titleOf } from "./view";
 //   calls, starts, reads, writes  Edge             Kind = Call                            dashed while the connection is planned
 //   stands-in-for                 Edge             Kind = Stands in for                   no arrowhead; a Tag at its middle
 //
-// The technology behind a box (`tech`) is its logo, in its top-right corner.
+// The technology behind a box (`tech`) is its logo, in its top-right corner; a host's is its
+// operating system's (`os`).
 
 export type BoxComponent = "Host" | "Zone" | "Service" | "Store" | "External system";
 
@@ -105,6 +106,14 @@ export const LOGOS: Record<string, string> = {
   nestjs: "Logo/NestJS",
   bash: "Logo/Bash",
   "github-actions": "Logo/GitHub Actions",
+};
+
+/** The operating systems the library has a logo for, by a host's `os`. */
+export const OS_LOGOS: Record<string, string> = {
+  macos: "Logo/macOS",
+  linux: "Logo/Linux",
+  ubuntu: "Logo/Ubuntu",
+  debian: "Logo/Debian",
 };
 
 const LEGEND: Record<"call" | "planned" | "stands-in-for", string> = {
@@ -216,8 +225,9 @@ export function systemScene(model: SystemModel, view: View): SystemScene {
       state && e.kind !== "host" && e.kind !== "zone"
         ? [{ label: capitalise(state.is), step }, ...(state.note ? [{ label: capitalise(state.note), step: "Proved" as const }] : [])]
         : [];
-    const tech = textFact(e, "tech");
-    const logo = view.logos && tech ? LOGOS[tech] : undefined;
+    // A host's logo is its operating system's; every other box's, the technology behind it.
+    const tech = e.kind === "host" ? textFact(e, "os") : textFact(e, "tech");
+    const logo = view.logos && tech ? (e.kind === "host" ? OS_LOGOS : LOGOS)[tech] : undefined;
     if (view.logos && tech && !logo) notes.push(`${e.id}: no logo for "${tech}" in the library; drawn without one`);
     const withLogo = (flags: Record<string, boolean>): Record<string, boolean> => ({ ...flags, "Show logo": logo !== undefined });
     const base = { id: e.id, ...(parent ? { parent } : {}), container: holds.has(e.id), ...(logo ? { logo } : {}) };

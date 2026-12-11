@@ -135,7 +135,7 @@ A view with no placement yet is drafted by **ELK** (layered, containers nested, 
 
 | In the model | Component | Variant | On it |
 |---|---|---|---|
-| host | Host | Kind from `type` | Name; Detail = its state |
+| host | Host | Kind from `type` | Name; Detail = its state; its operating system's logo from `os` (macos, linux, ubuntu, debian) |
 | zone | Zone | Kind from `type` | Name |
 | service | Service | State: Running, One-shot, Off | Name; its state, then its note, as Tags: the state's in its step's variant (Not yet, Proved, Real), the note's plain |
 | store | Store | Kind from `type` | Name; state and note as Tags |
@@ -172,7 +172,7 @@ npm run system -- draw <project> <view> --measures result.json [--replace [<id>]
 - **Setting a text property drops its list formatting**: the summary lost its bullets. The runtime sets the list again on the property's text node.
 - **An emptied Content slot keeps its padding** (16 on three sides, none on top): a container's inside is measured from the slot's own padding.
 - **ELK gives an edge's points relative to the container the edge names**, not to the root (the first draft only).
-- **A Tag of another step is not the same size**: the Not yet chip is 2 px taller, so a box holding one is too. Sizes are measured with the steps the picture draws, and the draw pass warns when a box comes out at another size than it was laid out at: measure again.
+- **A box drawn at another size than it was laid out at** means something about it changed after it was measured; the draw pass warns, and the measure pass is run again. It first caught the Tag's Not yet and Real variants counting their stroke in their size, 2 px more than the plain one: fixed in the library, so a box no longer grows when its state changes step.
 - **A YAML document written back reflows the whole file** unless told not to: the view is written with no line folding and no padding inside brackets.
 
 ## Not built yet

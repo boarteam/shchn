@@ -4,7 +4,7 @@ writer: hand
 read: [deploy/README.md, the installation plan]
 
 elements:
-  - { id: laptop, kind: host, type: rehearsal, title: A developer's laptop, source: deploy/README.md }
+  - { id: laptop, kind: host, type: rehearsal, os: macos, title: A developer's laptop, source: deploy/README.md }
   - { id: private, in: laptop, title: The private network }
   - { id: gateway, title: Gateway }
   - { id: monitor, title: Monitor, tech: bash }

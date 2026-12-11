@@ -173,9 +173,9 @@ describe("the check", () => {
     const { model, view } = shop();
     const result = checkView(model, view);
     expect(result.errors).toEqual([]);
-    expect(result.counts).toEqual({ drawn: 96, extracted: 32 });
+    expect(result.counts).toEqual({ drawn: 97, extracted: 32 });
     const kinds = Object.fromEntries(backlogByKind(result.backlog).map((r) => [r.kind, r.count]));
-    expect(kinds).toMatchObject({ state: 16, title: 14, "relation: calls": 10, element: 4, kind: 1 });
+    expect(kinds).toMatchObject({ state: 16, title: 14, "relation: calls": 10, technology: 8, element: 4, kind: 1 });
   });
 
   it("refuses a title that is not one, and a state with no proof", () => {
@@ -193,7 +193,7 @@ describe("the mapping to components", () => {
     const { model, view } = shop();
     const scene = systemScene(model, view);
     const box = (id: string) => scene.boxes.find((b) => b.id === id);
-    expect(box("laptop")).toMatchObject({ component: "Host", container: true, variant: { Kind: "Rehearsal" }, text: { Detail: "Running the suite" } });
+    expect(box("laptop")).toMatchObject({ component: "Host", container: true, variant: { Kind: "Rehearsal" }, text: { Detail: "Running the suite" }, logo: "Logo/macOS", flags: { "Show logo": true } });
     expect(box("private")).toMatchObject({ component: "Zone", parent: "laptop", variant: { Kind: "Network" } });
     const labels = (id: string) => box(id)?.tags.map((t) => t.label);
     expect(box("migrations")).toMatchObject({ component: "Service", variant: { State: "One-shot" }, logo: "Logo/NestJS" });
