@@ -209,8 +209,10 @@ describe("the bundle", () => {
     for (const view of ["report band", "figure band", "ov band"]) expect(page).toContain(`class="${view}"`);
     expect(page).toMatch(/\.report \.shchn-view,\.report \.shchn-strip\.wide \.shchn-bars-frame\{margin-inline:calc\(50% - var\(--vw,100vw\)\/2 \+ var\(--gutter\)\)\}/);
     expect(page).toMatch(/\.report \.shchn-stage\.full \.shchn-view\{margin-inline:0\}/);
-    // One column of 960 px, the PNG's text width, which every block of words fills
-    expect(page).toContain(".page{max-width:calc(960px + 2 * var(--gutter));");
+    // One column of 960 px, the PNG's text width, which every block of words fills; no padding under the band, which
+    // runs to the bottom of the window
+    expect(page).toContain(".page{max-width:calc(960px + 2 * var(--gutter));width:100%;margin:0 auto;padding:40px var(--gutter) 0;flex:1;");
+    expect(page).toContain("#view>.band{flex:1}");
     // The open phase keeps its highlight whether or not it opens: its rule comes after a still row's
     expect(page.indexOf(".ph[aria-current=page],.ph[aria-current=page]:hover{")).toBeGreaterThan(page.indexOf(".ph.still:hover{"));
     // A status chip is coloured by its status, not by being open
