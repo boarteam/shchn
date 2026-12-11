@@ -12,6 +12,7 @@ give the same bytes, and a host serves the folder as it is.
 | [system-pictures.md](system-pictures.md) | **The source**: the model, the views, the plan files, a report pinned to its commits |
 | [`src/core/system/site.ts`](../src/core/system/site.ts), [`post.ts`](../src/core/system/post.ts) | The data and the post, pure |
 | [`tools/lib/systemSite.ts`](../tools/lib/systemSite.ts), [`tools/site/index.html`](../tools/site/index.html) | The command and the page's template |
+| [`src/web/system/scene.ts`](../src/web/system/scene.ts) | The renderer: a scene drawn in the browser, with the library's geometry, tokens and text styles as [`svg.ts`](../src/core/system/svg.ts) draws it for a file |
 
 ## The command
 
@@ -24,6 +25,8 @@ It reads the project as `check` does, adds what the page needs that a picture do
 | File | What |
 |---|---|
 | `index.html` | The page: [`tools/site/index.html`](../tools/site/index.html), the same bytes on every build. It reads `site.json` beside it |
+| `viewer.js` | The renderer, bundled by Vite into one script that sets `ShchnScene.drawScene(element, scene, options)` |
+| `fonts.css` | Inter and JetBrains Mono at the weights the scenes use, whole, as `@font-face` rules with `data:` URLs, which every host lets a page load |
 | `site.json` | The plans in the page's order, each phase with its name, status, share and its report's address; the reports with their plan, phase, view, status, `as_of`, goal, title, the first line of their summary and their scene. Keys sorted at every level, no build time |
 | `scenes/<report>.json` | Each report's laid-out scene, which the page draws |
 | `posts/<report>/post.md` | The post: one or two sentences and a link |
@@ -54,9 +57,17 @@ ids where it does not; the build says which.
   phase highlighted with its status at the right, and a quiet status on any other phase that has
   started. Only the open phase and two on each side are shown; a row at either end stands for the
   rest and shows them all.
-- **The open phase's picture** at the width of the page, with its plan's strip inside it, drawn by
-  the page from the report's scene, or a line saying there is no report yet. ⚠️ The renderer is not
-  written yet: until it is, the page names the report and draws nothing.
+- **The open phase's report**, drawn by the page from its scene: the eyebrow, the plan's strip (its
+  bars laid out at the page's width with `barWidths`, each a link to its phase), the title and
+  summary, the picture, the legend and the source with the commits it was read at. Or a line
+  saying there is no report yet.
+
+**The picture.** It fits the width to begin with. A pinch, or the wheel with Ctrl or ⌘, zooms at
+the pointer, and the −, Fit and + buttons above it zoom at its middle; dragging moves it, and once
+it is zoomed past its width the wheel moves it too (before that the wheel scrolls the page). A
+click or Enter on a box or a line outlines it and lists its facts under the picture: each fact,
+its value, its writer, and where it was read, with the commit; a second click, Close, or a click
+on the background clears it.
 
 A reported phase shows its report's status, which may say more than the plan does yet ("in review"
 while the plan still says "in progress").
@@ -92,7 +103,7 @@ The pictures' own modules draw, and the site calls them by name when they are th
 
 | Function | Module | Gives |
 |---|---|---|
-| `sceneJsonOf(project, viewId)` | `tools/lib/systemSvg.ts`, once written | The laid-out scene as versioned JSON, which the page draws |
+| `sceneJsonOf(project, viewId)` | `tools/lib/systemWeb.ts` | The laid-out scene as versioned JSON, which the page draws |
 | `teaserOf(project, viewId)` | `tools/lib/systemTeaser.ts`, once written | The teaser card as PNG, for the post |
 | `pngOf(project, viewId)` | `tools/lib/systemSvg.ts` | The full picture as PNG, for the post |
 

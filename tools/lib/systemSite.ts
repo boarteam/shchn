@@ -13,6 +13,8 @@ import { type Project, loadProject } from "./systemProject";
 // a folder that a host serves as it is:
 //
 //   index.html                 the page: tools/site/index.html, the same bytes on every build
+//   viewer.js                  what draws a scene in the page: src/web/system/, bundled
+//   fonts.css                  Inter and JetBrains Mono, whole, as data: URLs
 //   site.json                  the plans, their phases and the reports (src/core/system/site.ts)
 //   scenes/<report>.json       each report's scene, exported by the pictures' sceneJsonOf: the page draws it
 //   posts/<report>/post.md     the post for the team's chat (src/core/system/post.ts)
@@ -43,6 +45,33 @@ export interface PictureMakers {
 }
 
 const TEMPLATE = new URL("../site/index.html", import.meta.url);
+const VIEWER = new URL("../../src/web/system/viewer.ts", import.meta.url).pathname;
+
+/** The page's renderer as one script, bundled by Vite: the same source gives the same bytes. */
+export async function viewerJs(): Promise<string> {
+  const { build } = await import("vite");
+  const result = await build({
+    configFile: false,
+    logLevel: "silent",
+    build: { write: false, minify: true, lib: { entry: VIEWER, name: "ShchnScene", formats: ["iife"], fileName: () => "viewer.js" } },
+  });
+  const outputs = (Array.isArray(result) ? result : [result]) as Array<{ output?: Array<{ type: string; code?: string }> }>;
+  const chunk = outputs.flatMap((o) => o.output ?? []).find((c) => c.type === "chunk");
+  if (!chunk?.code) throw new SystemModelError("the viewer was not bundled: Vite gave no script");
+  return chunk.code;
+}
+
+/** The fonts the scenes are set in, whole, as @font-face rules with data: URLs, which every host lets a page load. */
+export async function fontsCss(): Promise<string> {
+  const { fontFiles } = await import("./systemFonts");
+  return Object.entries(fontFiles())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([key, file]) => {
+      const [family, weight] = [key.replace(/ \d+$/, ""), key.split(" ").at(-1)];
+      return `@font-face{font-family:"${family}";font-weight:${weight};font-style:normal;font-display:block;src:url(data:font/woff2;base64,${readFileSync(file).toString("base64")}) format("woff2")}\n`;
+    })
+    .join("");
+}
 
 export function siteSettings(project: Project): SiteSettings {
   const file = join(project.dir, "config.yaml");
@@ -69,10 +98,11 @@ export async function pictureMakers(): Promise<PictureMakers> {
       return {};
     }
   };
+  const web = await load("./systemWeb");
   const svg = await load("./systemSvg");
   const teaser = await load("./systemTeaser");
   return {
-    ...(typeof svg.sceneJsonOf === "function" ? { scene: svg.sceneJsonOf as PictureMakers["scene"] } : {}),
+    ...(typeof web.sceneJsonOf === "function" ? { scene: web.sceneJsonOf as PictureMakers["scene"] } : {}),
     ...(typeof teaser.teaserOf === "function" ? { teaser: teaser.teaserOf as PictureMakers["teaser"] } : {}),
     ...(typeof svg.pngOf === "function" ? { png: svg.pngOf as PictureMakers["png"] } : {}),
   };
@@ -110,6 +140,8 @@ export async function bundleOf(project: Project, settings: SiteSettings, makers:
   if (errors.length > 0) throw new SystemModelError(`the site cannot be built:\n  ${errors.join("\n  ")}`);
   notes.push(...shown);
   files.set("index.html", readFileSync(TEMPLATE, "utf8"));
+  files.set("viewer.js", await viewerJs());
+  files.set("fonts.css", await fontsCss());
   files.set("site.json", siteJson(data));
 
   if (!settings.page) notes.push("no posts: config.yaml's site.page, the address the posts link to, is not set");

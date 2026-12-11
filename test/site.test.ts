@@ -114,14 +114,22 @@ describe("the bundle", () => {
     const two = temp();
     const first = writeBundle(join(one, "site"), (await bundleOf(loadProject(SHOP), settings, fakeMakers)).files);
     const second = writeBundle(join(two, "site"), (await bundleOf(loadProject(SHOP), settings, fakeMakers)).files);
-    expect(first).toEqual(["index.html", "posts/installation-1/picture.png", "posts/installation-1/post.md", "posts/installation-1/teaser.png", "scenes/installation-1.json", "site.json"]);
+    expect(first).toEqual(["fonts.css", "index.html", "posts/installation-1/picture.png", "posts/installation-1/post.md", "posts/installation-1/teaser.png", "scenes/installation-1.json", "site.json", "viewer.js"]);
     expect(second).toEqual(first);
     for (const f of first) expect(readFileSync(join(two, "site", f))).toEqual(readFileSync(join(one, "site", f)));
-  });
+    // The page loads its renderer and its fonts from the folder, and nothing else from outside
+    const script = readFileSync(join(one, "site", "viewer.js"), "utf8");
+    expect(script).toMatch(/ShchnScene/);
+    expect(script).toMatch(/shchn\.scene\/1/);
+    expect(readFileSync(join(one, "site", "fonts.css"), "utf8").match(/@font-face/g)).toHaveLength(5);
+    const page = readFileSync(join(one, "site", "index.html"), "utf8");
+    expect(page).toMatch(/<script src="viewer\.js">/);
+    expect(page).not.toMatch(/https?:\/\/(?!www\.w3\.org)/);
+  }, 60_000);
 
   it("says what it left out while the pictures' functions are not there", async () => {
     const { files, notes } = await bundleOf(loadProject(SHOP), { title: "The shop: progress" }, {});
-    expect([...files.keys()].sort()).toEqual(["index.html", "site.json"]);
+    expect([...files.keys()].sort()).toEqual(["fonts.css", "index.html", "site.json", "viewer.js"]);
     expect(notes).toEqual([
       "no scenes: the pictures' sceneJsonOf is not there yet, so the page draws no picture",
       "no posts: config.yaml's site.page, the address the posts link to, is not set",
@@ -149,6 +157,6 @@ describe("the bundle", () => {
     writeFileSync(config, `${readFileSync(config, "utf8")}\nsite:\n  title: "The shop: progress"\n  page: https://example.com/progress\n`);
     expect(siteSettings(loadProject(root))).toEqual({ title: "The shop: progress", page: "https://example.com/progress" });
     const { files } = await buildSite(root, join(root, "out"), {});
-    expect(files).toEqual(["index.html", "posts/installation-1/post.md", "site.json"]);
+    expect(files).toEqual(["fonts.css", "index.html", "posts/installation-1/post.md", "site.json", "viewer.js"]);
   });
 });

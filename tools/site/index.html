@@ -5,9 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Progress</title>
 <meta name="claude:search" content="A progress page over a project's plans: the plans as a row of buttons, the chosen plan's phases around the open one, and the picture that reports on the open phase. A reader picks a plan, then a phase, and sees its report. Resembles a project status page with diagrams.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="fonts.css">
 <style>
 /* VOICE: a quiet status page in the pictures' own design language; the picture is the content.
    IDEA: a register of reports: the plans as buttons, a plan's phases as rows, the open phase's report below.
@@ -39,7 +37,8 @@ h1{font-size:28px;line-height:1.2;font-weight:600;margin:0 0 24px}
 .ph[aria-current=page] .st{background:var(--blue5);color:#fff}
 .ph.more{color:var(--mute);cursor:pointer}
 .figure{background:var(--paper);border-radius:4px;overflow:hidden}
-.figure img{display:block;width:100%;height:auto}
+.report{background:#f8fafc;color:#0f172a;border-radius:4px;padding:48px}
+@media(max-width:700px){.report{padding:20px}}
 .empty{padding:56px 24px;text-align:center;color:var(--mute)}
 </style>
 </head>
@@ -50,6 +49,7 @@ h1{font-size:28px;line-height:1.2;font-weight:600;margin:0 0 24px}
   <nav aria-label="Phases"><ul class="phases" id="phases"></ul></nav>
   <main id="view"><div class="figure"><div class="empty">Loading</div></div></main>
 </div>
+<script src="viewer.js"></script>
 <script>
 {
 const STATUS={'done':'Done','in review':'In review','in progress':'In progress','not started':'Not started'};
@@ -76,7 +76,7 @@ function route(){
   if(to-from<n){if(from===0)to=Math.min(all.length,n);else from=Math.max(0,all.length-n)}
   if(whole){from=0;to=all.length}
   const row=x=>{const open=x===cur,st=open||x.status!=='not started'?`<span class="st">${esc(STATUS[x.status]||x.status)}</span>`:'<span></span>';
-    return `<li><a class="ph" href="#${esc(plan.id+'-'+x.id)}"${open?' aria-current="page"':''}><span class="id">${esc(x.id)}</span><span>${esc(x.name)}</span>${st}</a></li>`};
+    return `<li><a class="ph" href="#${esc(plan.id+'-'+x.id)}"${open?' aria-current="page"':''}><span class="id">${esc(x.id)}</span><span>${x.name===x.id?'':esc(x.name)}</span>${st}</a></li>`};
   const more=(attr,text)=>`<li><button type="button" class="ph more" ${attr}><span class="id">…</span><span>${esc(text)}</span><span></span></button></li>`;
   const s=k=>k>1?'s':'';
   let rows=all.slice(from,to).map(row).join('');
@@ -87,9 +87,14 @@ function route(){
   list.querySelectorAll('[data-more]').forEach(b=>b.onclick=()=>{whole=true;route()});
   list.querySelectorAll('[data-less]').forEach(b=>b.onclick=()=>{whole=false;route()});
   const r=cur.report&&DATA.reports.find(x=>x.id===cur.report),v=document.getElementById('view');
-  // The report's picture is drawn here from its scene (scenes/<report>.json) by the page's renderer, which is still to come.
-  v.innerHTML=`<div class="figure"><div class="empty">${r?esc(r.title)+(r.scene?'':' — its picture is not drawn yet.'):'No report on phase '+esc(cur.id)+' yet.'}</div></div>`;
+  if(!r||!r.scene){v.innerHTML=`<div class="figure"><div class="empty">${r?esc(r.title)+' — its picture is not drawn yet.':'No report on phase '+esc(cur.id)+' yet.'}</div></div>`;return}
+  // The report's picture, drawn here from its scene by viewer.js: zoom and drag, a part's facts on a click, the strip's bars as links.
+  const at=++drawn;
+  scene(r.scene).then(s=>{if(at!==drawn)return;v.innerHTML='<div class="report"></div>';return ShchnScene.drawScene(v.firstChild,s,{href:(p,ph)=>'#'+p+'-'+ph})})
+    .catch(()=>{if(at===drawn)v.innerHTML='<div class="figure"><div class="empty">The picture could not be drawn.</div></div>'});
 }
+const SCENES={};let drawn=0;
+const scene=src=>SCENES[src]||(SCENES[src]=fetch(src).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}));
 fetch('site.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(d=>{
   DATA=d;document.title=d.title;document.getElementById('title').textContent=d.title;
   window.addEventListener('hashchange',route);route();
