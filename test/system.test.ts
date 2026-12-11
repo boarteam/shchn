@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { backlogByKind, checkView } from "../src/core/system/check";
 import { GAP, type Measures, type Placement, layoutScene } from "../src/core/system/layout";
-import { type SystemModel, SystemModelError, loadModel, mergeFragments, parseFragment } from "../src/core/system/model";
+import { type SystemModel, SystemModelError, loadModel, mergeFragments, parseFragment, stepOf } from "../src/core/system/model";
 import { checkPlacement } from "../src/core/system/placement";
 import { type SystemScene, systemScene } from "../src/core/system/scene";
 import { type View, parseView, selectView } from "../src/core/system/view";
@@ -195,9 +195,13 @@ describe("the mapping to components", () => {
     const box = (id: string) => scene.boxes.find((b) => b.id === id);
     expect(box("laptop")).toMatchObject({ component: "Host", container: true, variant: { Kind: "Rehearsal" }, text: { Detail: "Running the suite" } });
     expect(box("private")).toMatchObject({ component: "Zone", parent: "laptop", variant: { Kind: "Network" } });
-    expect(box("migrations")).toMatchObject({ component: "Service", variant: { State: "One-shot" }, logo: "Logo/NestJS", tags: ["Rehearsed"] });
-    expect(box("admin")).toMatchObject({ variant: { State: "Off" }, tags: ["Planned", "Phase 2"] });
-    expect(box("ops")).toMatchObject({ tags: ["Rehearsed", "Partial: no restore yet"], flags: { "Show badges": true, "Show image": false } });
+    const labels = (id: string) => box(id)?.tags.map((t) => t.label);
+    expect(box("migrations")).toMatchObject({ component: "Service", variant: { State: "One-shot" }, logo: "Logo/NestJS" });
+    expect(labels("migrations")).toEqual(["Rehearsed"]);
+    expect(box("admin")).toMatchObject({ variant: { State: "Off" } });
+    expect(labels("admin")).toEqual(["Planned", "Phase 2"]);
+    expect(box("ops")).toMatchObject({ flags: { "Show badges": true, "Show image": false } });
+    expect(labels("ops")).toEqual(["Rehearsed", "Partial: no restore yet"]);
     expect(box("db")).toMatchObject({ component: "Store", variant: { Kind: "Database" }, logo: "Logo/PostgreSQL" });
     expect(box("payments-emulator")).toMatchObject({ component: "External system", variant: { Kind: "Emulated" } });
     // A container comes before what it holds.
@@ -211,7 +215,60 @@ describe("the mapping to components", () => {
     expect(scene.edges.find((e) => e.to === "payments")).toMatchObject({ kind: "Stands in for", arrow: false, label: "Stands in for" });
     expect(scene.edges.find((e) => e.from === "router" && e.to === "admin")?.planned).toBe(true);
     expect(scene.edges.find((e) => e.from === "router" && e.to === "web")?.planned).toBe(false);
+    expect(scene.legend.rows.map((r) => r.mark)).toEqual(["call", "planned", "stands-in-for", "proved", "not-yet"]);
+  });
+});
+
+describe("a state's step", () => {
+  const model = (hostType: string, state: string, kind = "service") =>
+    loadModel([
+      {
+        file: "model/h.yaml",
+        text: `writer: hand\nelements:\n  - { id: box, kind: host, type: ${hostType} }\n  - { id: part, kind: ${kind}, in: box }\nstates:\n  - { of: part, is: ${state}, proof: p }\n  - { of: box, is: running the suite, proof: p }`,
+      },
+    ]);
+
+  it("falls on its kind's scale: not there yet, proved, real", () => {
+    expect(stepOf(model("production", "planned"), "part")).toEqual({ step: "not-yet", capped: false });
+    expect(stepOf(model("production", "rehearsed"), "part")).toEqual({ step: "proved", capped: false });
+    expect(stepOf(model("production", "live"), "part")).toEqual({ step: "real", capped: false });
+    expect(stepOf(model("production", "stand-in", "external"), "part")?.step).toBe("not-yet");
+    expect(stepOf(model("production", "restorable", "store"), "part")?.step).toBe("real");
+  });
+
+  it("is never real on a rehearsal host, and a host running the suite is real only for real", () => {
+    expect(stepOf(model("rehearsal", "deployed"), "part")).toEqual({ step: "proved", capped: true });
+    expect(stepOf(model("production", "planned"), "box")?.step).toBe("real");
+    expect(stepOf(model("rehearsal", "planned"), "box")?.step).toBe("proved");
+    expect(stepOf(model("temporary", "planned"), "box")?.step).toBe("proved");
+  });
+
+  it("is an error in the check when a rehearsal's state says real", () => {
+    const view = parseView("goal: g\nframe: { eyebrow: E, title: T }\nshow: [box]\ntitles: { box: Box, part: Part }", "views/v.yaml");
+    expect(checkView(model("rehearsal", "deployed"), view).errors).toContain('part: "deployed" on a rehearsal host. Nothing on a rehearsal is real, whatever its state says');
+    expect(checkView(model("production", "deployed"), view).errors).toEqual([]);
+  });
+
+  it("colours a state's Tag by default, its note plain, and adds the legend's rows for the steps on the picture", () => {
+    const { model: shopModel, view } = shop();
+    const scene = systemScene(shopModel, view);
+    const tags = (id: string) => scene.boxes.find((b) => b.id === id)?.tags;
+    expect(tags("admin")).toEqual([{ label: "Planned", step: "Not yet" }, { label: "Phase 2", step: "Proved" }]);
+    expect(tags("payments-emulator")).toEqual([{ label: "Stand-in", step: "Not yet" }]);
+    expect(tags("api")).toEqual([{ label: "Rehearsed", step: "Proved" }]);
+    expect(scene.legend.rows.slice(-2)).toEqual([
+      { mark: "proved", meaning: "Proved on the rehearsal: a part rehearsed, a store written", tag: { label: "Rehearsed", step: "Proved" } },
+      { mark: "not-yet", meaning: "Not there yet: planned, a stand-in, no access yet", tag: { label: "Planned", step: "Not yet" } },
+    ]);
+  });
+
+  it("draws every Tag alike with states: plain", () => {
+    const { model: shopModel, view } = shop();
+    const scene = systemScene(shopModel, { ...view, states: "plain" });
+    expect(scene.boxes.flatMap((b) => b.tags).every((t) => t.step === "Proved")).toBe(true);
     expect(scene.legend.rows.map((r) => r.mark)).toEqual(["call", "planned", "stands-in-for"]);
+    expect(parseView("goal: g\nframe: { eyebrow: E, title: T }\nshow: [a]\nstates: plain", "views/v.yaml").states).toBe("plain");
+    expect(parseView("goal: g\nframe: { eyebrow: E, title: T }\nshow: [a]", "views/v.yaml").states).toBe("steps");
   });
 });
 

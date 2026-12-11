@@ -59,6 +59,23 @@ export const STATES: Record<ElementKind | "connection", readonly string[]> = {
   zone: ["planned", "built"],
 };
 
+/**
+ * How real a state is: each kind's scale falls on three steps, the same on every picture, and a
+ * state's Tag takes its step's colour (docs/nestjs-visualizations.md, "A state's colour is its step").
+ * Nothing on a rehearsal host is on the real step, whatever its state says. Connections take no step:
+ * a dashed line already says planned.
+ */
+export const STEPS = ["not-yet", "proved", "real"] as const;
+export type Step = (typeof STEPS)[number];
+
+const STEP_OF: Record<ElementKind, Record<string, Step>> = {
+  service: { planned: "not-yet", built: "not-yet", rehearsed: "proved", deployed: "real", live: "real" },
+  store: { planned: "not-yet", written: "proved", restorable: "real", "restorable to a second": "real" },
+  external: { "stand-in": "not-yet", "no access yet": "not-yet", "can connect": "proved", "can read": "real", "can write": "real" },
+  host: { planned: "not-yet", ordered: "not-yet", "handed over": "not-yet", ready: "proved", "running the suite": "proved" },
+  zone: { planned: "not-yet", built: "proved" },
+};
+
 export type Value = string | number | boolean | string[];
 
 /** One fact and who gave it. */
@@ -426,4 +443,29 @@ export function loadModel(files: Array<{ file: string; text: string }>): SystemM
   const model = mergeFragments(files.map(({ file, text: t }) => parseFragment(t, file)));
   checkContainment(model);
   return model;
+}
+
+/** The host an element runs on: itself if it is one, else the nearest host that holds it. */
+export function hostOf(model: SystemModel, e: Element): Element | undefined {
+  for (let at: Element | undefined = e; at; at = parentOf(model, at)) if (at.kind === "host") return at;
+  return undefined;
+}
+
+/**
+ * An element's state's step, and whether a rehearsal host held it back from the real step. A host
+ * running the suite is real when it is a production or development host, proved when it is a
+ * rehearsal or a temporary one. Undefined for an element with no state, and for a connection.
+ */
+export function stepOf(model: SystemModel, id: string): { step: Step; capped: boolean } | undefined {
+  const e = model.elements.get(id);
+  const s = e ? stateOf(model, id) : undefined;
+  if (!e || !s) return undefined;
+  let step = STEP_OF[e.kind][s.is] ?? "proved";
+  if (e.kind === "host" && s.is === "running the suite") {
+    const type = textFact(e, "type");
+    step = type === "production" || type === "development" ? "real" : "proved";
+  }
+  const onRehearsal = textFact(hostOf(model, e) ?? e, "type") === "rehearsal" && hostOf(model, e) !== undefined;
+  if (step === "real" && onRehearsal) return { step: "proved", capped: true };
+  return { step, capped: false };
 }

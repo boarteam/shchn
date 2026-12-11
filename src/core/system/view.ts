@@ -40,8 +40,11 @@ export interface View {
   logos: boolean;
   /** Draw an image's name on a service. */
   images: boolean;
-  /** Draw each part's state and its note as tags. */
-  states: boolean;
+  /**
+   * Each part's state and its note as Tags: `steps` (the default) colours a state's Tag by its step,
+   * `plain` draws every Tag alike, `none` draws no state.
+   */
+  states: "steps" | "plain" | "none";
   /** The meaning of each mark in the legend, where the default does not fit this picture. */
   legend: Partial<Record<LegendMark, string>>;
   layout: Layout;
@@ -63,7 +66,7 @@ export interface Layout {
 /** The key of `layout.columns` for what sits at the picture's top level. */
 export const TOP = "picture";
 
-export const LEGEND_MARKS = ["call", "planned", "stands-in-for"] as const;
+export const LEGEND_MARKS = ["call", "planned", "stands-in-for", "proved", "not-yet", "real"] as const;
 export type LegendMark = (typeof LEGEND_MARKS)[number];
 
 /** Relations drawn unless a view lists its own: all but start order. */
@@ -91,6 +94,13 @@ function flag(value: unknown, at: string, fallback: boolean): boolean {
   if (value === undefined || value === null) return fallback;
   if (typeof value !== "boolean") throw new SystemModelError(`${at}: expected true or false`);
   return value;
+}
+
+function statesOf(value: unknown, at: string): View["states"] {
+  if (value === undefined || value === null || value === true || value === "steps") return "steps";
+  if (value === "plain") return "plain";
+  if (value === false || value === "none") return "none";
+  throw new SystemModelError(`${at}: expected steps, plain or none`);
 }
 
 function columnsOf(value: unknown, at: string): Record<string, string[][]> {
@@ -154,7 +164,7 @@ export function parseView(source: string, file: string): View {
     titles: Object.fromEntries(Object.entries(titles).map(([k, v]) => [k, text(v, `${file}: titles.${k}`)])),
     logos: flag(d.logos, `${file}: logos`, true),
     images: flag(d.images, `${file}: images`, false),
-    states: flag(d.states, `${file}: states`, true),
+    states: statesOf(d.states, `${file}: states`),
     legend: Object.fromEntries(Object.entries(legend).map(([k, v]) => [k, text(v, `${file}: legend.${k}`)])),
     layout: {
       direction,

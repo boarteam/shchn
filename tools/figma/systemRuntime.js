@@ -102,8 +102,9 @@ async function instance(name, { variant, text, flags, logo } = {}) {
   if (Object.keys(props).length > 0) node.setProperties(props);
   return node;
 }
-async function tag(label) {
-  return instance('Tag', { text: { Label: label } });
+// A Tag, in its step's variant: Not yet, Proved (the plain chip, and a note's) or Real.
+async function tag(label, step) {
+  return instance('Tag', { variant: { Step: step || 'Proved' }, text: { Label: label } });
 }
 
 // A box of the scene, with its tags in Badges; a container with its Content slot emptied.
@@ -116,7 +117,7 @@ async function box(spec, parent) {
   } else if (spec.component !== 'Host' && spec.component !== 'Zone') {
     const badges = slot(node, 'Badges');
     empty(badges);
-    for (const label of spec.tags) append(badges, await tag(label));
+    for (const t of spec.tags) append(badges, await tag(t.label, t.step));
     // A slot given one child keeps its empty size when Figma draws it, though the API reports the right one;
     // turning the slot off and on lays it out again.
     if (spec.flags && spec.flags['Show badges']) {
@@ -149,6 +150,10 @@ async function legend(parent) {
     const r = append(rows, await instance('Legend row', { text: { Meaning: row.meaning } }));
     const sample = slot(r, 'Sample');
     empty(sample);
+    if (row.tag) {
+      append(sample, await tag(row.tag.label, row.tag.step));
+      continue;
+    }
     const edge = append(sample, await instance('Edge', { variant: { Kind: row.edge } }));
     if (row.planned) {
       const line = edge.findOne((n) => n.type === 'VECTOR');
@@ -299,6 +304,10 @@ for (const spec of scene.boxes.filter((b) => !b.container)) {
   const node = await box(spec, body);
   const p = at(spec.id);
   node.x = p.x; node.y = p.y;
+  // A box drawn at another size than it was laid out at was measured before something about it changed.
+  if (Math.round(node.width) !== p.w || Math.round(node.height) !== p.h) {
+    warnings.push(`${spec.id} is ${Math.round(node.width)}x${Math.round(node.height)}, laid out at ${p.w}x${p.h}: run the measure pass again`);
+  }
   counts.boxes++;
 }
 

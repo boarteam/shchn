@@ -1,4 +1,4 @@
-import { type Element, type Relation, type SystemModel, fact, relationKey, stateOf, textFact } from "./model";
+import { type Element, type ElementKind, type Relation, type Step, type SystemModel, fact, hostOf, relationKey, stateOf, stepOf, textFact } from "./model";
 import { type LegendMark, type View, selectView, titleOf } from "./view";
 
 // The mapping: which design-system component draws each part of a system on one
@@ -14,7 +14,9 @@ import { type LegendMark, type View, selectView, titleOf } from "./view";
 //   zone                          Zone             Kind = Network | Internet | Owner |    Name
 //                                                  Site
 //   service                       Service          State = Running | One-shot | Off       Name; its state, then the note on it,
-//                                                                                         as Tags in Badges
+//                                                                                         as Tags in Badges; the state's Tag
+//                                                                                         in its step's variant (Not yet,
+//                                                                                         Proved, Real), the note's plain
 //   store                         Store            Kind = Database | Volume | Archive |   Name; state and note as Tags
 //                                                  Folder | Remote copy
 //   external                      External system  Kind = Live | Development | Emulated   Name; state and note as Tags
@@ -37,8 +39,16 @@ export interface SceneBox {
   flags: Record<string, boolean>;
   /** A logo component's name, "Logo/PostgreSQL". */
   logo?: string;
-  /** Labels of the Tags in its Badges slot. */
-  tags: string[];
+  /** The Tags in its Badges slot: a state's own takes its step's variant, a note's is plain. */
+  tags: SceneTag[];
+}
+
+/** The Tag's Step variant: how real a state is. */
+export type StepVariant = "Not yet" | "Proved" | "Real";
+
+export interface SceneTag {
+  label: string;
+  step: StepVariant;
 }
 
 export type EdgeComponent = "Call" | "Stands in for";
@@ -56,11 +66,13 @@ export interface SceneEdge {
   label?: string;
 }
 
+/** A row of the legend: a line's sample, or a state's Tag in its step's variant. */
 export interface LegendRow {
   mark: LegendMark;
   meaning: string;
-  edge: EdgeComponent;
-  planned: boolean;
+  edge?: EdgeComponent;
+  planned?: boolean;
+  tag?: SceneTag;
 }
 
 export interface SystemScene {
@@ -95,11 +107,47 @@ export const LOGOS: Record<string, string> = {
   "github-actions": "Logo/GitHub Actions",
 };
 
-const LEGEND: Record<LegendMark, string> = {
+const LEGEND: Record<"call" | "planned" | "stands-in-for", string> = {
   call: "Calls; the arrow points at the one called",
   planned: "A planned call, not built yet",
   "stands-in-for": "Stands in for the real system; nothing flows along it",
 };
+
+const STEP_VARIANT: Record<Step, StepVariant> = { "not-yet": "Not yet", proved: "Proved", real: "Real" };
+
+/**
+ * What each step's legend row says, a phrase per state, in the order a row lists them. The Proved row says
+ * "on the rehearsal" when everything on it was proved on a rehearsal host.
+ */
+const STEP_PHRASES: Record<Step, Array<[ElementKind, string, string]>> = {
+  "not-yet": [
+    ["service", "planned", "planned"],
+    ["store", "planned", "planned"],
+    ["host", "planned", "planned"],
+    ["service", "built", "built, not yet rehearsed"],
+    ["host", "ordered", "ordered"],
+    ["host", "handed over", "handed over"],
+    ["external", "stand-in", "a stand-in"],
+    ["external", "no access yet", "no access yet"],
+  ],
+  proved: [
+    ["service", "rehearsed", "a part rehearsed"],
+    ["store", "written", "a store written"],
+    ["external", "can connect", "a system we can connect to"],
+    ["host", "ready", "a machine ready"],
+    ["host", "running the suite", "a machine running the suite"],
+  ],
+  real: [
+    ["service", "deployed", "a part deployed"],
+    ["service", "live", "a part live"],
+    ["store", "restorable", "a store that restores"],
+    ["store", "restorable to a second", "a store that restores to a second machine"],
+    ["external", "can read", "a system we read"],
+    ["external", "can write", "a system we write to"],
+    ["host", "running the suite", "a machine running the suite"],
+  ],
+};
+const STEP_HEADLINE: Record<Step, string> = { "not-yet": "Not there yet", proved: "Proved", real: "Real" };
 
 const CALL_KINDS = new Set(["calls", "starts", "reads", "writes"]);
 
@@ -119,6 +167,36 @@ function depth(model: SystemModel, e: Element, shown: Set<string>): number {
   return d;
 }
 
+/**
+ * The legend's rows for the states' colours: when a Not yet or a Real Tag is on the picture, a row for each
+ * step there, the Proved row beside them so that the colour reads against the plain Tag. Each row's sample is
+ * a Tag of its step, labelled with the first state its meaning names.
+ */
+function stepRows(model: SystemModel, view: View, elements: Element[]): LegendRow[] {
+  if (view.states !== "steps") return [];
+  const present = new Map<Step, Array<{ kind: ElementKind; is: string; onRehearsal: boolean }>>();
+  for (const e of elements) {
+    const state = stateOf(model, e.id);
+    const s = stepOf(model, e.id);
+    if (!state || !s || e.kind === "host" || e.kind === "zone") continue;
+    const host = hostOf(model, e);
+    present.set(s.step, [...(present.get(s.step) ?? []), { kind: e.kind, is: state.is, onRehearsal: host !== undefined && textFact(host, "type") === "rehearsal" }]);
+  }
+  if (!present.has("not-yet") && !present.has("real")) return [];
+  const rows: LegendRow[] = [];
+  for (const step of ["proved", "not-yet", "real"] as const) {
+    const here = present.get(step);
+    if (!here) continue;
+    const phrases = STEP_PHRASES[step].filter(([kind, is]) => here.some((h) => h.kind === kind && h.is === is));
+    const first = phrases[0];
+    const said = [...new Set(phrases.map(([, , phrase]) => phrase))];
+    const headline = step === "proved" && here.every((h) => h.onRehearsal) ? "Proved on the rehearsal" : STEP_HEADLINE[step];
+    const mark: LegendMark = step;
+    rows.push({ mark, meaning: view.legend[mark] ?? `${headline}: ${said.join(", ")}`, tag: { label: capitalise(first ? first[1] : step), step: STEP_VARIANT[step] } });
+  }
+  return rows;
+}
+
 export function systemScene(model: SystemModel, view: View): SystemScene {
   const selection = selectView(model, view);
   const notes: string[] = [];
@@ -132,8 +210,12 @@ export function systemScene(model: SystemModel, view: View): SystemScene {
     const inside = textFact(e, "in");
     const parent = inside !== undefined && shown.has(inside) ? inside : undefined;
     const name = titleOf(view, e) ?? e.id;
-    const state = view.states ? stateOf(model, e.id) : undefined;
-    const tags = state && e.kind !== "host" && e.kind !== "zone" ? [capitalise(state.is), ...(state.note ? [capitalise(state.note)] : [])] : [];
+    const state = view.states !== "none" ? stateOf(model, e.id) : undefined;
+    const step = view.states === "steps" ? STEP_VARIANT[stepOf(model, e.id)?.step ?? "proved"] : "Proved";
+    const tags: SceneTag[] =
+      state && e.kind !== "host" && e.kind !== "zone"
+        ? [{ label: capitalise(state.is), step }, ...(state.note ? [{ label: capitalise(state.note), step: "Proved" as const }] : [])]
+        : [];
     const tech = textFact(e, "tech");
     const logo = view.logos && tech ? LOGOS[tech] : undefined;
     if (view.logos && tech && !logo) notes.push(`${e.id}: no logo for "${tech}" in the library; drawn without one`);
@@ -211,12 +293,13 @@ export function systemScene(model: SystemModel, view: View): SystemScene {
   });
 
   const rows: LegendRow[] = [];
-  const row = (mark: LegendMark, edge: EdgeComponent, planned: boolean): void => {
+  const row = (mark: keyof typeof LEGEND, edge: EdgeComponent, planned: boolean): void => {
     rows.push({ mark, meaning: view.legend[mark] ?? LEGEND[mark], edge, planned });
   };
   if (drawnEdges.some((e) => e.kind === "Call" && !e.planned)) row("call", "Call", false);
   if (drawnEdges.some((e) => e.kind === "Call" && e.planned)) row("planned", "Call", true);
   if (drawnEdges.some((e) => e.kind === "Stands in for")) row("stands-in-for", "Stands in for", false);
+  rows.push(...stepRows(model, view, ordered));
 
   if (!view.layout.columns) notes.push("no placement yet: a layout engine places the boxes as a first draft. Run `npm run system -- place` to decide where they go");
   const summary = view.frame.summary.join("\n");

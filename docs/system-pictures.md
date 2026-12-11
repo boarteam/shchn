@@ -79,7 +79,7 @@ layout:                             # where each box goes: decided once, see bel
 drawn: { page: Installation, frame: "12:345" }
 ```
 
-`logos` (on by default), `images` and `states` turn those marks on and off. `drawn` is where the picture is; the plugin writes `frame` back after it draws.
+`logos` (on by default) and `images` turn those marks on and off. `states` is `steps` by default: each part's state is a Tag in its step's colour, amber for not there yet, the plain chip for proved, blue for real ([the mapping](nestjs-visualizations.md#how-a-reports-picture-is-built)), its note a plain Tag after it; `plain` draws every Tag alike, `none` draws no state. `drawn` is where the picture is; the plugin writes `frame` back after it draws.
 
 ### Where the boxes go: the placement
 
@@ -137,14 +137,14 @@ A view with no placement yet is drafted by **ELK** (layered, containers nested, 
 |---|---|---|---|
 | host | Host | Kind from `type` | Name; Detail = its state |
 | zone | Zone | Kind from `type` | Name |
-| service | Service | State: Running, One-shot, Off | Name; its state, then its note, as Tags |
+| service | Service | State: Running, One-shot, Off | Name; its state, then its note, as Tags: the state's in its step's variant (Not yet, Proved, Real), the note's plain |
 | store | Store | Kind from `type` | Name; state and note as Tags |
 | external | External system | Kind from `type` | Name; state and note as Tags |
 | calls, starts, reads, writes | Edge | Call | Dashed while the connection is planned |
 | stands-in-for | Edge | Stands in for | No arrowhead; a Tag at its middle |
 | `tech` | Logo | | postgresql, traefik, nginx, nextjs, nestjs, bash, github-actions |
 
-The picture is a Report frame with the view's text, whose Content slot holds a Body: the Picture (containers resized to their places, boxes on top, edges as lines along ELK's routes in the library Edge's own style, labels), then **the legend in a band of its own** (rule 6): across the picture's width, 24 px below a 1 px rule drawn in the legend's own border colour, holding only the marks that appear. The legend is never part of the layout, so nothing of the picture shares its row. Components are imported from the published library by the keys in [`tools/figma/library.json`](../tools/figma/library.json), so it draws in any file that uses the library.
+The legend has a row for each step on the picture when a Not yet or Real Tag is there, beside the Proved one, each with a Tag of its step and the states it names ("Not there yet: planned, a stand-in, no access yet"). The picture is a Report frame with the view's text, whose Content slot holds a Body: the Picture (containers resized to their places, boxes on top, edges as lines along ELK's routes in the library Edge's own style, labels), then **the legend in a band of its own** (rule 6): across the picture's width, 24 px below a 1 px rule drawn in the legend's own border colour, holding only the marks that appear. The legend is never part of the layout, so nothing of the picture shares its row. Components are imported from the published library by the keys in [`tools/figma/library.json`](../tools/figma/library.json), so it draws in any file that uses the library.
 
 ### With the plugin: no LLM
 
@@ -172,6 +172,7 @@ npm run system -- draw <project> <view> --measures result.json [--replace [<id>]
 - **Setting a text property drops its list formatting**: the summary lost its bullets. The runtime sets the list again on the property's text node.
 - **An emptied Content slot keeps its padding** (16 on three sides, none on top): a container's inside is measured from the slot's own padding.
 - **ELK gives an edge's points relative to the container the edge names**, not to the root (the first draft only).
+- **A Tag of another step is not the same size**: the Not yet chip is 2 px taller, so a box holding one is too. Sizes are measured with the steps the picture draws, and the draw pass warns when a box comes out at another size than it was laid out at: measure again.
 - **A YAML document written back reflows the whole file** unless told not to: the view is written with no line folding and no padding inside brackets.
 
 ## Not built yet

@@ -61,6 +61,8 @@ A view and the model become a scene: which component draws each element, with wh
   - [x] **Positions and lines from the placement**: 40 px between columns, 80 beside a zone, 28 within one, each column centred on its row; lines through the gaps, straight across a shared row (20 px of it at least), straight down a column, backwards from the left side; a line under a box reported. The first real report redrawn beside its hand-drawn frame: its columns, and its lines, but for the measured paddings (2 px left, 14 px less at the top of the machine) and 28 px between Ops and the backups where the hand frame has 48
   - [x] ⚠️ **Writing a YAML document back reflowed the whole view** (`[ laptop, payments ]`, columns broken over many lines): it is written with no line folding and no padding inside brackets
   - [x] ⚠️ **A straight line through an 8 px shared row grazed both boxes' corners**: a line runs straight across only where the two share 20 px of a row
+- [x] **A state's colour is its step**, 2026-12-11 (the user's, after seeing it drawn by hand: "Yes, switch on"): the Tag's Step variant (Not yet amber, Proved plain, Real blue) from each kind's scale (`stepOf` in the model, shared by the scene and the check), never real on a rehearsal host, a note plain, connections uncoloured; legend rows for the steps on the picture. The view's `states: steps` is the default, `plain` opts out. The first real report redrawn with it beside its hand-drawn frame: the same three amber Tags and the same two legend rows
+  - [x] ⚠️ **The Not yet chip is 2 px taller than the plain one**: boxes measured with plain Tags were laid out 2 px short. The draw pass now warns when a box comes out at another size than it was laid out at
 
 ## Phase 3 — The plugin: draw with no LLM 🟢
 

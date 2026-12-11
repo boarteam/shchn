@@ -1,4 +1,4 @@
-import { type Element, type Relation, type SystemModel, relationKey, stateOf, textFact } from "./model";
+import { type Element, type Relation, type SystemModel, relationKey, stateOf, stepOf, textFact } from "./model";
 import { checkPlacement } from "./placement";
 import { type Selection, type View, selectView, titleOf } from "./view";
 
@@ -69,14 +69,14 @@ export function checkView(model: SystemModel, view: View): CheckResult {
     const inside = textFact(e, "in");
     if (inside && !shown.has(inside)) warnings.push(`${e.id}: drawn without "${inside}", which holds it and is not on the picture`);
 
-    if (view.states) checkState(model, e.id, e.kind === "zone" ? undefined : e, errors, warnings, count);
+    if (view.states !== "none") checkState(model, e.id, e.kind === "zone" ? undefined : e, errors, warnings, count);
   }
 
   for (const r of selection.relations) {
     count(r.writer, { kind: `relation: ${r.kind}`, of: relationKey(r.from, r.to), ...(r.source ? { source: r.source } : {}) });
     if (r.writer !== HAND && !r.source) warnings.push(`${relationKey(r.from, r.to)}: ${r.writer} gave no source for it`);
     if (r.writer === HAND && !r.source) warnings.push(`${relationKey(r.from, r.to)}: the hand fragment says nowhere where this ${r.kind} comes from`);
-    if (view.states) {
+    if (view.states !== "none") {
       const s = stateOf(model, relationKey(r.from, r.to));
       if (s) checkState(model, s.of, undefined, errors, warnings, count);
     }
@@ -101,6 +101,7 @@ function checkState(
     return;
   }
   if (!s.proof) errors.push(`${of}: its state "${s.is}" names no proof. A state is never stronger than its proof`);
+  if (stepOf(model, of)?.capped) errors.push(`${of}: "${s.is}" on a rehearsal host. Nothing on a rehearsal is real, whatever its state says`);
   count(s.writer, { kind: "state", of, ...(s.proof ? { source: s.proof } : {}) });
 }
 
