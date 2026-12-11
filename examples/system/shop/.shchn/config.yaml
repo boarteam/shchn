@@ -1,0 +1,17 @@
+# The invented Shop's pictures, for shchn's docs and tests. A real project keeps the same
+# folder beside its code: model/ (the system's fragments, one writer each) and views/ (one
+# picture each). See docs/system-pictures.md.
+
+design:
+  file: https://www.figma.com/design/example-private-file   # the private file its pictures are drawn in
+  library: https://www.figma.com/design/uXleHZDGwIuBGfobMzhrZl
+
+extract:
+  compose:
+    file: deploy/compose.yml
+  # The plan its reports draw as a strip: here a file of the Shop's own. A plan in another repository
+  # names it under `from:`, and its path goes in .shchn/local.yaml, which is not committed.
+  plan:
+    installation:
+      file: docs/installation-plan.md
+      names: plan    # its own words may be shown: it names the page's plan, groups and phases

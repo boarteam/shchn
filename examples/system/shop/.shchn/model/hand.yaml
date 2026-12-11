@@ -1,0 +1,56 @@
+# What no extractor reads yet, as a person read it. Every fact here is on the backlog that
+# `npm run system -- check` prints.
+writer: hand
+read: [deploy/README.md, the installation plan]
+
+elements:
+  - { id: laptop, kind: host, type: rehearsal, os: macos, title: A developer's laptop, source: deploy/README.md }
+  - { id: private, in: laptop, title: The private network }
+  - { id: gateway, title: Gateway }
+  - { id: monitor, title: Monitor, tech: bash }
+  - { id: router, title: Router }
+  - { id: web, title: Web shop, tech: nextjs }
+  - { id: admin, off: true, title: Admin, tech: nextjs }
+  - { id: api, title: API, tech: nestjs }
+  - { id: migrations, title: Migrations, tech: nestjs }
+  - { id: db, title: Database }
+  - { id: payments-emulator, kind: external, type: emulated, title: Payment emulator, tech: nestjs }
+  - { id: ops, kind: service, in: laptop, runs: one-shot, title: Ops, tech: bash, source: deploy/ops }
+  - { id: backups, kind: store, type: archive, in: laptop, title: Backups, source: deploy/ops }
+  - { id: payments, kind: external, type: live, title: The payment provider, source: the installation plan }
+
+overrides:
+  - { fact: payments-emulator.kind, why: "a container to Compose, but on a picture the outside system it stands in for" }
+
+relations:
+  - { from: gateway, to: router, kind: calls, source: deploy/gateway.yml }
+  - { from: router, to: web, kind: calls, source: deploy/nginx.conf }
+  - { from: router, to: admin, kind: calls, source: "the installation plan, phase 2" }
+  - { from: router, to: api, kind: calls, source: deploy/nginx.conf }
+  - { from: api, to: db, kind: calls, source: api/src/database.ts }
+  - { from: api, to: payments-emulator, kind: calls, source: api/src/payments.ts }
+  - { from: migrations, to: db, kind: calls, source: deploy/compose.yml }
+  - { from: monitor, to: gateway, kind: calls, source: deploy/monitor.sh }
+  - { from: monitor, to: router, kind: calls, source: deploy/monitor.sh }
+  - { from: ops, to: migrations, kind: starts, source: deploy/ops }
+  - { from: ops, to: db, kind: calls, source: deploy/ops }
+  - { from: ops, to: backups, kind: writes, source: deploy/ops }
+  - { from: payments-emulator, to: payments, kind: stands-in-for, label: Stands in for, source: deploy/README.md }
+
+states:
+  - { of: laptop, is: running the suite, proof: "plan, phase 1: the rehearsal" }
+  - { of: gateway, is: rehearsed, proof: "deploy/check.sh: step 2" }
+  - { of: monitor, is: rehearsed, proof: "deploy/check.sh: step 6" }
+  - { of: router, is: rehearsed, proof: "deploy/check.sh: step 2" }
+  - { of: web, is: rehearsed, proof: "deploy/check.sh: step 3" }
+  - { of: admin, is: planned, note: phase 2, proof: "plan, phase 2: the admin" }
+  - { of: api, is: rehearsed, proof: "deploy/check.sh: step 3" }
+  - { of: migrations, is: rehearsed, proof: "deploy/check.sh: step 1" }
+  - { of: db, is: written, proof: "deploy/check.sh: step 4" }
+  - { of: payments-emulator, is: stand-in, proof: "deploy/check.sh: step 5" }
+  - { of: ops, is: rehearsed, note: "partial: no restore yet", proof: "plan, phase 1: the commands" }
+  - { of: backups, is: written, proof: "deploy/check.sh: step 4" }
+  - { of: payments, is: no access yet, proof: the installation plan }
+  - { of: router -> admin, is: planned, proof: "plan, phase 2: the admin" }
+  - { of: router -> web, is: works on the rehearsal, proof: "deploy/check.sh: step 3" }
+  - { of: router -> api, is: works on the rehearsal, proof: "deploy/check.sh: step 3" }

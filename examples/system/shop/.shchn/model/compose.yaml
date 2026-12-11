@@ -1,0 +1,23 @@
+# Written by `npm run system -- extract` in shchn (its compose extractor) from the files under
+# `read`. Do not edit it by hand: the next run writes it again. A fact to correct goes in the
+# hand fragment, under overrides, with the reason.
+
+writer: compose
+read: [deploy/compose.yml]
+elements:
+  - { id: private, kind: zone, type: network, source: "deploy/compose.yml: networks.private" }
+  - { id: gateway, kind: service, in: private, runs: always, image: traefik, tech: traefik, ports: ["443:8443"], healthcheck: true, source: "deploy/compose.yml: services.gateway" }
+  - { id: monitor, kind: service, in: private, runs: always, image: shop-tools, source: "deploy/compose.yml: services.monitor" }
+  - { id: router, kind: service, in: private, runs: always, image: nginx, tech: nginx, healthcheck: true, source: "deploy/compose.yml: services.router" }
+  - { id: web, kind: service, in: private, runs: always, image: shop-web, healthcheck: true, source: "deploy/compose.yml: services.web" }
+  - { id: admin, kind: service, in: private, runs: always, image: shop-admin, profile: admin, source: "deploy/compose.yml: services.admin" }
+  - { id: api, kind: service, in: private, runs: always, image: shop-api, healthcheck: true, source: "deploy/compose.yml: services.api" }
+  - { id: migrations, kind: service, in: private, runs: one-shot, image: shop-api, profile: migrate, source: "deploy/compose.yml: services.migrations" }
+  - { id: db, kind: store, type: database, in: private, image: postgres, tech: postgresql, healthcheck: true, source: "deploy/compose.yml: services.db" }
+  - { id: payments-emulator, kind: service, in: private, runs: always, image: shop-api, profile: emulator, source: "deploy/compose.yml: services.payments-emulator" }
+  - { id: db-data, kind: store, type: volume, source: "deploy/compose.yml: volumes.db-data" }
+relations:
+  - { from: router, to: web, kind: starts-after, source: "deploy/compose.yml: services.router.depends_on" }
+  - { from: api, to: db, kind: starts-after, source: "deploy/compose.yml: services.api.depends_on" }
+  - { from: migrations, to: db, kind: starts-after, source: "deploy/compose.yml: services.migrations.depends_on" }
+  - { from: db, to: db-data, kind: writes, source: "deploy/compose.yml: services.db.volumes" }

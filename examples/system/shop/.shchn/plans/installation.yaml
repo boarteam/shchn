@@ -1,0 +1,20 @@
+# Written by `npm run system -- extract` in shchn (its plan extractor) from the plan under `read`, at
+# that commit. Do not edit it by hand: the next run writes it again. A share is a phase's part of the
+# whole drawn plan; the plan's own sizes are not written here.
+
+writer: plan
+read:
+  - {from: self, commit: 22260bc2b764a01d492f9b63187334fb2663d526, file: docs/installation-plan.md}
+plan: installation
+title: The Shop's installation plan
+groups:
+  "1": Build the kit
+  "2": Back it up, and watch it
+  "3": Stand the server up
+  "4": Open the shop
+phases:
+  - {id: "1", group: "1", status: in progress, share: 0.4103, name: "Build the kit, and rehearse it on a laptop"}
+  - {id: 2a, group: "2", status: not started, share: 0.2051, name: "Back it up, and bring it back"}
+  - {id: 2b, group: "2", status: not started, share: 0.0513, name: Watch it from outside}
+  - {id: "3", group: "3", status: not started, share: 0.2564, name: Stand the server up}
+  - {id: "4", group: "4", status: not started, share: 0.0769, name: Open the shop to customers}

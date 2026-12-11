@@ -1,0 +1,107 @@
+{
+  "about": "The design system's published components the system pictures are built from, by name, with the key a file that uses the library imports them by. Written by `npm run system -- library`, from the design file.",
+  "file": "uXleHZDGwIuBGfobMzhrZl",
+  "read": "2026-12-11",
+  "components": {
+    "Report frame": {
+      "key": "943e2f16552d688f75864f6305667426ae8387b3",
+      "set": false
+    },
+    "Host": {
+      "key": "03f138baa603038a293546a5d7aa051735ad5da4",
+      "set": true
+    },
+    "Zone": {
+      "key": "d064952e4d8d079a277241723c7f2bb6decc3f74",
+      "set": true
+    },
+    "Service": {
+      "key": "e4836253c712880bf525c4ab151323b971fdffe5",
+      "set": true
+    },
+    "Store": {
+      "key": "0bdc60bb8059c053ece6fd3f22611117deb3914a",
+      "set": true
+    },
+    "External system": {
+      "key": "ac1ef9a910a7603d14db17898eba43f135aa83c3",
+      "set": true
+    },
+    "Tag": {
+      "key": "5d02e60e3b997e4ca811ac0b5ea19e5ec464f038",
+      "set": true
+    },
+    "Edge": {
+      "key": "b5ad61dd1e5b8f98154005a8760a9097eeeb3e70",
+      "set": true
+    },
+    "Legend": {
+      "key": "06e289412c4724e54d5a04822fd180674c8f0e21",
+      "set": false
+    },
+    "Legend row": {
+      "key": "1fa723baf195b5d275b151c5daf06a0017f12dd9",
+      "set": false
+    },
+    "Plan strip": {
+      "key": "13016a82fc667fd3b26480bc6e1ba7ca5e09fdbe",
+      "set": false
+    },
+    "Plan step": {
+      "key": "7491b884378a8a1d182ab62dc303c56de8c52dcd",
+      "set": true
+    },
+    "Plan key item": {
+      "key": "1ede682cff249a7ff8ed4c044e9b2194b83b0f94",
+      "set": true
+    },
+    "Logo/Traefik": {
+      "key": "fff02edcb9021ab1db536ffe99f48874b8df58ee",
+      "set": false
+    },
+    "Logo/NGINX": {
+      "key": "e9f5f5fef8f0caf276d7347607501b8861dd6e59",
+      "set": false
+    },
+    "Logo/Next.js": {
+      "key": "7c916fb3fa45ad691786cf1978f3e56f9e5a8370",
+      "set": false
+    },
+    "Logo/NestJS": {
+      "key": "78667d2d8da6e973b1a48aa356dea0c5f5eb4dd9",
+      "set": false
+    },
+    "Logo/PostgreSQL": {
+      "key": "088e6cfb92f0eb1698a81710267d20e3c16cb5a3",
+      "set": false
+    },
+    "Logo/Bash": {
+      "key": "51fb302298dc91b51c540c6508bf46336c002cba",
+      "set": false
+    },
+    "Logo/GitHub Actions": {
+      "key": "976bd8610718fda56aad0794c01c91447261f730",
+      "set": false
+    },
+    "Logo/macOS": {
+      "key": "3fcd4eb3265150451fbce32ce8e4f035dceedbca",
+      "set": false
+    },
+    "Logo/Linux": {
+      "key": "f408e2933f02086b88666599acb67a1faa0f7b98",
+      "set": false
+    },
+    "Logo/Ubuntu": {
+      "key": "87ddaa9bbce797a0eee0b347ee325093e8ee70dd",
+      "set": false
+    },
+    "Logo/Debian": {
+      "key": "e6f96debaedbdba20916f1df3199afdcc81991b8",
+      "set": false
+    },
+    "Logo/Docker": {
+      "key": "8c199ddd618ead6d1aebf867a18ee7d07cc05c1f",
+      "set": false
+    }
+  }
+}

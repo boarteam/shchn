@@ -1,0 +1,442 @@
+import ELK, { type ElkExtendedEdge, type ElkNode } from "elkjs/lib/elk.bundled.js";
+import { barWidths } from "./plan";
+import type { SceneBox, SceneEdge, SystemScene } from "./scene";
+import { TOP } from "./view";
+
+// Where everything of a scene goes, from the sizes Figma measured (the runtime's
+// "measure" pass): a box's size is never guessed from its text.
+//
+// Where each box goes is the view's placement (`layout.columns`), decided once by
+// Claude or a person (placement.ts). From it the places follow without a choice:
+//
+//   - each container's columns side by side, 40 px apart, 80 px beside a column
+//     that holds a container, less the sides of a container that only wraps another
+//     (an engine around a network), so that the wrapper does not widen the row; never
+//     under 40; the boxes of a column 28 px apart and lined up on its
+//     leading edge (rule 7 of a picture); each column centred on its row;
+//   - a container as large as its padding (measured in Figma) and its columns;
+//   - a box set below the flow (`layout.below`) 40 px under everything, starting at
+//     the leading edge of the column of the box it hangs from, joined by a straight
+//     line down from that box's middle.
+//
+// Edges are routed through the gaps between columns: from the side facing the box
+// called to the side facing back, turning in the channel next to the column called;
+// straight across when the two boxes share a row, straight down within a column.
+// A line that would run under a box is reported.
+//
+// A view with no placement yet is laid out by ELK, as a first draft only.
+//
+// The legend is not laid out: it has a band of its own (rule 6), which the Figma
+// runtime builds. Every coordinate is in the picture's body, from its top-left corner.
+//
+// The Report frame is as wide as the picture and its margins, and never narrower than
+// FRAME.minWidth; a report's plan strip spans it, less the inset the measure pass
+// found, and each bar's width is worked out here (plan.ts).
+
+export interface Size {
+  w: number;
+  h: number;
+}
+
+/** A container's inside: where its content starts, and its smallest size (its header's). */
+export interface Insets {
+  top: number;
+  left: number;
+  right: number;
+  bottom: number;
+  minWidth: number;
+  minHeight: number;
+}
+
+/** What the Figma runtime's measure pass returns. */
+export interface Measures {
+  boxes: Record<string, Size>;
+  containers: Record<string, Insets>;
+  /** The Tag at an edge's middle, by edge id. */
+  labels: Record<string, Size>;
+  /** The Report frame: how much narrower than it its plan strip's bars are. Only for a report with a plan. */
+  frame?: { planInset: number };
+}
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+export interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface Placement {
+  width: number;
+  height: number;
+  boxes: Record<string, Rect>;
+  /** Each edge as a polyline from its start to its end; a label's top-left corner. */
+  edges: Record<string, { points: Point[]; label?: Point }>;
+  /** What the layout could not do as the rules ask: a line under a box, a first draft. */
+  notes: string[];
+  /** The Report frame's width; a plan strip's bars, in the scene's order of its steps. */
+  frame?: { width: number; plan?: { width: number; bars: number[] } };
+}
+
+/** The Report frame's margin beside the picture, and its least width. */
+export const FRAME = { margin: 48, minWidth: 1440 };
+
+export const GAP = { column: 40, besideContainer: 80, box: 28, below: 40 };
+/** How much of a row two boxes must share for a line to run straight across. */
+const STRAIGHT = 20;
+
+/** Every size and inset the scene needs, or a message naming what is missing. */
+export function missingMeasures(scene: SystemScene, m: Measures): string[] {
+  const missing: string[] = [];
+  for (const b of scene.boxes) {
+    if (b.container && !m.containers[b.id]) missing.push(`container ${b.id}`);
+    if (!b.container && !m.boxes[b.id]) missing.push(`box ${b.id}`);
+  }
+  for (const e of scene.edges) if (e.label && !m.labels[e.id]) missing.push(`label of ${e.id}`);
+  if (scene.plan && !m.frame) missing.push("the plan strip's inset");
+  return missing;
+}
+
+export async function layoutScene(scene: SystemScene, m: Measures): Promise<Placement> {
+  const missing = missingMeasures(scene, m);
+  if (missing.length > 0) throw new Error(`No measure for ${missing.join(", ")}: run the measure pass again`);
+  const placed = scene.layout.columns ? placeByColumns(scene, m) : { ...(await draftWithElk(scene, m)), columns: new Map<string, Column>() };
+  const { columns, ...placement } = placed;
+  placeBelow(scene, m, placement, columns);
+  placeLabels(scene, m, placement);
+  reportLinesUnderBoxes(scene, placement);
+  const width = Math.max(FRAME.minWidth, placement.width + 2 * FRAME.margin);
+  placement.frame = { width };
+  if (scene.plan && m.frame) {
+    const strip = width - m.frame.planInset;
+    placement.frame.plan = { width: strip, bars: barWidths(scene.plan.steps, strip) };
+  }
+  return placement;
+}
+
+// ---------- from the placement's columns ----------
+
+interface Column {
+  container: string;
+  index: number;
+  /** Its leading and trailing edges. */
+  x1: number;
+  x2: number;
+}
+
+function placeByColumns(scene: SystemScene, m: Measures): Placement & { columns: Map<string, Column> } {
+  const byId = new Map(scene.boxes.map((b) => [b.id, b]));
+  const below = new Set(Object.keys(scene.layout.below));
+  const given = scene.layout.columns ?? {};
+  const children = (container: string): string[] =>
+    scene.boxes.filter((b) => !below.has(b.id) && (container === TOP ? !b.parent : b.parent === container)).map((b) => b.id);
+  const columnsFor = (container: string): string[][] => {
+    const own = given[container];
+    if (own) return own;
+    const ids = children(container);
+    if (ids.length === 1) return [ids];
+    if (ids.length > 1) throw new Error(`${container === TOP ? "The top level" : container} holds ${ids.join(", ")}, and the placement has no columns for it`);
+    return [];
+  };
+
+  interface Block {
+    cols: Array<{ ids: string[]; w: number; h: number }>;
+    gaps: number[];
+    w: number;
+    h: number;
+  }
+  const sizes = new Map<string, Size>();
+  const blocks = new Map<string, Block>();
+  const block = (container: string): Block => {
+    const known = blocks.get(container);
+    if (known) return known;
+    const cols = columnsFor(container).map((ids) => {
+      const s = ids.map(size);
+      return { ids, w: Math.max(...s.map((x) => x.w)), h: s.reduce((sum, x) => sum + x.h, 0) + GAP.box * (ids.length - 1) };
+    });
+    const holdsContainer = cols.map((c) => c.ids.some((id) => byId.get(id)?.container));
+    const wraps = cols.map((c) => Math.max(0, ...c.ids.map(wrapperSides)));
+    const gaps = cols.slice(1).map((_, i) =>
+      holdsContainer[i] || holdsContainer[i + 1] ? Math.max(GAP.column, GAP.besideContainer - Math.max(wraps[i] ?? 0, wraps[i + 1] ?? 0)) : GAP.column,
+    );
+    const b = { cols, gaps, w: cols.reduce((sum, c) => sum + c.w, 0) + gaps.reduce((sum, g) => sum + g, 0), h: Math.max(0, ...cols.map((c) => c.h)) };
+    blocks.set(container, b);
+    return b;
+  };
+  /** How much wider a container makes the row by only wrapping another container: its sides, and its child's if that wraps too. */
+  function wrapperSides(id: string): number {
+    if (!byId.get(id)?.container) return 0;
+    const inside = children(id);
+    const only = inside.length === 1 ? inside[0] : undefined;
+    if (!only || !byId.get(only)?.container) return 0;
+    const inset = m.containers[id] as Insets;
+    return inset.left + inset.right + wrapperSides(only);
+  }
+  function size(id: string): Size {
+    const known = sizes.get(id);
+    if (known) return known;
+    const box = byId.get(id);
+    if (!box) throw new Error(`The placement names "${id}", which the picture does not have`);
+    let s: Size;
+    if (!box.container) s = m.boxes[id] as Size;
+    else {
+      const inset = m.containers[id] as Insets;
+      const inner = block(id);
+      s = { w: Math.max(inset.minWidth, inset.left + inner.w + inset.right), h: Math.max(inset.minHeight, inset.top + inner.h + inset.bottom) };
+    }
+    sizes.set(id, s);
+    return s;
+  }
+
+  const boxes: Placement["boxes"] = {};
+  const columns = new Map<string, Column>();
+  const place = (container: string, x0: number, y0: number): void => {
+    const b = block(container);
+    let x = x0;
+    b.cols.forEach((col, index) => {
+      let y = y0 + Math.round((b.h - col.h) / 2);
+      for (const id of col.ids) {
+        const s = size(id);
+        boxes[id] = { x, y, w: s.w, h: s.h };
+        columns.set(id, { container, index, x1: x, x2: x + col.w });
+        if (byId.get(id)?.container) {
+          const inset = m.containers[id] as Insets;
+          place(id, x + inset.left, y + inset.top);
+        }
+        y += s.h + GAP.box;
+      }
+      x += col.w + (b.gaps[index] ?? 0);
+    });
+  };
+  place(TOP, 0, 0);
+  const top = block(TOP);
+  const placement = { width: top.w, height: top.h, boxes, edges: {} as Placement["edges"], notes: [] as string[], columns };
+  for (const e of scene.edges) {
+    if (below.has(e.from) || below.has(e.to) || !boxes[e.from] || !boxes[e.to]) continue;
+    placement.edges[e.id] = { points: route(e, placement, columns, scene) };
+  }
+  return placement;
+}
+
+const right = (r: Rect): number => r.x + r.w;
+const bottomOf = (r: Rect): number => r.y + r.h;
+const middleY = (r: Rect): number => Math.round(r.y + r.h / 2);
+
+/** Through the gaps between columns: across a shared row, down a shared column, else turning in a channel. */
+function route(e: SceneEdge, p: Placement, columns: Map<string, Column>, scene: SystemScene): Point[] {
+  const a = p.boxes[e.from] as Rect;
+  const b = p.boxes[e.to] as Rect;
+  const ca = columns.get(e.from);
+  const cb = columns.get(e.to);
+  const sameColumn = ca && cb && ca.container === cb.container && ca.index === cb.index;
+  const xFrom = Math.max(a.x, b.x);
+  const xTo = Math.min(right(a), right(b));
+  if (sameColumn || (xFrom < xTo && (bottomOf(a) <= b.y || bottomOf(b) <= a.y))) {
+    const x = Math.round((xFrom + xTo) / 2);
+    return bottomOf(a) <= b.y ? [{ x, y: bottomOf(a) }, { x, y: b.y }] : [{ x, y: a.y }, { x, y: bottomOf(b) }];
+  }
+  const forward = b.x >= right(a);
+  const yFrom = Math.max(a.y, b.y);
+  const yTo = Math.min(bottomOf(a), bottomOf(b));
+  // Straight across only where the two share a real part of a row: a line grazing a box's corner reads as a mistake.
+  if (yTo - yFrom >= STRAIGHT) {
+    const y = Math.round((yFrom + yTo) / 2);
+    const straight = forward ? [{ x: right(a), y }, { x: b.x, y }] : [{ x: a.x, y }, { x: right(b), y }];
+    if (underBoxes(straight, p, [e.from, e.to], scene).length === 0) return straight;
+  }
+  const sibling = (c: Column | undefined, step: number): Column | undefined =>
+    c ? [...columns.values()].find((x) => x.container === c.container && x.index === c.index + step) : undefined;
+  let lo: number;
+  let hi: number;
+  if (forward) {
+    hi = cb ? cb.x1 : b.x;
+    lo = Math.max(ca ? ca.x2 : right(a), sibling(cb, -1)?.x2 ?? -Infinity);
+    if (lo >= hi) lo = right(a);
+  } else {
+    lo = cb ? cb.x2 : right(b);
+    hi = Math.min(ca ? ca.x1 : a.x, sibling(cb, 1)?.x1 ?? Infinity);
+    if (lo >= hi) hi = a.x;
+  }
+  const x = Math.round((lo + hi) / 2);
+  const start = { x: forward ? right(a) : a.x, y: middleY(a) };
+  const end = { x: forward ? b.x : right(b), y: middleY(b) };
+  return start.y === end.y ? [start, end] : [start, { x, y: start.y }, { x, y: end.y }, end];
+}
+
+// ---------- a first draft by ELK, for a view with no placement yet ----------
+
+async function draftWithElk(scene: SystemScene, m: Measures): Promise<Placement> {
+  const below = new Set(Object.keys(scene.layout.below));
+  const boxes = new Map(scene.boxes.map((b) => [b.id, b]));
+  const leading = scene.layout.direction === "DOWN" ? "TOP" : "LEFT";
+  // Only a flow's own boxes line up: a box loose on a host beside the flow would be pulled across the host.
+  const inFlow = (b: SceneBox): boolean => !b.parent || boxes.get(b.parent)?.component !== "Host";
+  const node = (b: SceneBox): ElkNode => {
+    const options: Record<string, string> = inFlow(b) ? { "elk.alignment": leading } : {};
+    if (!b.container) {
+      const size = m.boxes[b.id] as Size;
+      return { id: b.id, width: size.w, height: size.h, layoutOptions: options };
+    }
+    const inset = m.containers[b.id] as Insets;
+    return {
+      id: b.id,
+      layoutOptions: {
+        ...options,
+        "elk.padding": `[top=${inset.top},left=${inset.left},bottom=${inset.bottom},right=${inset.right}]`,
+        "elk.nodeSize.constraints": "MINIMUM_SIZE",
+        "elk.nodeSize.minimum": `(${inset.minWidth}, ${inset.minHeight})`,
+      },
+      children: scene.boxes.filter((c) => c.parent === b.id && !below.has(c.id)).map(node),
+    };
+  };
+  const graph: ElkNode = {
+    id: "root",
+    layoutOptions: {
+      "elk.algorithm": "layered",
+      "elk.direction": scene.layout.direction,
+      "elk.hierarchyHandling": "INCLUDE_CHILDREN",
+      "elk.edgeRouting": "ORTHOGONAL",
+      "elk.padding": "[top=0,left=0,bottom=0,right=0]",
+      "elk.spacing.nodeNode": String(GAP.box),
+      "elk.layered.spacing.nodeNodeBetweenLayers": String(GAP.column),
+      "elk.spacing.edgeNode": "16",
+      "elk.layered.spacing.edgeNodeBetweenLayers": "16",
+      "elk.spacing.edgeEdge": "12",
+      "elk.layered.spacing.edgeEdgeBetweenLayers": "12",
+      "elk.layered.considerModelOrder.strategy": "NODES_AND_EDGES",
+    },
+    children: scene.boxes.filter((b) => !b.parent && !below.has(b.id)).map(node),
+    edges: scene.edges
+      .filter((e) => !below.has(e.from) && !below.has(e.to) && boxes.has(e.from) && boxes.has(e.to))
+      .map((e): ElkExtendedEdge => ({ id: e.id, sources: [e.from], targets: [e.to] })),
+  };
+  const laid = await new ELK().layout(graph);
+
+  // ELK gives each node relative to its parent, and each edge relative to the container it names.
+  const placed: Placement["boxes"] = {};
+  const origin = new Map<string, Point>([["root", { x: 0, y: 0 }]]);
+  (function walk(n: ElkNode, at: Point): void {
+    for (const c of n.children ?? []) {
+      const x = at.x + (c.x ?? 0);
+      const y = at.y + (c.y ?? 0);
+      placed[c.id] = { x: Math.round(x), y: Math.round(y), w: Math.round(c.width ?? 0), h: Math.round(c.height ?? 0) };
+      origin.set(c.id, { x, y });
+      walk(c, { x, y });
+    }
+  })(laid, { x: 0, y: 0 });
+  const edges: Placement["edges"] = {};
+  for (const e of (laid.edges ?? []) as Array<ElkExtendedEdge & { container?: string }>) {
+    const at = origin.get(e.container ?? "root") ?? { x: 0, y: 0 };
+    const points: Point[] = [];
+    for (const s of e.sections ?? []) {
+      for (const p of [s.startPoint, ...(s.bendPoints ?? []), s.endPoint]) {
+        const q = { x: Math.round(at.x + p.x), y: Math.round(at.y + p.y) };
+        const prev = points[points.length - 1];
+        if (!prev || prev.x !== q.x || prev.y !== q.y) points.push(q);
+      }
+    }
+    edges[e.id] = { points };
+  }
+  return {
+    width: Math.round(laid.width ?? 0),
+    height: Math.round(laid.height ?? 0),
+    boxes: placed,
+    edges,
+    notes: ["placed by ELK as a first draft: the view has no placement. Run `npm run system -- place` to decide where each box goes"],
+  };
+}
+
+// ---------- after either ----------
+
+/** Below everything: each box starts at the leading edge of the column it hangs from, a straight line down to it. */
+function placeBelow(scene: SystemScene, m: Measures, p: Placement, columns: Map<string, Column>): void {
+  const entries = Object.entries(scene.layout.below);
+  if (entries.length === 0) return;
+  const y = p.height + GAP.below;
+  for (const [id, from] of entries) {
+    const size = m.boxes[id];
+    const hangs = p.boxes[from];
+    if (!size || !hangs) continue;
+    const x = Math.max(0, columns.get(from)?.x1 ?? hangs.x);
+    p.boxes[id] = { x, y, w: size.w, h: size.h };
+    p.height = Math.max(p.height, y + size.h);
+    p.width = Math.max(p.width, x + size.w);
+    for (const e of scene.edges.filter((e) => (e.from === id || e.to === id) && p.boxes[e.from] && p.boxes[e.to])) {
+      const other = p.boxes[e.from === id ? e.to : e.from] as Rect;
+      const middle = other.x + other.w / 2;
+      const shared = { from: Math.max(x, other.x), to: Math.min(x + size.w, right(other)) };
+      const lineX = Math.round(middle >= shared.from && middle <= shared.to ? middle : (shared.from + shared.to) / 2);
+      const down = [{ x: lineX, y: bottomOf(other) }, { x: lineX, y }];
+      p.edges[e.id] = { points: e.from === id ? down.reverse() : down };
+    }
+  }
+}
+
+/** A label at the middle of its edge's longest straight run. */
+/**
+ * A label goes at the middle of the longest stretch of its line, a stretch ending wherever the line crosses a
+ * container's border: so it sits clear of a border, in the gap below a host rather than on its edge.
+ */
+function placeLabels(scene: SystemScene, m: Measures, p: Placement): void {
+  const containers = scene.boxes.filter((b) => b.container).map((b) => p.boxes[b.id]).filter((r): r is Rect => r !== undefined);
+  for (const e of scene.edges) {
+    const route = p.edges[e.id];
+    const size = e.label ? m.labels[e.id] : undefined;
+    if (!route || !size || route.points.length < 2) continue;
+    let best = { a: route.points[0] as Point, b: route.points[1] as Point, len: -1 };
+    for (let i = 1; i < route.points.length; i++) {
+      for (const [a, b] of stretches(route.points[i - 1] as Point, route.points[i] as Point, containers)) {
+        const len = Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+        if (len > best.len) best = { a, b, len };
+      }
+    }
+    route.label = { x: Math.round((best.a.x + best.b.x) / 2 - size.w / 2), y: Math.round((best.a.y + best.b.y) / 2 - size.h / 2) };
+  }
+}
+
+/** A straight segment cut where it crosses a container's border. */
+function stretches(a: Point, b: Point, containers: Rect[]): Array<[Point, Point]> {
+  const vertical = a.x === b.x;
+  const lo = vertical ? Math.min(a.y, b.y) : Math.min(a.x, b.x);
+  const hi = vertical ? Math.max(a.y, b.y) : Math.max(a.x, b.x);
+  const cuts = new Set<number>([lo, hi]);
+  for (const r of containers) {
+    const across = vertical ? a.x > r.x && a.x < right(r) : a.y > r.y && a.y < bottomOf(r);
+    if (!across) continue;
+    for (const edge of vertical ? [r.y, bottomOf(r)] : [r.x, right(r)]) if (edge > lo && edge < hi) cuts.add(edge);
+  }
+  const at = [...cuts].sort((x, y) => x - y);
+  return at.slice(1).map((v, i) => {
+    const u = at[i] as number;
+    return vertical ? [{ x: a.x, y: u }, { x: a.x, y: v }] : [{ x: u, y: a.y }, { x: v, y: a.y }];
+  });
+}
+
+/** The boxes, containers aside, that a polyline runs under: through their inside, not along their edge. */
+export function underBoxes(points: Point[], p: Placement, except: string[], scene?: SystemScene): string[] {
+  const containers = new Set(scene?.boxes.filter((b) => b.container).map((b) => b.id) ?? []);
+  const hit = new Set<string>();
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1] as Point;
+    const b = points[i] as Point;
+    const seg = { x1: Math.min(a.x, b.x), x2: Math.max(a.x, b.x), y1: Math.min(a.y, b.y), y2: Math.max(a.y, b.y) };
+    for (const [id, r] of Object.entries(p.boxes)) {
+      if (except.includes(id) || containers.has(id)) continue;
+      if (seg.x2 > r.x && seg.x1 < right(r) && seg.y2 > r.y && seg.y1 < bottomOf(r)) hit.add(id);
+    }
+  }
+  return [...hit];
+}
+
+function reportLinesUnderBoxes(scene: SystemScene, p: Placement): void {
+  for (const e of scene.edges) {
+    const route = p.edges[e.id];
+    if (!route) continue;
+    const under = underBoxes(route.points, p, [e.from, e.to], scene);
+    if (under.length > 0) p.notes.push(`${e.from} -> ${e.to} runs under ${under.join(", ")}: place the boxes again`);
+  }
+}

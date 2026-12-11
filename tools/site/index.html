@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Progress</title>
+<meta name="claude:search" content="A progress page over a project's plans: the plans as a row of buttons, the chosen plan's phases around the open one, and the picture that reports on the open phase. A reader picks a plan, then a phase, and sees its report. Resembles a project status page with diagrams.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a quiet status page in the pictures' own design language; the picture is the content.
+   IDEA: a register of reports: the plans as buttons, a plan's phases as rows, the open phase's report below.
+   PICTURE: the open phase's report, full width, with its plan's strip inside it.
+   COLOUR and TYPE: white page, slate text, slate 900 for the chosen plan, blue 50 and blue 500 for the open phase; Inter.
+   LAYOUT: one column, 40 px padding, 24 px between blocks.
+   The template of `npm run system -- site` (docs/system-site.md): the same bytes on every build; its data is site.json beside it. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#0f172a);--ink:light-dark(#0f172a,#f1f5f9);--ink2:light-dark(#334155,#cbd5e1);--mute:light-dark(#64748b,#94a3b8);
+  --chip:light-dark(#f1f5f9,#1e293b);--open:light-dark(#eff6ff,#172554);--blue:light-dark(#2563eb,#93c5fd);--blue5:#3b82f6;--paper:light-dark(#f8fafc,#111827)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif;overflow-x:clip}
+a{color:inherit;text-decoration:none}
+a:focus-visible,button:focus-visible{outline:3px solid var(--blue5);outline-offset:2px;border-radius:8px}
+.page{max-width:1280px;margin:0 auto;padding:40px clamp(16px,3.4vw,40px)}
+h1{font-size:28px;line-height:1.2;font-weight:600;margin:0 0 24px}
+.plans{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:0 0 24px;padding:0}
+.plans a{display:inline-block;font-size:14px;font-weight:500;padding:8px 14px;border-radius:8px;background:var(--chip);color:var(--ink2)}
+.plans a:hover{color:var(--ink)}
+.plans a[aria-current=page]{background:var(--ink);color:var(--bg)}
+.phases{list-style:none;margin:0 0 24px;padding:0}
+.ph{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:0 12px;align-items:center;width:100%;padding:8px 12px;border:0;border-radius:6px;background:none;font:inherit;text-align:left;color:var(--ink2)}
+.ph:hover{background:var(--chip)}
+.ph .id{color:var(--mute);font-weight:500}
+.ph .st{font-size:12px;font-weight:500;padding:1px 8px;border-radius:4px;background:var(--chip);color:var(--ink2);white-space:nowrap}
+.ph[aria-current=page]{background:var(--open);color:var(--ink);font-weight:600}
+.ph[aria-current=page] .id{color:var(--blue)}
+.ph[aria-current=page] .st{background:var(--blue5);color:#fff}
+.ph.more{color:var(--mute);cursor:pointer}
+.figure{background:var(--paper);border-radius:4px;overflow:hidden}
+.figure img{display:block;width:100%;height:auto}
+.empty{padding:56px 24px;text-align:center;color:var(--mute)}
+</style>
+</head>
+<body>
+<div class="page">
+  <h1 id="title">Progress</h1>
+  <nav aria-label="Plans"><ul class="plans" id="plans"></ul></nav>
+  <nav aria-label="Phases"><ul class="phases" id="phases"></ul></nav>
+  <main id="view"><div class="figure"><div class="empty">Loading</div></div></main>
+</div>
+<script>
+{
+const STATUS={'done':'Done','in review':'In review','in progress':'In progress','not started':'Not started'};
+// The open phase and this many on each side are shown; a row at either end stands for the rest.
+const AROUND=2;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let DATA=null,whole=false,lastPlan=null;
+// A page may show images only from data: or blob: URLs, so a picture file is fetched and handed over as a blob.
+const PICS={};
+const picture=src=>PICS[src]||(PICS[src]=fetch(src).then(r=>{if(!r.ok)throw new Error(r.status);return r.blob()})
+  .then(b=>URL.createObjectURL(src.endsWith('.svg')?new Blob([b],{type:'image/svg+xml'}):b)));
+function latest(){
+  const order=DATA.plans.flatMap(p=>p.phases.filter(x=>x.report).map(x=>x.report));
+  return [...DATA.reports].sort((a,b)=>(a.asOf.date||'').localeCompare(b.asOf.date||'')||order.indexOf(a.id)-order.indexOf(b.id)).at(-1);
+}
+function route(){
+  // An address is #<plan> or #<plan>-<phase>: a host that passes only a plain #name to the page can still open it on a phase.
+  const h=decodeURIComponent(location.hash.slice(1));
+  let plan=DATA.plans.filter(p=>h===p.id||h.startsWith(p.id+'-')).sort((a,b)=>b.id.length-a.id.length)[0],cur=null;
+  if(plan)cur=plan.phases.find(x=>x.id===h.slice(plan.id.length+1))||null;
+  if(!plan){const r=latest();plan=r?DATA.plans.find(p=>p.id===r.plan):DATA.plans[0];cur=r?plan.phases.find(x=>x.id===r.phase):null}
+  if(!plan){document.getElementById('view').innerHTML='<div class="figure"><div class="empty">No plans yet.</div></div>';return}
+  if(!cur)cur=plan.phases.find(x=>x.report)||plan.phases.find(x=>x.status!=='not started')||plan.phases[0];
+  if(plan!==lastPlan){whole=false;lastPlan=plan}
+  document.getElementById('plans').innerHTML=DATA.plans.map(p=>`<li><a href="#${esc(p.id)}"${p===plan?' aria-current="page"':''}>${esc(p.title)}</a></li>`).join('');
+  const all=plan.phases,i=all.indexOf(cur),n=2*AROUND+1;
+  let from=Math.max(0,i-AROUND),to=Math.min(all.length,i+AROUND+1);
+  if(to-from<n){if(from===0)to=Math.min(all.length,n);else from=Math.max(0,all.length-n)}
+  if(whole){from=0;to=all.length}
+  const row=x=>{const open=x===cur,st=open||x.status!=='not started'?`<span class="st">${esc(STATUS[x.status]||x.status)}</span>`:'<span></span>';
+    return `<li><a class="ph" href="#${esc(plan.id+'-'+x.id)}"${open?' aria-current="page"':''}><span class="id">${esc(x.id)}</span><span>${esc(x.name)}</span>${st}</a></li>`};
+  const more=(attr,text)=>`<li><button type="button" class="ph more" ${attr}><span class="id">…</span><span>${esc(text)}</span><span></span></button></li>`;
+  const s=k=>k>1?'s':'';
+  let rows=all.slice(from,to).map(row).join('');
+  if(from>0)rows=more('data-more',`${from} earlier phase${s(from)}, from ${all[0].id}`)+rows;
+  if(to<all.length)rows+=more('data-more',`and ${all.length-to} more phase${s(all.length-to)}, to ${all.at(-1).id}`);
+  if(whole&&all.length>n)rows+=more('data-less',`Show only the phases around ${cur.id}`);
+  const list=document.getElementById('phases');list.innerHTML=rows;
+  list.querySelectorAll('[data-more]').forEach(b=>b.onclick=()=>{whole=true;route()});
+  list.querySelectorAll('[data-less]').forEach(b=>b.onclick=()=>{whole=false;route()});
+  const r=cur.report&&DATA.reports.find(x=>x.id===cur.report),v=document.getElementById('view');
+  if(!r||!r.picture){v.innerHTML=`<div class="figure"><div class="empty">${r?'The report on phase '+esc(cur.id)+' has no picture yet.':'No report on phase '+esc(cur.id)+' yet.'}</div></div>`;return}
+  v.innerHTML=`<div class="figure"><img alt="${esc(plan.title+', phase '+cur.id+': '+r.title)}"></div>`;
+  const im=v.querySelector('img');
+  picture(r.picture).then(u=>{im.src=u},()=>{im.closest('.figure').innerHTML='<div class="empty">The picture could not be loaded.</div>'});
+}
+fetch('site.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(d=>{
+  DATA=d;document.title=d.title;document.getElementById('title').textContent=d.title;
+  window.addEventListener('hashchange',route);route();
+}).catch(()=>{document.getElementById('view').innerHTML='<div class="figure"><div class="empty">The page’s data could not be loaded.</div></div>'});
+}
+</script>
+</body>
+</html>

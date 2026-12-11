@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<!-- The shchn plugin's window. It asks the local server (`npm run system -- serve <project>`) for
+     a view's scene, has the plugin's main code measure and draw it, and sends back where it was
+     drawn. Built into out/figma-plugin/ by `npm run system -- plugin`, which fills in __PORT__. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  :root { font: 12px/1.45 Inter, system-ui, sans-serif; color: var(--figma-color-text, #222); background: var(--figma-color-bg, #fff); }
+  body { margin: 0; padding: 12px; }
+  h1 { font-size: 13px; margin: 0 0 8px; }
+  .views { display: grid; gap: 6px; margin: 8px 0 12px; }
+  label.view { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; padding: 8px; border: 1px solid var(--figma-color-border, #e3e3e3); border-radius: 6px; cursor: pointer; }
+  label.view small { grid-column: 2; color: var(--figma-color-text-secondary, #777); }
+  fieldset { border: 0; padding: 0; margin: 0 0 12px; display: grid; gap: 4px; }
+  button { font: inherit; padding: 6px 12px; border-radius: 6px; border: 0; background: var(--figma-color-bg-brand, #0d99ff); color: var(--figma-color-text-onbrand, #fff); cursor: pointer; }
+  button.quiet { background: transparent; color: var(--figma-color-text, #222); border: 1px solid var(--figma-color-border, #ccc); }
+  button:disabled { opacity: .5; cursor: default; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  pre { white-space: pre-wrap; font: 11px/1.4 ui-monospace, monospace; color: var(--figma-color-text-secondary, #555); margin: 12px 0 0; }
+</style>
+</head>
+<body>
+<h1>Draw a system picture</h1>
+<div id="views">Asking http://localhost:__PORT__ for the views…</div>
+<fieldset id="place">
+  <label><input type="radio" name="place" value="replace" checked> In place of the view's own frame</label>
+  <label><input type="radio" name="place" value="beside"> Beside the view's own frame</label>
+  <label><input type="radio" name="place" value="new"> To the right of the page</label>
+</fieldset>
+<div class="row">
+  <button id="draw" disabled>Draw</button>
+  <button id="index" class="quiet">Index the library</button>
+  <button id="close" class="quiet">Close</button>
+</div>
+<pre id="log"></pre>
+<script>
+{
+  const SERVER = 'http://localhost:__PORT__';
+  const log = (line) => { document.getElementById('log').textContent += line + '\n'; };
+  const pending = new Map();
+  let next = 1;
+  // Runs one pass in the plugin's main code and waits for its answer.
+  const run = (input) => new Promise((resolve, reject) => {
+    const id = next++;
+    pending.set(id, { resolve, reject });
+    parent.postMessage({ pluginMessage: { type: 'run', id, input } }, '*');
+  });
+  const index = () => new Promise((resolve, reject) => {
+    const id = next++;
+    pending.set(id, { resolve, reject });
+    parent.postMessage({ pluginMessage: { type: 'index', id } }, '*');
+  });
+  window.onmessage = (event) => {
+    const msg = event.data.pluginMessage;
+    if (!msg || !pending.has(msg.id)) return;
+    const { resolve, reject } = pending.get(msg.id);
+    pending.delete(msg.id);
+    if (msg.error) reject(new Error(msg.error)); else resolve(msg.result);
+  };
+  const ask = async (path, body) => {
+    const res = await fetch(SERVER + path, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {});
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || res.statusText);
+    return data;
+  };
+
+  let views = [];
+  const chosen = () => document.querySelector('input[name=view]:checked')?.value;
+  ask('/views').then((data) => {
+    views = data.views;
+    const box = document.getElementById('views');
+    box.textContent = '';
+    box.className = 'views';
+    for (const [i, v] of views.entries()) {
+      const label = document.createElement('label');
+      label.className = 'view';
+      const input = Object.assign(document.createElement('input'), { type: 'radio', name: 'view', value: v.id, checked: i === 0 });
+      const title = document.createElement('span');
+      title.textContent = v.id;
+      const goal = document.createElement('small');
+      goal.textContent = v.goal + (v.drawn && v.drawn.frame ? ` · drawn: ${v.drawn.page} ${v.drawn.frame}` : ' · not drawn yet');
+      label.append(input, title, goal);
+      box.append(label);
+    }
+    document.getElementById('draw').disabled = views.length === 0;
+    if (views.length === 0) box.textContent = 'The project has no views.';
+  }).catch((e) => {
+    document.getElementById('views').textContent = `No server at ${SERVER}: run \`npm run system -- serve <project>\` in shchn. (${e.message})`;
+  });
+
+  document.getElementById('draw').onclick = async () => {
+    const id = chosen();
+    const place = document.querySelector('input[name=place]:checked').value;
+    const button = document.getElementById('draw');
+    button.disabled = true;
+    document.getElementById('log').textContent = '';
+    try {
+      const measureInput = await ask(`/views/${encodeURIComponent(id)}/measure`);
+      for (const note of measureInput.notes || []) log('note: ' + note);
+      log('Measuring…');
+      const measured = await run(measureInput);
+      log('Laying out…');
+      const drawInput = await ask(`/views/${encodeURIComponent(id)}/draw`, { measures: measured.measures, place });
+      log('Drawing…');
+      const drawn = await run(drawInput);
+      for (const w of [...(measured.warnings || []), ...(drawn.warnings || [])]) log('warning: ' + w);
+      const written = await ask(`/views/${encodeURIComponent(id)}/drawn`, { frame: drawn.frame });
+      log(`Drawn: ${drawn.counts.boxes} boxes, ${drawn.counts.edges} edges, frame ${drawn.frame}, written to ${written.written}.`);
+    } catch (e) {
+      log('Failed: ' + e.message);
+    } finally {
+      button.disabled = false;
+    }
+  };
+  document.getElementById('index').onclick = async () => {
+    try {
+      const result = await index();
+      const written = await ask('/library', result);
+      log(`Indexed ${written.components} components into ${written.written}.`);
+    } catch (e) {
+      log('Failed: ' + e.message + ' (run this in the design file)');
+    }
+  };
+  document.getElementById('close').onclick = () => parent.postMessage({ pluginMessage: { type: 'close' } }, '*');
+}
+</script>
+</body>
+</html>

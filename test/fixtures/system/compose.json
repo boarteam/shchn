@@ -1,0 +1,195 @@
+{
+  "name": "shop",
+  "networks": {
+    "back-office": {
+      "name": "shop_back-office"
+    },
+    "default": {
+      "name": "shop_default"
+    },
+    "shop": {
+      "name": "shop_shop"
+    }
+  },
+  "services": {
+    "api": {
+      "depends_on": {
+        "cache": {
+          "condition": "service_started",
+          "required": true
+        },
+        "db": {
+          "condition": "service_healthy",
+          "required": true
+        }
+      },
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "wget",
+          "-q",
+          "-O",
+          "/dev/null",
+          "http://127.0.0.1:3000/healthz"
+        ]
+      },
+      "image": "${IMAGE_PREFIX:-}shop-api:${SHOP_VERSION:?the version is given}",
+      "networks": {
+        "shop": null
+      },
+      "restart": "unless-stopped"
+    },
+    "cache": {
+      "image": "${CACHE_IMAGE}",
+      "networks": {
+        "default": null
+      },
+      "restart": "always"
+    },
+    "db": {
+      "healthcheck": {
+        "test": [
+          "CMD-SHELL",
+          "pg_isready"
+        ]
+      },
+      "image": "${DB_IMAGE:-postgres:17}",
+      "networks": {
+        "shop": null
+      },
+      "restart": "unless-stopped",
+      "volumes": [
+        {
+          "source": "${DB_DATA:-db-data}",
+          "target": "/var/lib/postgresql/data",
+          "type": "volume",
+          "volume": {}
+        }
+      ]
+    },
+    "migrate": {
+      "depends_on": {
+        "db": {
+          "condition": "service_healthy",
+          "required": true
+        }
+      },
+      "image": "${IMAGE_PREFIX:-}shop-api:${SHOP_VERSION:?the version is given}",
+      "networks": {
+        "shop": null
+      },
+      "profiles": [
+        "migrate"
+      ]
+    },
+    "payments-emulator": {
+      "image": "registry.example.com/shop/payments-emulator:2",
+      "networks": {
+        "shop": null
+      },
+      "ports": [
+        {
+          "mode": "ingress",
+          "protocol": "tcp",
+          "target": 9000
+        }
+      ],
+      "profiles": [
+        "payments"
+      ],
+      "restart": "unless-stopped"
+    },
+    "proxy": {
+      "depends_on": {
+        "api": {
+          "condition": "service_started",
+          "required": true
+        },
+        "web": {
+          "condition": "service_started",
+          "required": true
+        }
+      },
+      "image": "nginx:1.29",
+      "networks": {
+        "shop": null
+      },
+      "ports": [
+        "${LISTEN_ADDRESS:?the host's address}:${HTTP_PORT:-8080}:8080",
+        {
+          "mode": "ingress",
+          "protocol": "tcp",
+          "published": "8443",
+          "target": 8443
+        }
+      ],
+      "restart": "unless-stopped",
+      "volumes": [
+        {
+          "bind": {
+            "create_host_path": true
+          },
+          "read_only": true,
+          "source": "./proxy.conf.template",
+          "target": "/etc/nginx/templates/default.conf.template",
+          "type": "bind"
+        }
+      ]
+    },
+    "reports": {
+      "image": "${REPORTS_IMAGE:?named when the reports are built}",
+      "networks": {
+        "back-office": null,
+        "shop": null
+      },
+      "restart": "no",
+      "volumes": [
+        {
+          "read_only": true,
+          "source": "db-data",
+          "target": "/data",
+          "type": "volume",
+          "volume": {}
+        },
+        {
+          "source": "exports",
+          "target": "/exports",
+          "type": "volume",
+          "volume": {}
+        },
+        {
+          "read_only": true,
+          "source": "${BACKUPS_DIR:?the host's backups}",
+          "target": "/backups",
+          "type": "volume",
+          "volume": {}
+        }
+      ]
+    },
+    "web": {
+      "healthcheck": {
+        "disable": true
+      },
+      "image": "${IMAGE_PREFIX:-}shop-web:${SHOP_VERSION}",
+      "networks": {
+        "shop": null
+      },
+      "restart": "unless-stopped"
+    }
+  },
+  "volumes": {
+    "db-data": {
+      "name": "shop_db-data"
+    },
+    "exports": {
+      "name": "shop_exports"
+    }
+  },
+  "x-api-image": "${IMAGE_PREFIX:-}shop-api:${SHOP_VERSION:?the version is given}",
+  "x-service": {
+    "networks": [
+      "shop"
+    ],
+    "restart": "unless-stopped"
+  }
+}
