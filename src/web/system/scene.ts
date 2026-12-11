@@ -198,7 +198,8 @@ function picture(scene: SceneJson, select: (id: string) => void): SVGSVGElement 
 const SANS = "Inter,system-ui,sans-serif";
 const MONO = '"JetBrains Mono",ui-monospace,monospace';
 // What the page around the picture looks like, on the progress site's system (its template, tools/site/index.html):
-// Inter's steps title 20/28, lead 16/24, body 14/20 (prose 14/22), caption 12/16, small 11/14, label 10/12 upper;
+// Inter's steps title 20/28, lead 16/24 (the summary, and all the facts panel's prose, which fills the panel as wide
+// as it is), body 14/20, caption 12/16, small 11/14, label 10/12 upper;
 // JetBrains Mono 11/14 for ids. The strip, the title, the summary and the legend are spaced as src/core/system/svg.ts
 // draws them, so the page and the picture's PNG agree.
 const CSS = `
@@ -239,11 +240,11 @@ a.shchn-bar:hover{filter:brightness(.92)}
 .shchn-tools button[aria-pressed=true]{background:${color("text/primary")};border-color:${color("text/primary")};color:#fff}
 .shchn-facts{margin-top:16px;border:1px solid ${color("border/default")};border-radius:8px;padding:12px 16px;background:#fff}
 .shchn-facts h3{font:600 16px/24px ${SANS};margin:0 0 8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
-.shchn-brief{font:400 14px/22px ${SANS};margin:0 0 12px;max-width:720px;color:${color("text/secondary")}}
-.shchn-plain{background:#eff6ff;border-radius:8px;padding:12px 16px;margin:0 0 8px;max-width:720px}
+.shchn-brief{font:400 16px/24px ${SANS};margin:0 0 12px;color:${color("text/secondary")}}
+.shchn-plain{background:#eff6ff;border-radius:8px;padding:12px 16px;margin:0 0 8px}
 .shchn-plain span{display:block;font:600 10px/12px ${SANS};letter-spacing:.6px;text-transform:uppercase;color:#1d4ed8;margin-bottom:4px}
 .shchn-explain{font:400 16px/24px ${SANS};margin:0;color:${color("text/primary")}}
-.shchn-details p{font:400 14px/22px ${SANS};margin:0 0 12px;max-width:720px}
+.shchn-details p{font:400 16px/24px ${SANS};margin:0 0 12px}
 .shchn-facts h4{font:600 10px/12px ${SANS};letter-spacing:.6px;text-transform:uppercase;color:${color("infra/fg")};margin:16px 0 8px}
 .shchn-none{font:400 14px/20px ${SANS};color:${color("text/secondary")};margin:0}
 .shchn-facts table{border-collapse:collapse;width:100%;font:400 12px/16px ${SANS}}
