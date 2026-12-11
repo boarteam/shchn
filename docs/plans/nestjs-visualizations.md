@@ -223,7 +223,8 @@ Decided by the user on 2026-12-09: over the next weeks the design system draws w
 - [ ] **Time**: Lane, Event (instant, duration, milestone), Time window (how long a store keeps things, how far back a restore reaches, a window announced for breaking things on purpose), State and transition
 - [ ] **Progress**: Phase card (its id, stage, status, boxes done of total, and gate), Waits-on edge (with a variant for what someone outside still owes), Callout (a note, a warning, a key point, a rule not to break)
 - [ ] **Tables and numbers**: Matrix (who does what; two installations side by side), Metric tile, Budget bar (parts against a cap) and Time series (with event markers and thresholds), all four drawn by one charting method
-- [ ] **Build them in code** once the drawings settle, beside the NestJS components, with a report's model read from the target's `.shchn/reports/` ([below](#decisions-this-forces))
+- [ ] **Build them in code** once the drawings settle, beside the NestJS components, with a report's model read from the target's `.shchn/` ([below](#decisions-this-forces))
+  - [x] **Drawn from data in Figma, 2026-12-11**: a model of fragments, a view per picture with its placement, and a plugin; carried by [its own plan](pictures-from-data.md). The report file of the decision below became a view and the model's fragments. Left: the web viewer's components
 - [ ] Write the general layer into `docs/nestjs-visualizations.md`, a section per component as it is drawn. Done so far: the components' table, and how a report's picture is built (2026-12-11)
 
 ---

@@ -50,10 +50,12 @@ The code is in three parts. `src/core/` is everything above that doesn't depend 
 | `src/web/Diagram.tsx`, `diagramLayout.ts` | The model as a diagram: cards placed by dagre's layered layout, left to right or top to bottom, whichever fits the panel |
 | `src/web/` (rest) | The page (React): input, the YAML view (CodeMirror, `YamlView.tsx`), Compare (`ScoreBar.tsx`), the Sessions dialog, activity, settings and keys kept in `localStorage`; `useSession.ts` starts a worker per session and opens and closes the microphone for it. `vite.config.ts` builds it and adds the content security policy |
 | `src/core/nest/` | NestJS applications as pictures: the application model (`model.ts`), the mapping from it to design-system components (`scene.ts`), and the application as a graph that folds (`graph.ts`). See [nestjs-visualizations.md](nestjs-visualizations.md) |
+| `src/core/system/` | Pictures of where a system runs, drawn from data: the model merged from fragments with a writer each (`model.ts`), a view per picture (`view.ts`), what a picture rests on (`check.ts`), the mapping to design-system components (`scene.ts`) and the ELK layout (`layout.ts`). See [system-pictures.md](system-pictures.md) |
 | `src/web/nest.html`, `src/web/nest/` | The NestJS viewer, the web app's second page: the design system as React components, ELK layout in a worker, React Flow for the canvas. It shares nothing with the first page but React and core, and has its own content security policy |
 | `native/` | The macOS capture helper (Swift) |
 | `tools/` | Debugging tools, see [debugging.md](debugging.md) |
 | `tools/nest-figma.ts`, `tools/lib/nestFigmaRuntime.js` | `npm run nest:figma`: turns an application model into the script that draws it in Figma. The runtime is the part that runs inside Figma, so it is plain JavaScript and isn't type-checked |
+| `tools/system.ts`, `tools/lib/system*.ts`, `tools/lib/extract/`, `tools/figma/` | `npm run system`: check, extract, draw and serve a project's pictures; the extractors; the half that runs inside Figma (`systemRuntime.js`), the library's index and the plugin. The Figma half is plain JavaScript and isn't type-checked |
 | `tools/nest-frame-probe.js` | The NestJS viewer's frame rate while its view is dragged, scrolled with two fingers or pinched. It runs in the viewer's page (pasted into the console or injected), so it is plain JavaScript too |
 | `test/` | Unit tests, one file per area |
 

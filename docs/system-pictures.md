@@ -1,0 +1,181 @@
+# Pictures of a system, drawn from data
+
+How a picture of where a system runs (the general layer of the design system) is made from files rather than drawn by hand: a model of the system that every picture shares, a view per picture, extractors that write the model from what a project already has, and a renderer that draws a view in Figma with no LLM in the loop. [The plan](plans/pictures-from-data.md) says what is being built and in which order, [the decisions](decisions/system-pictures.md) say why it is built this way, and this page holds what exists.
+
+| Document | Why it matters here |
+|---|---|
+| [nestjs-visualizations.md, the general layer](nestjs-visualizations.md#the-general-layer) | **The components the pictures are built from**, and the rules a picture is built by: one goal, only what it needs, a state per kind of thing |
+| [`examples/system/shop/`](../examples/system/shop/.shchn) | **A whole project's pictures**, invented: a Compose fragment, a hand fragment and a view. The tests read it |
+| [decisions/system-pictures.md](decisions/system-pictures.md) | **Why** fragments with one writer, provenance on every fact, sizes measured in Figma, placement as data decided once per picture, and a plugin rather than the connector |
+| [nestjs-visualizations.md, "Placing the boxes"](nestjs-visualizations.md#placing-the-boxes) | **The rules a placement is decided by.** `npm run system -- place` reads them from there; they are kept nowhere else |
+
+## The files
+
+A project keeps its pictures beside its code, in `.shchn/`:
+
+```
+.shchn/
+  config.yaml          the design file and the library; the extractors' settings
+  model/               the system: fragments, merged by id
+    compose.yaml       written by an extractor; never edited by hand
+    hand.yaml          what no extractor reads yet
+  views/
+    installation-1.yaml   one picture
+```
+
+### The model
+
+One model per project, shared by all its pictures, and not tied to any of them: it holds more than a picture draws (images, profiles, health checks, volumes). It is merged from **fragments, each with one writer**: an extractor, which writes its whole file every time it runs, or a person (`writer: hand`). **Every fact keeps its writer and where it was read**, so a picture can say what it rests on.
+
+```yaml
+writer: hand
+read: [deploy/README.md]
+elements:
+  - { id: laptop, kind: host, type: rehearsal, title: A developer's laptop, source: deploy/README.md }
+  - { id: api, title: API, tech: nestjs }            # the rest of api comes from the Compose fragment
+relations:
+  - { from: proxy, to: api, kind: calls, source: deploy/nginx.conf }
+  - { from: payments-emulator, to: payments, kind: stands-in-for, label: Stands in for }
+states:
+  - { of: api, is: rehearsed, proof: "deploy/check.sh: step 3" }
+  - { of: proxy -> api, is: works on the rehearsal, proof: "deploy/check.sh: step 3" }
+overrides:
+  - { fact: payments-emulator.kind, why: "a container to Compose, but the outside system it stands in for" }
+```
+
+| Element `kind` | What picks its variant | Its states, weakest to strongest |
+|---|---|---|
+| `host` | `type`: development, production, rehearsal, temporary | planned · ordered · handed over · ready · running the suite |
+| `zone` | `type`: network, internet, owner, site | planned · built |
+| `service` | `runs`: always, one-shot; `off: true` while switched off | planned · built · rehearsed · deployed · live |
+| `store` | `type`: database, volume, archive, folder, remote-copy | planned · written · restorable · restorable to a second |
+| `external` | `type`: live, development, emulated | stand-in · no access yet · can connect · can read · can write |
+| a relation, as `from -> to` | | planned · works on the rehearsal · works on a real host |
+
+Every element may have `in` (what holds it), `title` (its name on a picture, a title with a capital letter), `tech` (the technology behind it, for its logo) and any other property. Relations are `calls`, `starts`, `reads`, `writes`, `starts-after` (start order, never drawn) and `stands-in-for`. A state has a `proof`, and is never stronger than it; `note` is said after it ("partial: no restore yet").
+
+**Merging.** Elements join by id. A fact two writers give differently is an error, unless the hand fragment lists it under `overrides` with the reason, `<id>.kind` included. The same fact from a person and an extractor is the extractor's: it is read, not given. An element is declared by the extractor that saw it, where one did.
+
+### A view
+
+```yaml
+goal: Which services phase 1 builds, and which of them calls which.
+frame:
+  eyebrow: SHOP · INSTALLATION · PHASE 1
+  title: What the shop's installation kit is made of, and how its parts connect
+  summary: ["Everything here is rehearsed on a laptop.", ...]
+  source: "Reports on: the installation plan, phase 1"
+show: [laptop, payments]            # each with everything it holds
+hide: [mailer]                      # left out, with everything it holds
+relations: [calls, starts, writes, stands-in-for]
+titles: { worker: Order worker }    # this picture's own name for an element
+legend: { call: "Calls, and works on the rehearsal; the arrow points at the one called" }
+layout:                             # where each box goes: decided once, see below
+  direction: right
+  columns:
+    private: [[gateway, monitor], [router], [web, admin, api], [migrations, db, payments-emulator]]
+    laptop: [[private], [ops, backups]]
+  below: {payments: payments-emulator}
+drawn: { page: Installation, frame: "12:345" }
+```
+
+`logos` (on by default), `images` and `states` turn those marks on and off. `drawn` is where the picture is; the plugin writes `frame` back after it draws.
+
+### Where the boxes go: the placement
+
+**Where each box goes is decided once per picture, by Claude or a person, by the rules in ["Placing the boxes"](nestjs-visualizations.md#placing-the-boxes), and kept in the view** as `layout.columns`: for each container on the picture (a host, a zone; `picture` for the top level when it holds more than one box), its columns from left to right, each a list of the boxes it holds from top to bottom. A zone is a box of its host; a container holding one box needs no entry. `layout.below` maps a box set apart from the flow to the box it hangs from (an outside system under the emulator that stands in for it). Every redraw follows the placement, so a changed state, note or name needs no one to place anything again; it is decided again only when the picture gains or loses a box.
+
+```bash
+npm run system -- place <project> <view>                  # the brief: the rules, the boxes, the lines, the placement there is
+npm run system -- place <project> <view> --write <file>   # check the answer, a `layout:` block, and write it into the view
+```
+
+The brief is what Claude reads to place the boxes; the rules are read from the docs, never copied. `--write` refuses a placement that leaves a box out, places one twice or puts one in a container it does not sit in, and otherwise writes the block into the view, keeping the rest of the file and its comments. The check fails on a placement that misses a box; a view with none yet is drafted by ELK, and says so.
+
+## The check: what a picture rests on
+
+```bash
+npm run system -- check <project> [<view>]
+```
+
+Errors (an id the model lacks, a name that is not a title, a state with no proof), warnings (a part with no state, a fact with no source), and **the backlog**: every drawn fact that only the hand fragment gives, counted by kind. The next extractor is the one that takes the most of it away.
+
+```
+installation-1: 66 facts drawn, 22 of them extracted (33%), 44 by hand
+  by hand, by kind (the backlog):
+     11  state: proxy, web, api, ...
+     10  title: private, proxy, web, ...
+      6  relation: calls: proxy -> web, ...
+```
+
+## The extractors
+
+```bash
+npm run system -- extract <project> [<name>]
+```
+
+runs those `config.yaml` lists under `extract:`, each writing `model/<name>.yaml`, then loads the whole model so that a disagreement shows at once.
+
+| Extractor | Reads | Writes |
+|---|---|---|
+| `compose` | Asks Docker (`docker compose config`, every profile, nothing interpolated) for `file`; `env` files name the images | Each network as a zone; each service (a database's image makes it a store) with `in`, `runs`, `profile`, `image`, `tech` for a known image, health check, published ports; named volumes; `depends_on` as `starts-after`; volume mounts as `reads` or `writes` |
+| `proxy` | An nginx configuration or template (`file`), the proxy's service id (`service`), the template's placeholders (`env`) | A `calls` from the proxy to each upstream a `location` passes to, the locations in its source |
+| NestJS | [`tools/nest-extract.cjs`](../tools/nest-extract.cjs) | An application's inside: [nestjs-visualizations.md](nestjs-visualizations.md) |
+
+## Drawing a view
+
+A view and the model become a **scene** ([`src/core/system/scene.ts`](../src/core/system/scene.ts)): which component draws each box, with which variant, text, logo and tags, which container holds it, and the edges. Box sizes are never guessed from text: **Figma builds each box once and measures it**, and the places follow from those sizes and the placement ([`layout.ts`](../src/core/system/layout.ts)), with no choice left:
+
+- each container's columns side by side, **40 px** apart, **80 px** beside a column that holds a container (a zone and what sits beside it on the host); the boxes of a column **28 px** apart, **lined up on its leading edge** (rule 7); each column centred on its row;
+- a container as large as its padding, measured from its Content slot, and its columns;
+- a box set below **40 px** under everything, at the leading edge of the column of the box it hangs from, a straight line down from that box's middle;
+- **lines through the gaps between columns**: from the side facing the box called, turning in the channel just before that box's column (backwards from the left side, turning after it); straight across when the two share at least 20 px of a row; straight down within a column. A line that would still run under a box is reported, and the boxes are to be placed again.
+
+A view with no placement yet is drafted by **ELK** (layered, containers nested, the flow's columns on their leading edge) and the command says it is a draft.
+
+| In the model | Component | Variant | On it |
+|---|---|---|---|
+| host | Host | Kind from `type` | Name; Detail = its state |
+| zone | Zone | Kind from `type` | Name |
+| service | Service | State: Running, One-shot, Off | Name; its state, then its note, as Tags |
+| store | Store | Kind from `type` | Name; state and note as Tags |
+| external | External system | Kind from `type` | Name; state and note as Tags |
+| calls, starts, reads, writes | Edge | Call | Dashed while the connection is planned |
+| stands-in-for | Edge | Stands in for | No arrowhead; a Tag at its middle |
+| `tech` | Logo | | postgresql, traefik, nginx, nextjs, nestjs, bash, github-actions |
+
+The picture is a Report frame with the view's text, whose Content slot holds a Body: the Picture (containers resized to their places, boxes on top, edges as lines along ELK's routes in the library Edge's own style, labels), then **the legend in a band of its own** (rule 6): across the picture's width, 24 px below a 1 px rule drawn in the legend's own border colour, holding only the marks that appear. The legend is never part of the layout, so nothing of the picture shares its row. Components are imported from the published library by the keys in [`tools/figma/library.json`](../tools/figma/library.json), so it draws in any file that uses the library.
+
+### With the plugin: no LLM
+
+```bash
+npm run system -- plugin                 # once: builds out/figma-plugin
+npm run system -- serve <project>        # while drawing: the project's views, on this machine
+```
+
+Import `out/figma-plugin/manifest.json` once in Figma's desktop app (Plugins → Development → Import plugin from manifest…). In the file the pictures live in, run **shchn: draw a system**, pick a view and where it goes (in place of its frame, beside it, or apart), and **Draw**: the plugin measures, the server lays out, the plugin draws, and the server writes the new frame into the view. A rebuild needs no new import. **Index the library**, run in the design file, writes `library.json` again after the library gains a component.
+
+### Through the connector
+
+When a session must draw (Claude's Figma connector, `use_figma`, at most 50,000 characters a script):
+
+```bash
+npm run system -- draw <project> <view> --measure --out measure.js       # run it; keep what it returns
+npm run system -- draw <project> <view> --measures result.json [--replace [<id>]] [--beside <id>] --out draw.js
+```
+
+`--beside` puts the picture 160 px to the right of another frame, at its top, every time it is drawn; with `--replace` too, it takes the place of an earlier picture of its own there, so a redraw beside a reference picture (the hand-drawn one it is compared with) never touches the reference. `npm run system -- scene <project> <view>` prints the scene alone, the way to check the mapping without Figma. `npm run system -- library` prints the script that reads the library's index.
+
+### Traps of the plugin interface, met building it
+
+- **A slot given one child is drawn at its empty size**, though the API reports the right one: a box with one Tag showed two letters of it. The runtime turns `Show badges` off and on, which lays the slot out again.
+- **Setting a text property drops its list formatting**: the summary lost its bullets. The runtime sets the list again on the property's text node.
+- **An emptied Content slot keeps its padding** (16 on three sides, none on top): a container's inside is measured from the slot's own padding.
+- **ELK gives an edge's points relative to the container the edge names**, not to the root (the first draft only).
+- **A YAML document written back reflows the whole file** unless told not to: the view is written with no line folding and no padding inside brackets.
+
+## Not built yet
+
+- Evidence from a rehearsal: states and calls read from a run, not given by hand ([the plan, phase 5](plans/pictures-from-data.md)).
+- The web viewer drawing these scenes: the scene names components the way Figma does, so React components with the same names can draw it.
+- Process and Actor, and the other edge kinds, which the design system has not drawn yet.
