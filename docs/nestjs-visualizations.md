@@ -163,7 +163,7 @@ Layout is done module by module. No injection leaves a module, so the inside of 
 
 Since 2026-12-09 the design system draws more than a Nest application: where a system runs, and how far work on it has got ([plan, phase 7](plans/nestjs-visualizations.md#phase-7--draw-where-a-system-runs-and-report-on-work-as-it-lands-)). Its first set, drawn that day, is what a report on an installation's first phase needs. ⚠️ First draft, waiting for review, like the rest.
 
-🔑 **Colour means state here, not kind.** Hosts, services and stores are neutral greys. What a thing is shows in its icon and its outline: solid for running, dashed for off or emulated, faded for idle, grey-filled for a system that is not ours. Colour is kept for three things a report is read for: how far something has got (Status), what this report changed (Change), and which installation it is (Environment badge). The NestJS family hues stay at their own level, inside a process.
+🔑 **Colour means state here, not kind.** Hosts, services and stores are neutral greys. What a thing is shows in its icon and its outline: solid for running, dashed for off or emulated, faded for idle, grey-filled for a system that is not ours. Colour is kept for three things a report is read for: how far a piece of work has got (Status), what this report changed (Change), and which installation it is (Environment badge). The NestJS family hues stay at their own level, inside a process.
 
 **Tokens**, in the Color collection with Light and Dark modes, and in CSS as `--shchn-*`:
 
@@ -183,13 +183,13 @@ Two primitive families were added for them, `orange` and `fuchsia`, and three te
 |---|---|---|---|
 | Zone | Kind: Network (dashed), Internet (dashed), Owner (thin solid), Site (dotted) | Name; Content slot | A boundary: what can reach what, whose it is, where it is. Zones nest |
 | Host | Kind: Development, Production, Rehearsal, Temporary | Name, Detail, Show detail; Content slot | One machine. Its Environment badge says the kind; production is also outlined in orange |
-| Service | State: Running, One-shot, Off, Idle | Name, Image, Show image, Show badges; Badges slot | A container. Endpoint chips, Tags and a Status go in Badges |
-| Store | Kind: Database, Volume, Archive, Folder, Remote copy | Name, Detail, Show detail | Where something is kept, and for how long |
-| External system | Kind: Live, Development, Emulated | Name, Detail, Show detail | A system we do not run; Emulated is our stand-in for it |
+| Service | State: Running, One-shot, Off, Idle | Name, Image, Show image, Show badges; Badges slot | A container. The variant says how it runs; how far it is proved, its [state](#how-a-reports-picture-is-built), is a Tag, first in Badges, with Endpoint chips and other Tags after it |
+| Store | Kind: Database, Volume, Archive, Folder, Remote copy | Name, Detail, Show detail, Show badges; Badges slot | Where something is kept, and for how long. Laid out as a Service is since 2026-12-11: the kind beside the name, its state a Tag in Badges |
+| External system | Kind: Live, Development, Emulated | Name, Detail, Show detail, Show badges; Badges slot | A system we do not run; Emulated is our stand-in for it. Laid out as a Service is since 2026-12-11, its state a Tag in Badges |
 | Endpoint chip | Exposure: Internal, Private, Public | Label | A port and who can reach it |
-| Tag | — | Label | A plain fact: an image, a restart policy, a profile |
-| Edge | Kind: Call, Stands in for (added beside the three NestJS kinds) | — | A service calling another; an emulator and what it imitates |
-| Status | Done, In progress, Waiting, Blocked, Not started | — | How far a thing has got. In a Service's Badges slot, or on a node's corner |
+| Tag | — | Label | A plain fact: an image, a restart policy, a profile; a part's state and the note on it; the label at the middle of a line that carries nothing |
+| Edge | Kind: Call, Stands in for (added beside the three NestJS kinds) | — | Call: a service calling another, the arrow at the one called. Stands in for: an emulator and what it imitates, dotted and with no arrowhead since 2026-12-11, because nothing flows along it; a picture labels it with a Stands in for Tag at its middle |
+| Status | Done, In progress, Waiting, Blocked, Not started | — | How far a piece of work has got: a phase's, on a report's header or a phase card. Never on a box, which has a state instead |
 | Change | New, Changed, Removed | — | What this report changed. Laid on a node's top-left corner |
 | Environment badge | Development, Production, Rehearsal, Temporary | — | In a Host's header and a Report frame's |
 | Proof card | Verdict: Pass, Fail, Pending | Id, Claim, Proof, Evidence, Show evidence | One item of a phase and how it was proved |
@@ -197,7 +197,34 @@ Two primitive families were added for them, `orange` and `fuchsia`, and three te
 | Logo | Traefik, NGINX, Next.js, NestJS, PostgreSQL, Bash, GitHub Actions | — | The technology behind a box, 16 px in its top-right corner: Service, Store, External system and Host take it by `Logo` (a swap) and `Show logo` (off by default). Monochrome, in the neutral text colour, because colour means state in this layer. Drawn from Simple Icons (CC0); a new one is added the same way, one component per technology |
 | Report frame | — | Eyebrow, Title, Summary, Show summary, Show meta (off by default: the badge, date and version are metadata the model keeps, not something the reader needs), Date and version, Source; Content slot; the badge exposed | The page a report is exported from, 1440 px wide. Written for a reader who knows nothing of the plan: the eyebrow names the product, the title says in plain words what the picture shows, and the summary is a bulleted list in `Body/Lead`, 960 px wide, that says how to read it |
 
-**The example** is "Example / Shop installation" on the Examples page, in the light theme, the only one pictures are drawn in: the invented Shop's installation kit rehearsed on a laptop, as the report on phase 1 of its plan. Its edges and Change marks were placed by hand on top of the Report frame. Nothing draws them from a model yet.
+**The example** is "Example / Shop installation" on the Examples page, in the light theme, the only one pictures are drawn in: the invented Shop's installation kit rehearsed on a laptop, as the report on phase 1 of its plan. Its edges and Change marks were placed by hand on top of the Report frame. Nothing draws them from a model yet. ⚠️ It was drawn before the rules below and breaks several of them: it has no single goal (the parts, the proof cards and the changes on one page), Status marks where states belong, images and ports nobody needs to see who reads which part calls which, lower-case names, and an arrowhead on its stand-in line; and since Store and External system took a header like a Service's, its emulator's name runs into its kind. It is to be redrawn by them ([plan, phase 7](plans/nestjs-visualizations.md#phase-7--draw-where-a-system-runs-and-report-on-work-as-it-lands-)).
+
+### How a report's picture is built
+
+Agreed with the user on 2026-12-11, while the first real report was reviewed. They hold for every picture of the general layer, and are written in each report's file as it is drawn.
+
+1. **One goal first.** The one idea a reader takes away, written in the report as `goal`: for the Shop's phase 1, "which services the phase builds, and which of them calls which". The same parts can be on several pictures, each built for its own goal; what the parts were proved by is another goal, and so another picture.
+2. **Only what the goal needs.** Every box, label and mark is there because the goal needs it. What is true and not needed is left out: an image, a port, a restart policy, how the stack is started, the machine that runs the checks.
+3. **What the picture does not show is said beside it**, in the plan's text or the report's summary, in plain words, so that a reader guesses nothing.
+4. **Names are titles**: each starts with a capital letter, in plain words ("Payment emulator", not `payments-emulator`).
+5. **An arrow means that something flows or is called along it**, and points at the one called. A line between two things that carries nothing, as between an emulator and the system it stands in for, has no arrowhead and says what it means at its middle, with a Tag, so that it reads without the legend.
+
+🔑 **Work has a status; things have a state.** Done, in progress and in review are words for work: a phase's, on the report's header, and never on a box. A box saying "Done" is read as "it works in production" when all that is meant is that it was built. So each part on a picture gets the state that answers its own kind's question, weakest to strongest:
+
+| Kind | The question its state answers | Its states |
+|---|---|---|
+| Service | Does it work, and where? | planned · built · rehearsed · deployed · live |
+| Store | Is the data kept, and can it come back? | planned · written · restorable · restorable to a second |
+| External system | What may we do with it? | stand-in · no access yet · can connect · can read · can write |
+| Connection | Does this call work? | planned (a dashed line) · works on the rehearsal · works on a real host (solid lines; the legend says which) |
+| Host | Is the machine there? | planned · ordered · handed over · ready · running the suite (in its Detail line) |
+
+- **A state is never stronger than its proof.** Nothing on a rehearsal's picture says deployed or live.
+- **Partial is a note on a state, not a state**: a second Tag after the state, "Partial: 10 of 13 commands".
+- **States may be left off the boxes only when the header says them all at once** ("Everything here is rehearsed on a laptop").
+- **Each state is read from the plan's ticked boxes**, and changes when they do.
+
+On the boxes a state is the first Tag in the Badges slot, and its note the second; the Service's own State variant (running, one-shot, off, idle) says how it runs, not how far it is proved. In the report's file each part has `is:` for its state and `note:` for the note on it.
 
 **A real system's report** is drawn in a private file that takes the design file as a published library, and what it shows is kept beside the system's code, in its `.shchn/reports/` (the [plan's decision](plans/nestjs-visualizations.md#decisions-this-forces)).
 
