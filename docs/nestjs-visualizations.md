@@ -235,6 +235,31 @@ Agreed with the user on 2026-12-11, while the first real report was reviewed. Th
 
 On the boxes a state is the first Tag in the Badges slot, and its note the second; the Service's own State variant (running, one-shot, off, idle) says how it runs, not how far it is proved. In the report's file each part has `is:` for its state and `note:` for the note on it.
 
+#### Placing the boxes
+
+Agreed with the user on 2026-12-11, after a layout engine's placement of the first real report read worse than the one drawn by hand: **where each box goes is decided once per picture, by Claude or a person, by the rules below, and kept with the picture as data.** Every redraw follows it, so a changed state, note or name needs no one to place anything again. Placement is decided again only when the picture gains or loses a box. A layout engine may offer a first draft; it does not decide.
+
+The placement is columns, each a list of boxes from top to bottom, for each container on the picture (a host, a zone), and the boxes set apart from the flow, each with the box it hangs from. For the Shop's installation:
+
+```yaml
+layout:
+  direction: right
+  columns:
+    private: [[gateway, monitor], [router], [web, admin, api], [migrations, db, payments-emulator]]
+    laptop: [[private], [ops, backups]]
+  below: { payments: payments-emulator }
+```
+
+1. **The columns follow the flow the goal is about.** The first column is where the flow enters (for an installation, what is reached from outside); each next column is what the one before hands its work to. For the Shop: the entry, the routing, what the router sends to, and what those reach.
+2. **A column holds boxes of one role in the flow**, and you can name it: the entry, the routing, the applications, the data and its stand-ins. A box that fits no column's name is in the wrong one.
+3. **What watches or runs the others does not start the flow**, even when its arrows point into it. A watcher sits in the column of the first thing it checks, under it. A person's tool, or anything else that acts on the whole, comes after the flow, in a column of its own, outside the zone it acts on when it runs outside it.
+4. **What belongs to a box sits next to it**: a store under the one that alone writes it (the backups under the operator's tool); a real system under the stand-in that imitates it, set apart from the flow (rule 7).
+5. **Within a column, a box sits level with what calls it**, or with most of its callers, so that lines run short and straight; the box the main path goes through stays in the middle.
+6. **Fewer crossings first, then shorter lines, then fewer bends.** A line never runs under a box.
+7. **A planned box takes the place it will have when built**, so the picture does not move when it lands.
+8. **When a box comes or goes, move as few others as possible.** Readers lay the pictures of successive phases side by side.
+9. **The legend is not placed**: it has its own band (rule 6).
+
 **A real system's report** is drawn in a private file that takes the design file as a published library, and what it shows is kept beside the system's code, in its `.shchn/reports/` (the [plan's decision](plans/nestjs-visualizations.md#decisions-this-forces)).
 
 **Not built yet.** The general layer is in Figma only: not in `tokens.css`, the components, the model, the mapping or the builder. The rest of phase 7's list (Process, Actor, the other edges, the safety, time, progress and number components) is drawn when a report first needs it.
