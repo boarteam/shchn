@@ -228,6 +228,7 @@ a.shchn-bar:hover{filter:brightness(.92)}
 .shchn-facts h3{font:600 13px/16px Inter;margin:0 0 8px;display:flex;justify-content:space-between;gap:8px}
 .shchn-brief{font:500 13px/18px Inter;margin:0 0 6px;max-width:80ch}
 .shchn-explain{font:400 14px/21px Inter;margin:0;max-width:72ch;color:${color("text/secondary")}}
+.shchn-details p{font:400 14px/21px Inter;margin:0 0 10px;max-width:80ch}
 .shchn-facts h4{font:600 10px/12px Inter;letter-spacing:.6px;text-transform:uppercase;color:${color("infra/fg")};margin:14px 0 4px}
 .shchn-none{font:400 13px/18px Inter;color:${color("text/secondary")};margin:0}
 .shchn-facts h3 button{border:0;background:none;font:inherit;color:${color("text/secondary")};cursor:pointer}
@@ -317,9 +318,10 @@ function legend(root: Element, scene: SceneJson): void {
 }
 
 /**
- * What a click on a part shows, for two readers: first one line a technical reader is satisfied with
- * (`about.brief`), then the context in plain words (`about.explain`), then the technical details, each
- * fact with where it was read, where the build carries them (a page for the team does not).
+ * What a click on a part shows, for a technical reader and for one who is not: first one line a technical
+ * reader is satisfied with (`about.brief`), then the context in plain words (`about.explain`), then the
+ * technical details, the account a CTO reads to the end (`about.details`). Last, where the build carries them
+ * (the owner's page; the team's does not), the facts the picture rests on, each with where it was read.
  */
 function factsPanel(panel: HTMLElement, scene: SceneJson, id: string | null): void {
   panel.replaceChildren();
@@ -335,9 +337,14 @@ function factsPanel(panel: HTMLElement, scene: SceneJson, id: string | null): vo
   const about = box?.about;
   if (about?.brief) html("p", "shchn-brief", panel, about.brief);
   if (about?.explain) html("p", "shchn-explain", panel, about.explain);
+  if (about?.details) {
+    html("h4", "", panel, "Technical details");
+    const box = html("div", "shchn-details", panel);
+    for (const paragraph of about.details.split(/\n+/)) if (paragraph.trim()) html("p", "", box, paragraph.trim());
+  }
   const facts = scene.facts[id] ?? [];
   if (facts.length > 0) {
-    html("h4", "", panel, "Technical details");
+    html("h4", "", panel, "Facts, and where each was read");
     const table = html("table", "", panel);
     for (const f of facts) {
       const tr = html("tr", "", table);

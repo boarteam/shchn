@@ -77,11 +77,13 @@ or the button leaves it. A box is outlined on its own border as the pointer pass
 host, a zone or an engine, which hold the rest, only once chosen). A click or Enter on a box or a
 line chooses it and says what it is under the picture, for a technical reader and for one who is
 not: first one line a technical reader is satisfied with (the element's `brief`), then the context
-in plain words (its `explain`), then, in the owner's page, **Technical details**: each fact, its
-value, its writer, and where it was read, with the commit. A second click, Close, or a click on the
-background clears it. `brief` and `explain` are free properties of an element in the model's hand
-fragment, written by a person, and published with the page: words for a reader, not facts about
-the system, so they are not listed among the facts.
+in plain words (its `explain`), then **Technical details** (its `details`): the account a CTO reads
+to the end, what it is, how it is built and why so, answering the questions before they are asked.
+Last, in the owner's page only, **the facts and where each was read**: each fact, its value, its
+writer, its source and commit. A second click, Close, or a click on the background clears it.
+`brief`, `explain` and `details` are free properties of an element in the model's hand fragment,
+written by a person and published with the page (`details` in paragraphs, a folded YAML block
+reads best): words for a reader, not facts about the system, so they are not listed among the facts.
 
 A reported phase shows its report's status, which may say more than the plan does yet ("in review"
 while the plan still says "in progress").

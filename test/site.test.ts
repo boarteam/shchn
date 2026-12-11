@@ -97,9 +97,13 @@ describe("the site's data", () => {
 });
 
 describe("a part's words", () => {
-  it("are its brief and its explain, written by a person, and nothing when it has neither", () => {
+  it("are its brief, its explain and its details, written by a person, and nothing when it has none", () => {
     const fact = (value: unknown) => ({ value });
-    expect(aboutOf({ brief: fact("nginx: /api to the API"), explain: fact("A switchboard."), tech: fact("nginx") })).toEqual({ brief: "nginx: /api to the API", explain: "A switchboard." });
+    expect(aboutOf({ brief: fact("nginx: /api to the API"), explain: fact("A switchboard."), details: fact("Its routes.\nWhy so."), tech: fact("nginx") })).toEqual({
+      brief: "nginx: /api to the API",
+      explain: "A switchboard.",
+      details: "Its routes.\nWhy so.",
+    });
     expect(aboutOf({ explain: fact("  A switchboard.  ") })).toEqual({ explain: "A switchboard." });
     expect(aboutOf({ brief: fact(""), explain: fact(3) })).toBeUndefined();
     expect(aboutOf(undefined)).toBeUndefined();

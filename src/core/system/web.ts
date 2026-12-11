@@ -50,7 +50,7 @@ export interface SceneJson {
     variant: Record<string, string>;
     name: string;
     detail?: string;
-    /** What it is in words, for a reader: `brief`, one line for a technical one, and `explain`, the context in plain words. */
+    /** What it is in words, for a reader: `brief`, one line for a technical one; `explain`, the context in plain words; `details`, the whole technical account. */
     about?: About;
     icon: string;
     label?: string;
@@ -89,16 +89,21 @@ export interface SceneJson {
 const round = (v: number): number => Math.round(v * 100) / 100;
 const rect = (r: Rect): { x: number; y: number; w: number; h: number } => ({ x: round(r.x), y: round(r.y), w: round(r.w), h: round(r.h) });
 
-/** What a part is, in words a reader gets on a click: the element's `brief` and `explain`, written by a person. */
+/**
+ * What a part is, in words a reader gets on a click, written by a person: `brief`, one line a technical reader is
+ * satisfied with; `explain`, the context in plain words; `details`, the technical account a CTO reads to the end, what
+ * it is, how it is built and why so, in paragraphs (a line break between two).
+ */
 export interface About {
   brief?: string;
   explain?: string;
+  details?: string;
 }
 
 /** The facts that are a reader's words rather than facts about the system: shown as text, not listed among the facts. */
-export const ABOUT_FACTS = ["brief", "explain"] as const;
+export const ABOUT_FACTS = ["brief", "explain", "details"] as const;
 
-/** An element's words for a reader, from its `brief` and `explain`, where it has them. */
+/** An element's words for a reader, from its `brief`, `explain` and `details`, where it has them. */
 export function aboutOf(facts: Record<string, { value: unknown }> | undefined): About | undefined {
   const text = (key: string): string | undefined => {
     const v = facts?.[key]?.value;
@@ -106,7 +111,8 @@ export function aboutOf(facts: Record<string, { value: unknown }> | undefined): 
   };
   const brief = text("brief");
   const explain = text("explain");
-  return brief || explain ? { ...(brief ? { brief } : {}), ...(explain ? { explain } : {}) } : undefined;
+  const details = text("details");
+  return brief || explain || details ? { ...(brief ? { brief } : {}), ...(explain ? { explain } : {}), ...(details ? { details } : {}) } : undefined;
 }
 
 export function sceneJson(
