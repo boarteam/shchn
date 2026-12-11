@@ -1,4 +1,4 @@
-import { barWidths } from "../../core/system/plan";
+import { barWidths, stripMinWidth } from "../../core/system/plan";
 import { COLOR, type ColorToken, TEXT, type TextStyle } from "../../core/system/svgTheme";
 import type { SceneJson } from "../../core/system/web";
 
@@ -206,7 +206,9 @@ const CSS = `
 .shchn-scene{font-family:${SANS};color:${color("text/primary")}}
 .shchn-eyebrow{font:600 10px/12px ${SANS};letter-spacing:.6px;text-transform:uppercase;color:${color("infra/fg")};margin:0 0 8px}
 .shchn-strip{margin:0 0 24px}
-.shchn-bars{position:relative;height:36px;margin-top:8px}
+.shchn-bars-frame{margin-top:8px}
+.shchn-strip.wide .shchn-bars-frame{overflow-x:auto;overflow-y:hidden}
+.shchn-bars{position:relative;height:36px;margin:0 auto}
 .shchn-bar{position:absolute;top:0;height:14px;border-radius:4px;box-sizing:border-box;display:block}
 a.shchn-bar:hover{filter:brightness(.92)}
 .shchn-bar:focus-visible{outline:2px solid #3b82f6;outline-offset:2px}
@@ -280,7 +282,11 @@ function strip(root: Element, plan: NonNullable<SceneJson["plan"]>, o: DrawOptio
   // they only name the strip for a screen reader
   box.setAttribute("role", "group");
   box.setAttribute("aria-label", `${plan.title}: ${plan.count}`);
-  const bars = html("div", "shchn-bars", box);
+  // The bars are laid out across the column; a strip whose bars do not fit in it takes the diagram's rule: its frame
+  // spans the window, less the page's margin (the page's rule for .shchn-strip.wide), the bars at their least width,
+  // centred where the frame holds them, else starting at its left and moved sideways
+  const frame = html("div", "shchn-bars-frame", box);
+  const bars = html("div", "shchn-bars", frame);
   const key = html("div", "shchn-key", box);
   for (const status of plan.key) {
     const item = html("span", "", key);
@@ -288,11 +294,18 @@ function strip(root: Element, plan: NonNullable<SceneJson["plan"]>, o: DrawOptio
     item.append(status);
   }
   if (plan.note) html("span", "", key, plan.note);
+  const rule = { min: plan.rule.minBar, bar: plan.rule.gapInGroup, group: plan.rule.gapBetweenGroups };
+  const least = stripMinWidth(plan.steps, rule);
   const layout = (): void => {
+    const column = box.clientWidth;
+    const wide = least > column;
+    box.classList.toggle("wide", wide);
+    const width = wide ? least : column;
+    bars.style.width = `${width}px`;
     bars.replaceChildren();
     let ws: number[];
     try {
-      ws = barWidths(plan.steps, bars.clientWidth);
+      ws = barWidths(plan.steps, width, rule);
     } catch {
       ws = plan.steps.map(() => plan.rule.minBar);
     }
@@ -311,7 +324,7 @@ function strip(root: Element, plan: NonNullable<SceneJson["plan"]>, o: DrawOptio
   };
   layout();
   const ro = new ResizeObserver(layout);
-  ro.observe(bars);
+  ro.observe(box);
   return () => ro.disconnect();
 }
 

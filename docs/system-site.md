@@ -86,7 +86,10 @@ none) is one band across the window. The template's head lists the steps and wha
 frame as wide as the window, less the page's margin, and no taller than 70 % of the window: the
 report is a band across the window whose words keep the page's column, and only the frame leaves
 it. A picture narrower than its frame is centred in it; a wider one starts at its left, and what
-does not fit is dragged into view, or moved by a sideways swipe. The wheel moves it only along a direction in which it overflows its frame, so the
+does not fit is dragged into view, or moved by a sideways swipe. **The plan strip** is laid out
+across the column; where its bars do not fit there (every bar at least 26 px), it takes the same
+rule: its frame spans the window, the bars at their least width, centred, or starting at the left
+and moved sideways (on a phone). The wheel moves it only along a direction in which it overflows its frame, so the
 page still scrolls past it. A pinch, or the wheel with Ctrl or ⌘, zooms at the pointer; −, 100%,
 Fit (the whole picture in its frame) and + are above it.
 **Full screen** puts the picture, its buttons and its facts over the whole screen, fitted to it:

@@ -207,7 +207,7 @@ describe("the bundle", () => {
     // page's margin; full screen, the stage is the screen
     expect(page).toMatch(/\.band\{[^}]*margin-inline:calc\(50% - var\(--vw,100vw\)\/2\);padding:var\(--rp\) calc\(var\(--vw,100vw\)\/2 - 50%\)\}/);
     for (const view of ["report band", "figure band", "ov band"]) expect(page).toContain(`class="${view}"`);
-    expect(page).toMatch(/\.report \.shchn-view\{margin-inline:calc\(50% - var\(--vw,100vw\)\/2 \+ var\(--gutter\)\)\}/);
+    expect(page).toMatch(/\.report \.shchn-view,\.report \.shchn-strip\.wide \.shchn-bars-frame\{margin-inline:calc\(50% - var\(--vw,100vw\)\/2 \+ var\(--gutter\)\)\}/);
     expect(page).toMatch(/\.report \.shchn-stage\.full \.shchn-view\{margin-inline:0\}/);
     // One column of 960 px, the PNG's text width, which every block of words fills
     expect(page).toContain(".page{max-width:calc(960px + 2 * var(--gutter));");

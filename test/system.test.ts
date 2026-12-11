@@ -8,7 +8,7 @@ import { GAP, type Measures, type Placement, layoutScene } from "../src/core/sys
 import { type SystemModel, SystemModelError, loadModel, mergeFragments, parseFragment, stepOf } from "../src/core/system/model";
 import { checkPlacement } from "../src/core/system/placement";
 import { type SystemScene, systemScene } from "../src/core/system/scene";
-import { type PlanData, barWidths, parsePlan, planStrip } from "../src/core/system/plan";
+import { type PlanData, barWidths, parsePlan, planStrip, stripMinWidth } from "../src/core/system/plan";
 import { cardOf, cardSvg } from "../src/core/system/card";
 import { FONTS, sceneSvg } from "../src/core/system/svg";
 import type { TextMeasure } from "../src/core/system/svgTheme";
@@ -487,6 +487,10 @@ describe("a report's plan", () => {
     // The rest shared in proportion once the short one is fixed: 0.6 : 0.29 : 0.1 of 348
     expect(bars).toEqual([211, 26, 102, 35]);
     expect(error(() => barWidths(steps, 100))).toMatch(/no room for 4 bars/);
+    // The least width the bars fit in: 4 bars of 26, two gaps between groups, one inside the first
+    expect(stripMinWidth(steps)).toBe(4 * 26 + 2 * 12 + 2);
+    expect(barWidths(steps, stripMinWidth(steps))).toEqual([26, 26, 26, 26]);
+    expect(error(() => barWidths(steps, stripMinWidth(steps) - 1))).toMatch(/no room for 4 bars/);
   });
 
   it("is laid out across the Report frame, less the inset the measure pass found", async () => {

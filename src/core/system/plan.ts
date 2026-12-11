@@ -239,6 +239,16 @@ export const STRIP_GAP = { bar: 2, group: 12 };
  * under), rounded so that the widths add up to the room exactly. The strip's rule by default; a card's stepper
  * has its own.
  */
+/** The least width a strip's bars fit in: every bar at its minimum, and the gaps. barWidths is given at least this. */
+export function stripMinWidth(
+  steps: Array<{ group: string }>,
+  rule: { min: number; bar: number; group: number } = { min: MIN_BAR, bar: STRIP_GAP.bar, group: STRIP_GAP.group },
+): number {
+  if (steps.length === 0) return 0;
+  const groups = steps.filter((s, i) => i === 0 || steps[i - 1]?.group !== s.group).length;
+  return rule.min * steps.length + rule.group * (groups - 1) + rule.bar * (steps.length - groups);
+}
+
 export function barWidths(
   steps: Array<{ group: string; share: number }>,
   width: number,

@@ -60,12 +60,12 @@ h1{font:600 28px/36px var(--sans);margin:0 0 24px}
 .st.not{background:var(--chip);box-shadow:inset 0 0 0 1px #cbd5e1;color:var(--ink3)}
 /* What is under the phases (a report, the overview, a line saying there is none) is a band as wide as the window, its
    words on the page's column. The picture's frame alone spans the window, less the page's margin: a picture wider than
-   the window starts at its left and is dragged, a narrower one is centred (the viewer places it in its frame). Full
-   screen, the stage is the screen. Both rules need the column centred in the window, as .page is; --vw is the window
+   the window starts at its left and is dragged, a narrower one is centred (the viewer places it in its frame). The
+   plan strip's bars take the same rule when they do not fit the column. Full screen, the stage is the screen. Both rules need the column centred in the window, as .page is; --vw is the window
    without its scrollbar, set by the script. */
 .band{--rp:48px;background:var(--paper);color:var(--ink);margin-inline:calc(50% - var(--vw,100vw)/2);padding:var(--rp) calc(var(--vw,100vw)/2 - 50%)}
 @media(max-width:700px){.band{--rp:20px}}
-.report .shchn-view{margin-inline:calc(50% - var(--vw,100vw)/2 + var(--gutter))}
+.report .shchn-view,.report .shchn-strip.wide .shchn-bars-frame{margin-inline:calc(50% - var(--vw,100vw)/2 + var(--gutter))}
 .report .shchn-stage.full .shchn-view{margin-inline:0}
 .empty{font:400 14px/20px var(--sans);color:var(--ink3)}
 .ov h2{font:600 20px/28px var(--sans);margin:0 0 4px}
