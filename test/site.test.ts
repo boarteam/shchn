@@ -215,6 +215,9 @@ describe("the bundle", () => {
     expect(page).toContain("#view>.band{flex:1}");
     // The open phase keeps its highlight whether or not it opens: its rule comes after a still row's
     expect(page.indexOf(".ph[aria-current=page],.ph[aria-current=page]:hover{")).toBeGreaterThan(page.indexOf(".ph.still:hover{"));
+    // The rows that show the rest of the phases and hide them again say only that
+    expect(page).toContain("rows+=more('data-more','Show more')");
+    expect(page).toContain("more('data-less','Show less')");
     // A status chip is coloured by its status, not by being open
     expect(page).toContain('class="st ${KIND[x.status]||\'not\'}"');
     // Light only, as the pictures are: no dark scheme, whatever the reader's or the host's theme

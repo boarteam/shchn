@@ -158,12 +158,12 @@ function route(){
     const inner=`<span class="id">${esc(x.id)}</span><span>${x.name===x.id?'':esc(x.name)}</span>${st}`;
     return x.report?`<li><a class="ph" href="#${esc(plan.id+'-'+x.id)}"${open?' aria-current="page"':''}>${inner}</a></li>`
       :`<li><div class="ph still"${open?' aria-current="page"':''}>${inner}</div></li>`};
-  const more=(attr,text)=>`<li><button type="button" class="ph more" ${attr}><span class="id">…</span><span>${esc(text)}</span><span></span></button></li>`;
-  const s=k=>k>1?'s':'';
+  // The rows that show the rest and hide it again say only that
+  const more=(attr,text)=>`<li><button type="button" class="ph more" ${attr}><span class="id"></span><span>${esc(text)}</span><span></span></button></li>`;
   let rows=all.slice(from,to).map(row).join('');
-  if(from>0)rows=more('data-more',`${from} earlier phase${s(from)}, from ${all[0].id}`)+rows;
-  if(to<all.length)rows+=more('data-more',`and ${all.length-to} more phase${s(all.length-to)}, to ${all.at(-1).id}`);
-  if(whole&&all.length>n)rows+=more('data-less',`Show only the phases around ${cur.id}`);
+  if(from>0)rows=more('data-more','Show more')+rows;
+  if(to<all.length)rows+=more('data-more','Show more');
+  if(whole&&all.length>n)rows+=more('data-less','Show less');
   const list=document.getElementById('phases');list.innerHTML=rows;
   list.querySelectorAll('[data-more]').forEach(b=>b.onclick=()=>{whole=true;route()});
   list.querySelectorAll('[data-less]').forEach(b=>b.onclick=()=>{whole=false;route()});
