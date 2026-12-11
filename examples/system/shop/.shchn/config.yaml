@@ -1,0 +1,11 @@
+# The invented Shop's pictures, for shchn's docs and tests. A real project keeps the same
+# folder beside its code: model/ (the system's fragments, one writer each) and views/ (one
+# picture each). See docs/system-pictures.md.
+
+design:
+  file: https://www.figma.com/design/example-private-file   # the private file its pictures are drawn in
+  library: https://www.figma.com/design/uXleHZDGwIuBGfobMzhrZl
+
+extract:
+  compose:
+    file: deploy/compose.yml

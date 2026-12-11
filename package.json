@@ -23,7 +23,8 @@
     "debug:session": "node --import tsx tools/session-report.ts",
     "debug:tts": "node --import tsx tools/tts-clip.ts",
     "debug:keys": "python3 tools/pty-keys.py",
-    "nest:figma": "node --import tsx tools/nest-figma.ts"
+    "nest:figma": "node --import tsx tools/nest-figma.ts",
+    "system": "node --import tsx tools/system.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.8.0",

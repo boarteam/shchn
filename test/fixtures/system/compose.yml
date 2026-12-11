@@ -1,0 +1,85 @@
+# The Shop's installation, invented for test/systemExtract.test.ts. compose.json beside it is
+# what Docker prints for it, as the compose extractor asks:
+#
+#   docker compose -f compose.yml --profile '*' config --no-interpolate --no-path-resolution --format json
+
+name: shop
+
+x-service: &service
+  restart: unless-stopped
+  networks: [shop]
+
+x-api-image: &api-image ${IMAGE_PREFIX:-}shop-api:${SHOP_VERSION:?the version is given}
+
+services:
+  db:
+    <<: *service
+    image: ${DB_IMAGE:-postgres:17}
+    volumes:
+      - ${DB_DATA:-db-data}:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready"]
+
+  # one shot: the migrations, before the API starts on a new version
+  migrate:
+    image: *api-image
+    profiles: [migrate]
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [shop]
+
+  api:
+    <<: *service
+    image: *api-image
+    depends_on:
+      db: { condition: service_healthy }
+      cache: { condition: service_started }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/healthz"]
+
+  web:
+    <<: *service
+    image: ${IMAGE_PREFIX:-}shop-web:${SHOP_VERSION}
+    healthcheck:
+      disable: true
+
+  # on no network of its own: Compose puts it on the default one
+  cache:
+    image: ${CACHE_IMAGE}
+    restart: always
+
+  proxy:
+    <<: *service
+    image: nginx:1.29
+    depends_on: [api, web]
+    ports:
+      - "${LISTEN_ADDRESS:?the host's address}:${HTTP_PORT:-8080}:8080"
+      - target: 8443
+        published: "8443"
+    volumes:
+      - ./proxy.conf.template:/etc/nginx/templates/default.conf.template:ro
+
+  # the payment provider's stand-in, for a rehearsal only
+  payments-emulator:
+    <<: *service
+    image: registry.example.com/shop/payments-emulator:2
+    profiles: [payments]
+    ports: ["9000"]
+
+  # a nightly report: reads the database's files, writes its exports, and is never restarted
+  reports:
+    image: ${REPORTS_IMAGE:?named when the reports are built}
+    restart: "no"
+    networks: [shop, back-office]
+    volumes:
+      - db-data:/data:ro
+      - exports:/exports
+      - ${BACKUPS_DIR:?the host's backups}:/backups:ro
+
+networks:
+  shop:
+  back-office:
+
+volumes:
+  db-data:
+  exports:

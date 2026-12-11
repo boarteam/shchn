@@ -1,0 +1,29 @@
+# The report on phase 1 of the Shop's installation plan: the kit, rehearsed on a laptop.
+goal: Which services phase 1 builds, and which of them calls which.
+status: done
+as_of: 2026-12-11
+
+frame:
+  eyebrow: SHOP · INSTALLATION · PHASE 1
+  title: What the shop's installation kit is made of, and how its parts connect
+  summary:
+    - "Everything here is rehearsed on a laptop, with an emulator for the payment provider: nothing runs on a server yet."
+    - Only the gateway is reached from outside; the router behind it sends the shop's pages to the web shop and /api to the API. The admin comes in phase 2.
+    - Ops is the one command a person runs. It runs the migrations and writes the backups.
+  source: "Reports on: the Shop's installation plan, phase 1 · .shchn/views/installation-1.yaml"
+
+show: [laptop, payments]
+relations: [calls, starts, writes, stands-in-for]
+
+# Placed once by the rules in docs/nestjs-visualizations.md ("Placing the boxes"): the entry, the
+# routing, what the router sends to, what those reach; the monitor under the gateway it checks first;
+# Ops after the flow, outside the network, its backups under it.
+layout:
+  direction: right
+  columns:
+    private: [[gateway, monitor], [router], [web, admin, api], [migrations, db, payments-emulator]]
+    laptop: [[private], [ops, backups]]
+  below: {payments: payments-emulator}
+
+drawn:
+  page: Installation

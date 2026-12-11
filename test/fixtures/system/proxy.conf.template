@@ -1,0 +1,57 @@
+# The Shop's proxy, invented for test/systemExtract.test.ts: a template that the nginx image's
+# entrypoint fills in from the container's environment (${WEB_HOST}, ${WEB_PORT}) before nginx
+# reads it. Comments may hold braces { and } and semicolons; without ending anything.
+
+upstream payments {
+    server payments-emulator:9000 max_fails=3;
+}
+
+# which region's API answers is chosen by the request
+map $http_x_shop_region $regional_api {
+    default http://api:3000;
+    "eu"    http://api-eu:3000;
+}
+
+map $http_upgrade $socket_port {
+    default 3001;
+    ""      3000;
+}
+
+server {
+    listen 8080;
+    set $web_upstream http://${WEB_HOST}:${WEB_PORT};
+
+    location = /healthz {
+        default_type text/plain;
+        return 200 "ok; {fine}\n";
+    }
+
+    # a literal URL
+    location /api/ {
+        proxy_pass http://api:3000/;
+    }
+
+    # the same host again, with a port the request chooses: one relation for both
+    location ~ ^/live/(?<rest>.*)$ {
+        if ($socket_port = "") {
+            return 404;
+        }
+        set $live http://api:$socket_port;
+        proxy_pass $live/$rest;
+    }
+
+    # an upstream block
+    location /pay/ {
+        proxy_pass http://payments;
+    }
+
+    # a host the request chooses: skipped
+    location /regional/ {
+        proxy_pass $regional_api;
+    }
+
+    # a variable the server sets, from the template's placeholders
+    location / {
+        proxy_pass $web_upstream;
+    }
+}
