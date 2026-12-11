@@ -61,7 +61,8 @@ ids where it does not; the build says which.
 - **The chosen plan's phases**, one row each: the id in a column of its own, then the name; the open
   phase highlighted with its status at the right, and a quiet status on any other phase that has
   started. Only the open phase and two on each side are shown; a row at either end stands for the
-  rest and shows them all.
+  rest and shows them all. **Only a phase with a report opens**: its row is a link, and so is its
+  bar in a report's strip; the other phases are listed, and are not links.
 - **The open phase's report**, drawn by the page from its scene: the eyebrow, the plan's strip (its
   bars laid out at the page's width with `barWidths`, each a link to its phase), the title and
   summary, the picture, the legend and the source with the commits it was read at. Or a line

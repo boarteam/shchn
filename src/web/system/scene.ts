@@ -13,8 +13,8 @@ type Edge = SceneJson["edges"][number];
 type Point = { x: number; y: number };
 
 export interface DrawOptions {
-  /** Where a bar of the plan strip leads: the page's address of that phase. */
-  href?: (plan: string, phase: string) => string;
+  /** Where a bar of the plan strip leads: the page's address of that phase, or nowhere (undefined) for a phase with nothing to open. */
+  href?: (plan: string, phase: string) => string | undefined;
 }
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -203,7 +203,7 @@ const CSS = `
 .shchn-strip-head span:last-child{font:400 12px/16px Inter;letter-spacing:0;text-transform:none}
 .shchn-bars{position:relative;height:56px;margin-top:8px}
 .shchn-bar{position:absolute;top:20px;height:14px;border-radius:4px;box-sizing:border-box;display:block}
-.shchn-bar:hover{filter:brightness(.92)}
+a.shchn-bar:hover{filter:brightness(.92)}
 .shchn-bar:focus-visible{outline:2px solid #3b82f6;outline-offset:2px}
 .shchn-bar span{position:absolute;top:18px;left:0;right:0;text-align:center;font:400 11px/14px "JetBrains Mono";color:${color("text/secondary")}}
 .shchn-bar.current span{color:${color("text/primary")}}
@@ -286,8 +286,9 @@ function strip(root: Element, plan: NonNullable<SceneJson["plan"]>, o: DrawOptio
     plan.steps.forEach((s, i) => {
       if (i > 0) x += plan.steps[i - 1]?.group === s.group ? plan.rule.gapInGroup : plan.rule.gapBetweenGroups;
       const w = ws[i] ?? plan.rule.minBar;
-      const a = html("a", `shchn-bar${s.current ? " current" : ""}`, bars) as HTMLAnchorElement;
-      a.href = o.href ? o.href(plan.id, s.id) : `#${plan.id}-${s.id}`;
+      const to = o.href ? o.href(plan.id, s.id) : `#${plan.id}-${s.id}`;
+      const a = html(to ? "a" : "span", `shchn-bar${s.current ? " current" : ""}`, bars);
+      if (to) (a as HTMLAnchorElement).href = to;
       a.title = `${s.id}${s.name ? ` · ${s.name}` : ""} · ${s.status}`;
       a.setAttribute("style", `left:${x}px;width:${w}px;${barStyle(s.status)}${s.current ? `outline:2px solid ${color("plan/current/border")};outline-offset:-1px;` : ""}`);
       html("span", "", a, s.id);

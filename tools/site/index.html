@@ -36,6 +36,9 @@ h1{font-size:28px;line-height:1.2;font-weight:600;margin:0 0 24px}
 .ph[aria-current=page] .id{color:var(--blue)}
 .ph[aria-current=page] .st{background:var(--blue5);color:#fff}
 .ph.more{color:var(--mute);cursor:pointer}
+.ph.still{color:var(--mute)}
+.ph.still:hover{background:none}
+.ph.still .id{color:var(--mute)}
 .figure{background:var(--paper);border-radius:4px;overflow:hidden}
 .report{background:#f8fafc;color:#0f172a;border-radius:4px;padding:48px}
 @media(max-width:700px){.report{padding:20px}}
@@ -75,8 +78,11 @@ function route(){
   let from=Math.max(0,i-AROUND),to=Math.min(all.length,i+AROUND+1);
   if(to-from<n){if(from===0)to=Math.min(all.length,n);else from=Math.max(0,all.length-n)}
   if(whole){from=0;to=all.length}
+  // Only a phase with a report opens: the others are listed, and are not links.
   const row=x=>{const open=x===cur,st=open||x.status!=='not started'?`<span class="st">${esc(STATUS[x.status]||x.status)}</span>`:'<span></span>';
-    return `<li><a class="ph" href="#${esc(plan.id+'-'+x.id)}"${open?' aria-current="page"':''}><span class="id">${esc(x.id)}</span><span>${x.name===x.id?'':esc(x.name)}</span>${st}</a></li>`};
+    const inner=`<span class="id">${esc(x.id)}</span><span>${x.name===x.id?'':esc(x.name)}</span>${st}`;
+    return x.report?`<li><a class="ph" href="#${esc(plan.id+'-'+x.id)}"${open?' aria-current="page"':''}>${inner}</a></li>`
+      :`<li><div class="ph still"${open?' aria-current="page"':''}>${inner}</div></li>`};
   const more=(attr,text)=>`<li><button type="button" class="ph more" ${attr}><span class="id">…</span><span>${esc(text)}</span><span></span></button></li>`;
   const s=k=>k>1?'s':'';
   let rows=all.slice(from,to).map(row).join('');
@@ -90,7 +96,7 @@ function route(){
   if(!r||!r.scene){v.innerHTML=`<div class="figure"><div class="empty">${r?esc(r.title)+' — its picture is not drawn yet.':'No report on phase '+esc(cur.id)+' yet.'}</div></div>`;return}
   // The report's picture, drawn here from its scene by viewer.js: zoom and drag, a part's facts on a click, the strip's bars as links.
   const at=++drawn;
-  scene(r.scene).then(s=>{if(at!==drawn)return;v.innerHTML='<div class="report"></div>';return ShchnScene.drawScene(v.firstChild,s,{href:(p,ph)=>'#'+p+'-'+ph})})
+  scene(r.scene).then(s=>{if(at!==drawn)return;v.innerHTML='<div class="report"></div>';return ShchnScene.drawScene(v.firstChild,s,{href:(p,ph)=>{const q=DATA.plans.find(x=>x.id===p),x=q&&q.phases.find(y=>y.id===ph);return x&&x.report?'#'+p+'-'+ph:undefined}})})
     .catch(()=>{if(at===drawn)v.innerHTML='<div class="figure"><div class="empty">The picture could not be drawn.</div></div>'});
 }
 const SCENES={};let drawn=0;
