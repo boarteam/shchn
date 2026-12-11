@@ -111,6 +111,13 @@ The script finds everything by name: components, variants, properties, slots, va
 - **It is for examples, not for real applications.** A real application is far too big for one picture, and its names don't belong in a public design file. Real applications are shown by the viewer the [plan](plans/nestjs-visualizations.md) is choosing libraries for, folded by default.
 - **One script is at most 50,000 characters**, the connector's limit. The Shop example is 20,000.
 
+**Traps met drawing a report by hand through the plugin interface** (2026-12-11):
+
+- **A node moved into an instance's slot after it was made can no longer be found by its id**, and later scripts fail on it. Build what goes in a slot inside it, or keep the box as a plain frame with the component's instance behind it.
+- **A vector inside an instance cannot be overridden** ("vector-data"): a legend row's sample line is changed in the library's Edge component, not on the picture.
+- **Edges are vectors laid on top of the frame**, so they do not follow when a box grows: after any change of size or layout, remove them and draw them again from the boxes' new bounds.
+- **A library change reaches a file that uses it only after the library is published and the update accepted in that file**, and neither can be done through the plugin interface or the REST API: both are clicks in Figma's own window.
+
 ## The viewer
 
 A real application is explored in the viewer, a page of the web app. It opens as a map of folded modules. Click a module and it unfolds in place to its controllers and providers; click a controller for its routes; click a route for its request view. Nothing is drawn that is not open.
