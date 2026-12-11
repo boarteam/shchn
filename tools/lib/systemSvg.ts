@@ -41,7 +41,8 @@ export function readMeasures(project: Project, viewId: string): Measures {
 }
 
 let assetCache: Record<string, SvgAsset> | undefined;
-function assets(): Record<string, SvgAsset> {
+/** The library's icons and logos, from tools/figma/assets.json. */
+export function assetsOf(): Record<string, SvgAsset> {
   assetCache ??= (JSON.parse(readFileSync(new URL("../figma/assets.json", import.meta.url), "utf8")) as { assets: Record<string, SvgAsset> }).assets;
   return assetCache;
 }
@@ -63,7 +64,7 @@ export async function svgOf(project: Project, viewId: string, data?: PictureData
   if (missing.length > 0) throw new SystemModelError(`${viewId}: no measure for ${missing.join(", ")}: the picture changed since it was measured; run the measure pass again`);
   const placement = await layoutScene(scene, measures);
   const fonts = await loadFonts();
-  const result = sceneSvg(scene, placement, { assets: assets(), measure: fonts.measure });
+  const result = sceneSvg(scene, placement, { assets: assetsOf(), measure: fonts.measure });
   return { ...result, svg: result.svg.replace(FONTS, await fonts.fontFaces(result.glyphs)) };
 }
 

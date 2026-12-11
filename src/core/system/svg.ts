@@ -43,10 +43,11 @@ const GAP = { header: 8, section: 24, body: 48 };
 const TEXT_WIDTH = 960;
 const BULLET_INDENT = 24;
 
-const num = (v: number): string => String(Math.round(v * 100) / 100);
+export const num = (v: number): string => String(Math.round(v * 100) / 100);
 const esc = (s: string): string => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-class Canvas {
+/** What a picture is drawn on: text set and measured as Figma sets it, rectangles with inside strokes, lines, the library's assets. */
+export class Canvas {
   readonly parts: string[] = [];
   readonly glyphs = new Map<string, Set<string>>();
   constructor(private readonly o: SvgOptions) {}
@@ -235,7 +236,7 @@ function edge(c: Canvas, e: { kind: SceneEdge["kind"]; planned: boolean; arrow: 
 // ---------- the frame ----------
 
 /** Words broken into lines no wider than `width`, as Figma breaks a fixed-width text. */
-function wrap(c: Canvas, text: string, style: TextStyle, width: number): string[] {
+export function wrap(c: Canvas, text: string, style: TextStyle, width: number): string[] {
   const lines: string[] = [];
   for (const paragraph of text.split("\n")) {
     let line = "";

@@ -15,6 +15,20 @@ frame:
 # The plan, as a strip across the header: phase 1 marked, in this report's status
 plan: {id: installation, phase: "1", title: THE INSTALLATION PLAN}
 
+# The report as a card for the team's chat: its parts in a few rows, each in its weakest part's state
+card:
+  eyebrow: Shop · Installation
+  title: "Phase 1: the installation kit, rehearsed"
+  rows:
+    - { title: The gateway and the router, of: [gateway, router] }
+    - { title: The web shop, of: [web] }
+    - { title: The API and its database, of: [api, db] }
+    - { title: "Ops, the one command", of: [ops] }
+    - { title: Backups, of: [backups], note: a restore not proved yet }
+    - { title: The payment provider, of: [payments], note: emulated for now }
+  where:
+    - { of: laptop, text: "On a developer's laptop" }
+
 show: [laptop, payments]
 relations: [calls, starts, writes, stands-in-for]
 

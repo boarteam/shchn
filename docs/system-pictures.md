@@ -239,6 +239,30 @@ The same scene and placement as one standalone SVG ([`svg.ts`](../src/core/syste
 
 For code: `svgOf(project, viewId, data?)`, `pngOf(project, viewId, data?, scale?)` and `renderPng(picture, scale)` in [`tools/lib/systemSvg.ts`](../tools/lib/systemSvg.ts); `data` is what the view is drawn from, `dataFor`'s by default, so a pinned report is drawn as it was.
 
+### A report's card, for the team's chat
+
+```bash
+npm run system -- teaser <project> <view> --png card.png [--svg card.svg] [--scale 2]
+```
+
+The report as a card read on a phone as on a laptop ([`card.ts`](../src/core/system/card.ts)), with no picture in it, so it suits any report as it is (the user's pick, 2026-12-11). 1200 px wide, its height from its content, no text under 35 px: on a phone the image is about a quarter of its size. From the top: the view's eyebrow and its status as a chip; its title; the plan as a stepper, a bar per group as long as the group's share (no bar under 49 px, 8 apart), the report's group filled as far as its phases are started, the report's phase under that part; the parts in rows; where it runs, each with its logo (a host's operating system, an engine's).
+
+The rows are the view's own `card:` list, at most six, each grouping parts of the model; a row's chip is its **weakest part's state** (the lowest step, the first part's among equals), amber when not there yet; its note is the view's, or the weakest part's state's note:
+
+```yaml
+card:
+  eyebrow: Shop · Installation
+  title: "Phase 1: the installation kit, rehearsed"
+  rows:
+    - { title: The gateway and the router, of: [gateway, router] }
+    - { title: Backups, of: [backups], note: a restore not proved yet }
+    - { title: The payment provider, of: [payments], note: emulated for now }
+  where:
+    - { of: laptop, text: "On a developer's laptop" }
+```
+
+`teaserOf(project, viewId, data?, scale = 2)` in [`systemTeaser.ts`](../tools/lib/systemTeaser.ts) gives the PNG, 2400 px wide at the default scale, the same bytes every run.
+
 ### For a page: the scene as JSON
 
 ```bash

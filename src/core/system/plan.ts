@@ -224,13 +224,19 @@ export const STRIP_GAP = { bar: 2, group: 12 };
 
 /**
  * Each bar's width in whole pixels, for a strip `width` wide: the room left after the gaps shared in proportion
- * to the shares, no bar under MIN_BAR (those are fixed at it and the rest shared again, until none falls under),
- * rounded so that the widths add up to the room exactly.
+ * to the shares, no bar under the rule's least (those are fixed at it and the rest shared again, until none falls
+ * under), rounded so that the widths add up to the room exactly. The strip's rule by default; a card's stepper
+ * has its own.
  */
-export function barWidths(steps: Array<{ group: string; share: number }>, width: number): number[] {
+export function barWidths(
+  steps: Array<{ group: string; share: number }>,
+  width: number,
+  rule: { min: number; bar: number; group: number } = { min: MIN_BAR, bar: STRIP_GAP.bar, group: STRIP_GAP.group },
+): number[] {
   if (steps.length === 0) return [];
+  const MIN_BAR = rule.min;
   const groups = steps.filter((s, i) => i === 0 || steps[i - 1]?.group !== s.group).length;
-  const room = width - STRIP_GAP.group * (groups - 1) - STRIP_GAP.bar * (steps.length - groups);
+  const room = width - rule.group * (groups - 1) - rule.bar * (steps.length - groups);
   if (room < MIN_BAR * steps.length) throw new SystemModelError(`a strip ${width} px wide has no room for ${steps.length} bars of at least ${MIN_BAR} px`);
   const fixed = new Set<number>();
   let exact: number[] = [];

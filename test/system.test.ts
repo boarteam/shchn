@@ -9,6 +9,7 @@ import { type SystemModel, SystemModelError, loadModel, mergeFragments, parseFra
 import { checkPlacement } from "../src/core/system/placement";
 import { type SystemScene, systemScene } from "../src/core/system/scene";
 import { type PlanData, barWidths, parsePlan, planStrip } from "../src/core/system/plan";
+import { cardOf, cardSvg } from "../src/core/system/card";
 import { FONTS, sceneSvg } from "../src/core/system/svg";
 import type { TextMeasure } from "../src/core/system/svgTheme";
 import { type View, parseView, selectView } from "../src/core/system/view";
@@ -17,6 +18,7 @@ import { planFromMarkdown, planYaml, sizeOf } from "../tools/lib/extract/plan";
 import { evidenceExtraction, evidenceYaml, parseEvidence } from "../tools/lib/systemExtract";
 import { dataFor, pinDoneViews, pinView } from "../tools/lib/systemPin";
 import { pngOf, readMeasures, renderPng, svgOf, writeMeasures } from "../tools/lib/systemSvg";
+import { teaserOf } from "../tools/lib/systemTeaser";
 import { sceneJsonOf } from "../tools/lib/systemWeb";
 import { placementBrief, placingRules, writePlacement } from "../tools/lib/systemPlace";
 import { loadProject, readPlans } from "../tools/lib/systemProject";
@@ -789,4 +791,45 @@ describe("a plan's names", () => {
     expect(named?.phases.find((p) => p.id === "2a")?.name).toBe("Backups and restores");
     expect(error(() => readPlans([{ file: "plans/installation.yaml", text: planYaml(plan) }, { file: "plans/installation.names.yaml", text: "phases: {9z: Nothing}\n" }]))).toMatch(/has no phase "9z"/);
   });
+});
+
+describe("a report's card", () => {
+  it("groups the parts into rows, each in its weakest part's state, under a stepper of the plan's groups by share", () => {
+    const { model, report, plans } = shop();
+    const card = cardOf(model, report, plans.get("installation"));
+    expect(card.status).toBe("in review");
+    expect(card.rows.map((r) => r.chip?.label)).toEqual(["Rehearsed", "Rehearsed", "Rehearsed", "Rehearsed", "Written", "No access yet"]);
+    expect(card.rows[5]).toMatchObject({ note: "emulated for now", chip: { step: "not-yet" } });
+    expect(card.stepper.map((s) => s.label)).toEqual(["1", "2", "3", "4"]);
+    expect(card.stepper[0]).toMatchObject({ current: true, fill: [{ status: "in review", share: 1 }] });
+    expect(card.where[0]).toEqual({ logo: "Logo/macOS", text: "On a developer's laptop" });
+  });
+
+  it("holds six rows at most, of parts the model has", () => {
+    const text = readFileSync(join(SHOP, "views/installation-1.yaml"), "utf8");
+    const seven = text.replace("    - { title: The web shop, of: [web] }", "    - { title: The web shop, of: [web] }\n    - { title: One more, of: [web] }\n    - { title: And another, of: [web] }");
+    expect(error(() => parseView(seven, "views/v.yaml"))).toMatch(/8 rows, and a card holds 6 at most/);
+    const { model } = shop();
+    expect(error(() => selectView(model, parseView(text.replace("of: [web] }", "of: [nowhere] }"), "views/v.yaml")))).toMatch(/card\.rows\[1\]\.of names "nowhere"/);
+  });
+
+  it("is drawn 1200 px wide, its text never under 35 px, the same bytes every time", async () => {
+    const { model, report, plans } = shop();
+    const card = cardOf(model, report, plans.get("installation"));
+    const fake: TextMeasure = { width: (t, s) => [...t].length * s.size * 0.6, extents: (s) => ({ ascender: s.size, descender: -s.size * 0.25 }) };
+    const { svg, width } = cardSvg(card, { assets: {}, measure: fake });
+    expect(width).toBe(1200);
+    const sizes = [...svg.matchAll(/font-size="(\d+)"/g)].map((m) => Number(m[1]));
+    expect(Math.min(...sizes)).toBeGreaterThanOrEqual(35);
+    expect(svg).toContain("The payment provider");
+    const root = mkdtempSync(join(tmpdir(), "shchn-card-"));
+    try {
+      cpSync(join(SHOP, ".."), root, { recursive: true });
+      const a = await teaserOf(loadProject(root), "installation-1");
+      expect(a.subarray(1, 4).toString()).toBe("PNG");
+      expect((await teaserOf(loadProject(root), "installation-1")).equals(a)).toBe(true);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 30_000);
 });

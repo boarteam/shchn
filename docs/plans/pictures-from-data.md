@@ -24,7 +24,7 @@ Decided before drafting (the user, 2026-12-11): **the model is not tied to any p
 | ⬜ | 6 | The next extractors, by the backlog | Not started, gated on 5 |
 | ✅ | 7 | A report's plan, drawn from the plan | **Done 2026-12-11**: the plan extractor and the Plan strip; the first real report redrawn with it beside its hand-drawn frame, the same bars to a pixel's rounding |
 | 🟢 | 8 | A report pinned: the state it was in, redrawn with today's renderer | **Built 2026-12-11**: `as_of` with each source's commit, extraction at those commits, the lock, evidence captured into files. Left: the first real report pins itself when its phase lands |
-| ⏳ | 9 | One scene, several outputs: an SVG, a teaser image, the post's text | **Started 2026-12-11**: the picture as one standalone SVG and PNG with no Figma, the same bytes every run, the first real report's matching its Figma frame; a plan's names. The scene as JSON, which the progress page draws from. Left: the teaser card (the user picked card B, 2026-12-11). The post's text is the site's. The progress site's template and bundle are the sharing work's |
+| ✅ | 9 | One scene, several outputs: an SVG, a teaser image, the post's text | **Done 2026-12-11**: the picture as one standalone SVG and PNG with no Figma, the same bytes every run, the first real report's matching its Figma frame; a plan's names. The scene as JSON, which the progress page draws from; the teaser card (card B) as PNG. The post's text is the site's. The progress site's template and bundle are the sharing work's |
 
 **Sequencing.** The format comes first because every other phase reads it. The renderer comes before the extractors so that a picture can be reproduced from hand-written data before any of it is extracted: that proves the format holds everything a picture needs. Phases 2 and 4 are independent once 1 is done.
 
@@ -120,7 +120,7 @@ The user's, 2026-12-11: pictures must be redrawable with future layouts and even
 - [x] **Tested**, 2026-12-11, on the Shop in repositories of its own, its plan in another: a pinned report keeps its plan's statuses, its titles and its evidence after all three move; it falls back to its lock when the plan's repository is gone; the tests went red with the pin ignored
 - [ ] **The first real report pins itself** when its phase is merged: its status set to done, then `extract`
 
-## Phase 9 — One scene, several outputs: an SVG, a teaser image, the post's text ⏳
+## Phase 9 — One scene, several outputs: an SVG, a teaser image, the post's text ✅
 
 The user's direction, 2026-12-11: everything a report is shown in (the Figma picture, the parts of the progress page, a teaser image for the team's chat) is built by script from the same source, with as little LLM as possible and the same bytes every time. One scene, several outputs; the pinned state holds for every one.
 
@@ -128,11 +128,11 @@ The user's direction, 2026-12-11: everything a report is shown in (the Figma pic
 - [x] **Sizes from Figma, kept with the view**, 2026-12-11: the measure pass writes `measures/<view>.json` (the plugin's draw and `draw --measures`); the SVG refuses a view never measured. Text metrics for a view never measured are not built
 - [x] **The same bytes every run**, 2026-12-11: the SVG and its PNG (resvg, the same font subsets) built twice and compared, in the tests and on the first real report
 - [x] **The scene as JSON for a page that draws it**, 2026-12-11 (the user's: the page draws each picture itself, with an exporter of its own): `npm run system -- web`, `sceneJsonOf`, schema `shchn.scene/1` agreed with the progress site: placed boxes and routed lines, the strip's shares, every fact with its writer, source and commit, the icons it uses; the same bytes twice, a pinned report with its commits
-- [ ] **The teaser card**, a card form of a view (at least 36 px type on a 1200 px canvas: on a phone the image is about a quarter of its size, a phase stepper in place of the strip, at most six boxes made by grouping parts, a group's state its weakest member's step, what the phase did not build left out and said in the text). Its layout waits on the user's pick of a sketch
-- [ ] **The teaser as PNG** from the card's SVG by a renderer that gives the same bytes every run (resvg), its fonts given as files: no browser, no Figma, no LLM. The renderer is built (`pngOf`); the card is not
+- [x] **The teaser card**, `src/core/system/card.ts`, 2026-12-11 (the user picked card B: "it will suite to more cases without adaptation"; its type sized for a phone): 1200 px wide, nothing under 35 px; the eyebrow and status chip, the title, a stepper of the plan's groups by share (least 49 px), the parts in at most six rows from the view's `card:` list, each in its weakest part's state, a note under it; where it runs with its logos. The first real report's card matches the user's sketch, the stepper to the pixel
+- [x] **The teaser as PNG**, `teaserOf` and `npm run system -- teaser`, 2026-12-11: the card's SVG rendered by resvg, 2400 px wide at the default scale, the same bytes every run; no browser, no Figma, no LLM
 - [x] ⚠️ **The post's text is the progress site's**, 2026-12-11: written here first, then taken out, since the site's own `post.ts` builds it; the user's ruling the same day, no next steps in it: the phase, its status, what it built, the link
 - [x] **Names in a plan file** for the page, 2026-12-11: the plan's title, its groups' names and each phase's name, all optional; read from the plan's own words only with `names: plan`; a hand file, `plans/<id>.names.yaml`, wins, and names nothing the plan lacks
-- [ ] ⏳ **The interface with the progress site**, agreed with the session that builds it, 2026-12-11: `sceneSvg` (pure), `svgOf` and `teaserOf` with what `dataFor` returns; fonts embedded as subsets; names written here; one writer per file; the post's text is the site's
+- [x] **The interface with the progress site**, agreed with the session that builds it, 2026-12-11: `sceneSvg` (pure), `svgOf` and `teaserOf` with what `dataFor` returns; fonts embedded as subsets; names written here; one writer per file; the post's text is the site's
 
 ## Decisions this forces
 

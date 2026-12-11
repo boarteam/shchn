@@ -59,7 +59,22 @@ export interface View {
   drawn?: { page: string; frame?: string };
   /** A report's plan: drawn as a strip across its header, the report's phase marked, in the report's status. */
   plan?: ViewPlan;
+  /** The report as a card for a chat (card.ts): its parts grouped into a few rows, each in its weakest state. */
+  card?: ViewCard;
 }
+
+export interface ViewCard {
+  eyebrow: string;
+  /** The card's title; the frame's by default. */
+  title?: string;
+  /** At most six, each a group of the picture's parts: its own name, the parts, and a note under the name. */
+  rows: Array<{ title: string; of: string[]; note?: string }>;
+  /** Where it runs: each a part (a host, an engine) whose logo goes before the words. */
+  where: Array<{ of: string; text: string }>;
+}
+
+/** A card shows this many rows at most: it is read on a phone. */
+export const CARD_ROWS = 6;
 
 export interface AsOf {
   date?: string;
@@ -176,13 +191,14 @@ export function parseView(source: string, file: string): View {
   } catch (error) {
     throw new SystemModelError(`${file}: not valid YAML: ${error instanceof Error ? error.message : String(error)}`);
   }
-  const d = dict(raw, file, ["id", "goal", "frame", "status", "as_of", "show", "hide", "relations", "titles", "logos", "images", "states", "legend", "layout", "drawn", "plan"]);
+  const d = dict(raw, file, ["id", "goal", "frame", "status", "as_of", "show", "hide", "relations", "titles", "logos", "images", "states", "legend", "layout", "drawn", "plan", "card"]);
   const frame = dict(d.frame, `${file}: frame`, ["eyebrow", "title", "summary", "source"]);
   const layout = d.layout === undefined ? {} : dict(d.layout, `${file}: layout`, ["direction", "columns", "below"]);
   const legend = d.legend === undefined ? {} : dict(d.legend, `${file}: legend`, LEGEND_MARKS);
   const titles = d.titles === undefined ? {} : dict(d.titles, `${file}: titles`, Object.keys(d.titles as object));
   const drawn = d.drawn === undefined ? undefined : dict(d.drawn, `${file}: drawn`, ["page", "frame"]);
   const plan = d.plan === undefined ? undefined : dict(d.plan, `${file}: plan`, ["id", "phase", "title", "note", "marker"]);
+  const card = d.card === undefined ? undefined : cardOf(d.card, `${file}: card`);
   const relations = d.relations === undefined ? DRAWN_BY_DEFAULT : texts(d.relations, `${file}: relations`).map((r, i) => {
     if (!RELATION_KINDS.includes(r as RelationKind)) throw new SystemModelError(`${file}: relations[${i}]: expected one of ${RELATION_KINDS.join(", ")}, got "${r}"`);
     return r as RelationKind;
@@ -228,7 +244,29 @@ export function parseView(source: string, file: string): View {
           },
         }
       : {}),
+    ...(card ? { card } : {}),
   };
+}
+
+function cardOf(value: unknown, at: string): ViewCard {
+  const d = dict(value, at, ["eyebrow", "title", "rows", "where"]);
+  if (!Array.isArray(d.rows) || d.rows.length === 0) throw new SystemModelError(`${at}.rows: expected a list of rows`);
+  if (d.rows.length > CARD_ROWS) throw new SystemModelError(`${at}.rows: ${d.rows.length} rows, and a card holds ${CARD_ROWS} at most: group the parts further`);
+  const rows = d.rows.map((r, i) => {
+    const rd = dict(r, `${at}.rows[${i}]`, ["title", "of", "note"]);
+    const of = Array.isArray(rd.of) ? rd.of : [rd.of];
+    if (of.length === 0) throw new SystemModelError(`${at}.rows[${i}].of: name the parts it groups`);
+    return {
+      title: text(rd.title, `${at}.rows[${i}].title`),
+      of: of.map((id, j) => text(id, `${at}.rows[${i}].of[${j}]`)),
+      ...(rd.note === undefined ? {} : { note: text(rd.note, `${at}.rows[${i}].note`) }),
+    };
+  });
+  const where = (Array.isArray(d.where) ? d.where : []).map((w, i) => {
+    const wd = dict(w, `${at}.where[${i}]`, ["of", "text"]);
+    return { of: text(wd.of, `${at}.where[${i}].of`), text: text(wd.text, `${at}.where[${i}].text`) };
+  });
+  return { eyebrow: text(d.eyebrow, `${at}.eyebrow`), ...(d.title === undefined ? {} : { title: text(d.title, `${at}.title`) }), rows, where };
 }
 
 /** What one view draws from the model. */
@@ -250,6 +288,8 @@ export function viewIds(view: View): Array<{ id: string; at: string }> {
       { id, at: "layout.below" },
       { id: from, at: `layout.below.${id}` },
     ]),
+    ...(view.card?.rows ?? []).flatMap((r, i) => r.of.map((id) => ({ id, at: `card.rows[${i}].of` }))),
+    ...(view.card?.where ?? []).map((w, i) => ({ id: w.of, at: `card.where[${i}].of` })),
     ...Object.entries(view.layout.columns ?? {}).flatMap(([container, columns]) => [
       ...(container === TOP ? [] : [{ id: container, at: "layout.columns" }]),
       ...columns.flat().map((id) => ({ id, at: `layout.columns.${container}` })),
