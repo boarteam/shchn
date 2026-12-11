@@ -158,8 +158,8 @@ function line(g: Element, e: { kind: string; planned: boolean; arrow: boolean },
 function picture(scene: SceneJson, select: (id: string) => void): SVGSVGElement {
   const { width: w, height: h } = scene.size;
   const svg = el("svg", { width: w, height: h, viewBox: `0 0 ${w} ${h}`, class: "shchn-picture" });
-  const part = (id: string): SVGGElement => {
-    const g = el("g", { class: "shchn-part", "data-part": id, tabindex: 0 }, svg);
+  const part = (id: string, container = false): SVGGElement => {
+    const g = el("g", { class: container ? "shchn-part shchn-container" : "shchn-part", "data-part": id, tabindex: 0 }, svg);
     g.addEventListener("click", (ev) => {
       ev.stopPropagation();
       select(id);
@@ -169,11 +169,12 @@ function picture(scene: SceneJson, select: (id: string) => void): SVGSVGElement 
     });
     return g;
   };
+  // On the box's own border, never outside it: a box at the picture's edge (a host) would have it cut off there.
   const outline = (g: Element, b: { x: number; y: number; w: number; h: number }, r: number): void => {
-    rect(g, { x: b.x - 3, y: b.y - 3, w: b.w + 6, h: b.h + 6 }, { stroke: "#3b82f6", sw: 2, radius: r + 3 }).setAttribute("class", "shchn-outline");
+    rect(g, b, { stroke: "#3b82f6", sw: 2, radius: r }).setAttribute("class", "shchn-outline");
   };
   for (const b of scene.boxes.filter((x) => x.container)) {
-    const g = part(b.id);
+    const g = part(b.id, true);
     if (b.component === "Host") host(g, scene, b);
     else if (b.component === "Zone") zone(g, scene, b);
     else card(g, scene, b);
@@ -211,13 +212,17 @@ const CSS = `
 .shchn-key i{display:inline-block;width:16px;height:8px;border-radius:4px;margin-right:6px;vertical-align:1px;box-sizing:border-box}
 .shchn-title{font:600 20px/28px Inter;margin:8px 0 0}
 .shchn-summary{font:400 16px/24px Inter;margin:8px 0 0;padding-left:24px;max-width:960px}
-.shchn-tools{display:flex;justify-content:flex-end;gap:4px;margin-top:24px}
+.shchn-stage{margin-top:24px}
+.shchn-tools{display:flex;justify-content:flex-end;gap:4px}
 .shchn-view{position:relative;overflow:hidden;margin-top:8px;cursor:grab;touch-action:none}
+.shchn-stage.full{position:fixed;inset:0;z-index:2147483000;margin:0;padding:16px;background:${color("surface/canvas")};display:flex;flex-direction:column;box-sizing:border-box}
+.shchn-stage.full .shchn-view{flex:1 1 auto;min-height:0}
+.shchn-stage.full .shchn-facts{flex:none;max-height:30vh;overflow:auto}
 .shchn-view.dragging{cursor:grabbing}
 .shchn-picture{position:absolute;left:0;top:0;transform-origin:0 0;overflow:visible}
 .shchn-part{cursor:pointer;outline:none}
 .shchn-outline{opacity:0}
-.shchn-part:hover>.shchn-outline,.shchn-part:focus-visible>.shchn-outline,.shchn-part.selected>.shchn-outline{opacity:1}
+.shchn-part:not(.shchn-container):hover>.shchn-outline,.shchn-part:focus-visible>.shchn-outline,.shchn-part.selected>.shchn-outline{opacity:1}
 .shchn-tools button{font:500 13px Inter;min-width:32px;height:32px;border:1px solid ${color("border/default")};border-radius:6px;background:#fff;color:${color("text/primary")};cursor:pointer}
 .shchn-facts{margin-top:16px;border:1px solid ${color("border/default")};border-radius:8px;padding:12px 16px;background:#fff}
 .shchn-facts h3{font:600 13px/16px Inter;margin:0 0 8px;display:flex;justify-content:space-between;gap:8px}
@@ -348,9 +353,11 @@ export async function drawScene(root: HTMLElement, scene: SceneJson, o: DrawOpti
     for (const item of scene.frame.summary) html("li", "", ul, item);
   }
 
-  const tools = html("div", "shchn-tools", wrap);
-  const view = html("div", "shchn-view", wrap);
-  const panel = html("div", "shchn-facts", wrap);
+  // The diagram, its buttons and its facts: the part that goes full screen.
+  const stage = html("div", "shchn-stage", wrap);
+  const tools = html("div", "shchn-tools", stage);
+  const view = html("div", "shchn-view", stage);
+  const panel = html("div", "shchn-facts", stage);
   panel.hidden = true;
   let selected: string | null = null;
   const select = (id: string | null): void => {
@@ -381,12 +388,19 @@ export async function drawScene(root: HTMLElement, scene: SceneJson, o: DrawOpti
     if (W * s < vw) tx = (vw - W * s) / 2;
     if (H * s < vh) ty = (vh - H * s) / 2;
   };
+  const full = (): boolean => stage.classList.contains("full");
+  // On the page the picture fits the width and sets the view's height; full screen, it fits the whole screen.
   const toFit = (): void => {
-    fit = Math.min(1.5, view.clientWidth / W);
+    if (full()) {
+      view.style.height = "";
+      fit = Math.min(view.clientWidth / W, view.clientHeight / H);
+    } else {
+      fit = Math.min(1.5, view.clientWidth / W);
+      view.style.height = `${Math.ceil(H * fit)}px`;
+    }
     s = fit;
     tx = 0;
     ty = 0;
-    view.style.height = `${Math.ceil(H * fit)}px`;
     clamp();
     apply();
   };
@@ -451,18 +465,54 @@ export async function drawScene(root: HTMLElement, scene: SceneJson, o: DrawOpti
   view.addEventListener("pointerup", end);
   view.addEventListener("pointercancel", end);
   view.addEventListener("click", () => select(null));
-  for (const [label, act] of [
-    ["−", () => zoomAt(1 / 1.25, view.clientWidth / 2, view.clientHeight / 2)],
-    ["Fit", toFit],
-    ["+", () => zoomAt(1.25, view.clientWidth / 2, view.clientHeight / 2)],
+  // Full screen: the browser's own where the host allows it, else the stage over the whole window. Escape leaves either.
+  let fullButton: HTMLElement | null = null;
+  const setFull = (on: boolean): void => {
+    stage.classList.toggle("full", on);
+    if (fullButton) {
+      fullButton.textContent = on ? "Exit full screen" : "Full screen";
+      fullButton.setAttribute("aria-pressed", String(on));
+    }
+    requestAnimationFrame(toFit);
+  };
+  const enter = (): void => {
+    setFull(true);
+    stage.requestFullscreen?.().catch(() => undefined);
+  };
+  const leave = (): void => {
+    if (document.fullscreenElement === stage) document.exitFullscreen().catch(() => undefined);
+    setFull(false);
+  };
+  const onFullscreen = (): void => {
+    if (document.fullscreenElement !== stage && full()) setFull(false);
+  };
+  const onKey = (ev: KeyboardEvent): void => {
+    if (ev.key === "Escape" && full()) leave();
+  };
+  document.addEventListener("fullscreenchange", onFullscreen);
+  document.addEventListener("keydown", onKey);
+  undo.push(() => {
+    document.removeEventListener("fullscreenchange", onFullscreen);
+    document.removeEventListener("keydown", onKey);
+    if (full()) leave();
+  });
+  for (const [label, name, act] of [
+    ["−", "Zoom out", () => zoomAt(1 / 1.25, view.clientWidth / 2, view.clientHeight / 2)],
+    ["Fit", "Fit the picture", toFit],
+    ["+", "Zoom in", () => zoomAt(1.25, view.clientWidth / 2, view.clientHeight / 2)],
+    ["Full screen", "Full screen", () => (full() ? leave() : enter())],
   ] as const) {
     const b = html("button", "", tools, label);
     b.setAttribute("type", "button");
-    b.setAttribute("aria-label", label === "Fit" ? "Fit to width" : label === "+" ? "Zoom in" : "Zoom out");
+    if (label !== name) b.setAttribute("aria-label", name);
     b.addEventListener("click", (ev) => {
       ev.stopPropagation();
       act();
     });
+    if (label === "Full screen") {
+      fullButton = b;
+      b.setAttribute("aria-pressed", "false");
+    }
   }
 
   legend(wrap, scene);

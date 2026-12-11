@@ -64,10 +64,13 @@ ids where it does not; the build says which.
 
 **The picture.** It fits the width to begin with. A pinch, or the wheel with Ctrl or ⌘, zooms at
 the pointer, and the −, Fit and + buttons above it zoom at its middle; dragging moves it, and once
-it is zoomed past its width the wheel moves it too (before that the wheel scrolls the page). A
-click or Enter on a box or a line outlines it and lists its facts under the picture: each fact,
-its value, its writer, and where it was read, with the commit; a second click, Close, or a click
-on the background clears it.
+it is zoomed past its width the wheel moves it too (before that the wheel scrolls the page).
+**Full screen** puts the picture, its buttons and its facts over the whole screen, fitted to it:
+the browser's own full screen where the host allows it, else over the page's whole window; Escape
+or the button leaves it. A box is outlined on its own border as the pointer passes over it (a
+host, a zone or an engine, which hold the rest, only once chosen). A click or Enter on a box or a
+line chooses it and lists its facts under the picture: each fact, its value, its writer, and where
+it was read, with the commit; a second click, Close, or a click on the background clears it.
 
 A reported phase shows its report's status, which may say more than the plan does yet ("in review"
 while the plan still says "in progress").
