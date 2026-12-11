@@ -13,10 +13,10 @@
    COLOUR and TYPE: white page, slate text, slate 900 for the chosen plan, blue 50 and blue 500 for the open phase; Inter.
    LAYOUT: one column, 40 px padding, 24 px between blocks.
    The template of `npm run system -- site` (docs/system-site.md): the same bytes on every build; its data is site.json beside it. */
-:root{color-scheme:light dark;
-  --bg:light-dark(#ffffff,#0f172a);--ink:light-dark(#0f172a,#f1f5f9);--ink2:light-dark(#334155,#cbd5e1);--mute:light-dark(#64748b,#94a3b8);
-  --chip:light-dark(#f1f5f9,#1e293b);--open:light-dark(#eff6ff,#172554);--blue:light-dark(#2563eb,#93c5fd);--blue5:#3b82f6;--paper:light-dark(#f8fafc,#111827)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* Light only, whatever the reader's or the host's theme: the pictures are drawn light, and a dark page around them reads as two designs. */
+:root{color-scheme:light;
+  --bg:#ffffff;--ink:#0f172a;--ink2:#334155;--mute:#64748b;
+  --chip:#f1f5f9;--open:#eff6ff;--blue:#2563eb;--blue5:#3b82f6;--paper:#f8fafc}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif;overflow-x:clip}
 a{color:inherit;text-decoration:none}

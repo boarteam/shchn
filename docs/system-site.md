@@ -62,6 +62,9 @@ ids where it does not; the build says which.
 
 ## The page
 
+**Light only**, whatever the reader's or the host's theme: the pictures are drawn light, and a
+dark page around them would read as two designs.
+
 - **The plans** as a row of buttons, the chosen one dark.
 - **The chosen plan's phases**, one row each: the id in a column of its own, then the name; the open
   phase highlighted with its status at the right, and a quiet status on any other phase that has

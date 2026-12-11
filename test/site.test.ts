@@ -202,6 +202,9 @@ describe("the bundle", () => {
     const page = readFileSync(join(one, "site", "index.html"), "utf8");
     expect(page).toMatch(/<script src="viewer\.js">/);
     expect(page).not.toMatch(/https?:\/\/(?!www\.w3\.org)/);
+    // Light only, as the pictures are: no dark scheme, whatever the reader's or the host's theme
+    expect(page).toMatch(/color-scheme:light;/);
+    expect(page).not.toMatch(/light-dark\(|prefers-color-scheme|data-theme=["']?dark|color-scheme:\s*(light\s+)?dark/);
   }, 60_000);
 
   it("gives the team a part's words and no technical details, and its owner both", async () => {
