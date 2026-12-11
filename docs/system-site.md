@@ -77,8 +77,10 @@ dark page around them would read as two designs.
   saying there is no report yet.
 
 **The picture.** It opens at its own size (100 %), even where it is wider than the page, in a
-frame no taller than 70 % of the window: what does not fit is dragged into view, or moved by a
-sideways swipe. The wheel moves it only along a direction in which it overflows its frame, so the
+frame as wide as the window, less the page's margin, and no taller than 70 % of the window: the
+report is a band across the window whose words keep the page's column, and only the frame leaves
+it. A picture narrower than its frame is centred in it; a wider one starts at its left, and what
+does not fit is dragged into view, or moved by a sideways swipe. The wheel moves it only along a direction in which it overflows its frame, so the
 page still scrolls past it. A pinch, or the wheel with Ctrl or ⌘, zooms at the pointer; −, 100%,
 Fit (the whole picture in its frame) and + are above it.
 **Full screen** puts the picture, its buttons and its facts over the whole screen, fitted to it:

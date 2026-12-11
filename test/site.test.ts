@@ -202,6 +202,11 @@ describe("the bundle", () => {
     const page = readFileSync(join(one, "site", "index.html"), "utf8");
     expect(page).toMatch(/<script src="viewer\.js">/);
     expect(page).not.toMatch(/https?:\/\/(?!www\.w3\.org)/);
+    // The picture's frame spans the window, less the page's margin, out of a report band as wide as the window whose
+    // words keep the column; full screen, the stage is the screen
+    expect(page).toMatch(/\.report\{[^}]*margin-inline:calc\(50% - 50vw\)/);
+    expect(page).toMatch(/\.report \.shchn-view\{margin-inline:calc\(50% - 50vw \+ var\(--gutter\)\)\}/);
+    expect(page).toMatch(/\.report \.shchn-stage\.full \.shchn-view\{margin-inline:0\}/);
     // Light only, as the pictures are: no dark scheme, whatever the reader's or the host's theme
     expect(page).toMatch(/color-scheme:light;/);
     expect(page).not.toMatch(/light-dark\(|prefers-color-scheme|data-theme=["']?dark|color-scheme:\s*(light\s+)?dark/);

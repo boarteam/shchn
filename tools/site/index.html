@@ -16,12 +16,13 @@
 /* Light only, whatever the reader's or the host's theme: the pictures are drawn light, and a dark page around them reads as two designs. */
 :root{color-scheme:light;
   --bg:#ffffff;--ink:#0f172a;--ink2:#334155;--mute:#64748b;
-  --chip:#f1f5f9;--open:#eff6ff;--blue:#2563eb;--blue5:#3b82f6;--paper:#f8fafc}
+  --chip:#f1f5f9;--open:#eff6ff;--blue:#2563eb;--blue5:#3b82f6;--paper:#f8fafc;
+  --gutter:clamp(16px,3.4vw,40px)}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif;overflow-x:clip}
 a{color:inherit;text-decoration:none}
 a:focus-visible,button:focus-visible{outline:3px solid var(--blue5);outline-offset:2px;border-radius:8px}
-.page{max-width:1280px;margin:0 auto;padding:40px clamp(16px,3.4vw,40px)}
+.page{max-width:1280px;margin:0 auto;padding:40px var(--gutter)}
 h1{font-size:28px;line-height:1.2;font-weight:600;margin:0 0 24px}
 .plans{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:0 0 24px;padding:0}
 .plans a{display:inline-block;font-size:14px;font-weight:500;padding:8px 14px;border-radius:8px;background:var(--chip);color:var(--ink2)}
@@ -40,8 +41,14 @@ h1{font-size:28px;line-height:1.2;font-weight:600;margin:0 0 24px}
 .ph.still:hover{background:none}
 .ph.still .id{color:var(--mute)}
 .figure{background:var(--paper);border-radius:4px;overflow:hidden}
-.report{background:#f8fafc;color:#0f172a;border-radius:4px;padding:48px}
-@media(max-width:700px){.report{padding:20px}}
+/* The report is a band as wide as the window, its words in the page's column. The picture's frame alone spans the
+   window, less the page's margin: a picture wider than the window starts at its left and is dragged, a narrower one is
+   centred (the viewer places it in its frame). Full screen, the stage is the screen. Both rules need the column
+   centred in the window, as .page is. */
+.report{--rp:48px;background:#f8fafc;color:#0f172a;margin-inline:calc(50% - 50vw);padding:var(--rp) calc(50vw - 50% + var(--rp))}
+@media(max-width:700px){.report{--rp:20px}}
+.report .shchn-view{margin-inline:calc(50% - 50vw + var(--gutter))}
+.report .shchn-stage.full .shchn-view{margin-inline:0}
 .empty{padding:56px 24px;text-align:center;color:var(--mute)}
 .plans a.ov-link{display:inline-flex;align-items:center;gap:6px;background:none;border:1px solid var(--chip);color:var(--ink2)}
 .plans a.ov-link[aria-current=page]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
