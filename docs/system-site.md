@@ -68,9 +68,11 @@ ids where it does not; the build says which.
   summary, the picture, the legend and the source with the commits it was read at. Or a line
   saying there is no report yet.
 
-**The picture.** It fits the width to begin with. A pinch, or the wheel with Ctrl or ⌘, zooms at
-the pointer, and the −, Fit and + buttons above it zoom at its middle; dragging moves it, and once
-it is zoomed past its width the wheel moves it too (before that the wheel scrolls the page).
+**The picture.** It opens at its own size (100 %), even where it is wider than the page, in a
+frame no taller than 70 % of the window: what does not fit is dragged into view, or moved by a
+sideways swipe. The wheel moves it only along a direction in which it overflows its frame, so the
+page still scrolls past it. A pinch, or the wheel with Ctrl or ⌘, zooms at the pointer; −, 100%,
+Fit (the whole picture in its frame) and + are above it.
 **Full screen** puts the picture, its buttons and its facts over the whole screen, fitted to it:
 the browser's own full screen where the host allows it, else over the page's whole window; Escape
 or the button leaves it. A box is outlined on its own border as the pointer passes over it (a

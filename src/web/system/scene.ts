@@ -405,14 +405,15 @@ export async function drawScene(root: HTMLElement, scene: SceneJson, o: DrawOpti
   const svg = picture(scene, select);
   view.appendChild(svg);
 
-  // Zoom and drag: the picture fits the width to begin with; a pinch, or the wheel with Ctrl or ⌘, zooms;
-  // the wheel moves it only once it is zoomed past that, so the page still scrolls past it.
+  // Zoom and drag. The picture opens at its own size (100 %), even where it is wider than the page, and is then
+  // dragged, or moved sideways, to see the rest; its frame is never taller than 70 % of the window (full screen: the
+  // whole screen). Fit shrinks it into the frame. A pinch, or the wheel with Ctrl or ⌘, zooms; the wheel moves it only
+  // along a direction in which it overflows the frame, so the page still scrolls past it.
   const W = scene.size.width;
   const H = scene.size.height;
   let s = 1;
   let tx = 0;
   let ty = 0;
-  let fit = 1;
   const apply = (): void => {
     svg.style.transform = `translate(${tx}px,${ty}px) scale(${s})`;
   };
@@ -425,35 +426,49 @@ export async function drawScene(root: HTMLElement, scene: SceneJson, o: DrawOpti
     if (H * s < vh) ty = (vh - H * s) / 2;
   };
   const full = (): boolean => stage.classList.contains("full");
-  // On the page the picture fits the width and sets the view's height; full screen, it fits the whole screen.
+  /** The frame: as tall as the picture at its own size, and no taller than 70 % of the window; full screen, the screen. */
+  const frame = (): void => {
+    view.style.height = full() ? "" : `${Math.ceil(Math.min(H, window.innerHeight * 0.7))}px`;
+  };
+  const fitScale = (): number => Math.min(view.clientWidth / W, view.clientHeight / H);
+  const actual = (): void => {
+    frame();
+    s = 1;
+    tx = 0;
+    ty = 0;
+    clamp();
+    apply();
+  };
   const toFit = (): void => {
-    if (full()) {
-      view.style.height = "";
-      fit = Math.min(view.clientWidth / W, view.clientHeight / H);
-    } else {
-      fit = Math.min(1.5, view.clientWidth / W);
-      view.style.height = `${Math.ceil(H * fit)}px`;
-    }
-    s = fit;
+    frame();
+    s = Math.min(1.5, fitScale());
     tx = 0;
     ty = 0;
     clamp();
     apply();
   };
   const zoomAt = (factor: number, cx: number, cy: number): void => {
-    const next = Math.min(4, Math.max(fit * 0.5, s * factor));
+    const next = Math.min(4, Math.max(Math.min(0.2, fitScale()), s * factor));
     tx = cx - ((cx - tx) * next) / s;
     ty = cy - ((cy - ty) * next) / s;
     s = next;
     clamp();
     apply();
   };
-  toFit();
-  const ro = new ResizeObserver(() => {
-    if (Math.abs(s - fit) < 1e-6) toFit();
-  });
+  actual();
+  // A change of the page's width or the window's height keeps the zoom, and moves the picture back into the frame.
+  const refit = (): void => {
+    frame();
+    clamp();
+    apply();
+  };
+  const ro = new ResizeObserver(refit);
   ro.observe(view);
-  undo.push(() => ro.disconnect());
+  window.addEventListener("resize", refit);
+  undo.push(() => {
+    ro.disconnect();
+    window.removeEventListener("resize", refit);
+  });
   view.addEventListener(
     "wheel",
     (ev) => {
@@ -461,10 +476,15 @@ export async function drawScene(root: HTMLElement, scene: SceneJson, o: DrawOpti
       if (ev.ctrlKey || ev.metaKey) {
         ev.preventDefault();
         zoomAt(Math.exp(-ev.deltaY * 0.01), ev.clientX - box.left, ev.clientY - box.top);
-      } else if (s > fit + 1e-6) {
+        return;
+      }
+      const overX = W * s > view.clientWidth + 1;
+      const overY = H * s > view.clientHeight + 1;
+      const sideways = Math.abs(ev.deltaX) > Math.abs(ev.deltaY);
+      if (sideways ? overX : overY) {
         ev.preventDefault();
-        tx -= ev.deltaX;
-        ty -= ev.deltaY;
+        if (overX) tx -= ev.deltaX;
+        if (overY) ty -= ev.deltaY;
         clamp();
         apply();
       }
@@ -501,7 +521,7 @@ export async function drawScene(root: HTMLElement, scene: SceneJson, o: DrawOpti
   view.addEventListener("pointerup", end);
   view.addEventListener("pointercancel", end);
   view.addEventListener("click", () => select(null));
-  html("span", "shchn-hint", tools, "Click any box or arrow to read what it is, and why it is built so.");
+  html("span", "shchn-hint", tools, "Click any box or arrow to read what it is, and why it is built so. Drag to move the picture.");
   // Full screen: the browser's own where the host allows it, else the stage over the whole window. Escape leaves either.
   let fullButton: HTMLElement | null = null;
   const setFull = (on: boolean): void => {
@@ -510,7 +530,7 @@ export async function drawScene(root: HTMLElement, scene: SceneJson, o: DrawOpti
       fullButton.textContent = on ? "Exit full screen" : "Full screen";
       fullButton.setAttribute("aria-pressed", String(on));
     }
-    requestAnimationFrame(toFit);
+    requestAnimationFrame(actual);
   };
   const enter = (): void => {
     setFull(true);
@@ -535,7 +555,8 @@ export async function drawScene(root: HTMLElement, scene: SceneJson, o: DrawOpti
   });
   for (const [label, name, act] of [
     ["−", "Zoom out", () => zoomAt(1 / 1.25, view.clientWidth / 2, view.clientHeight / 2)],
-    ["Fit", "Fit the picture", toFit],
+    ["100%", "Its own size", actual],
+    ["Fit", "Fit the picture into its frame", toFit],
     ["+", "Zoom in", () => zoomAt(1.25, view.clientWidth / 2, view.clientHeight / 2)],
     ["Full screen", "Full screen", () => (full() ? leave() : enter())],
   ] as const) {
