@@ -215,6 +215,8 @@ Agreed with the user on 2026-12-11, while the first real report was reviewed. Th
 3. **What the picture does not show is said beside it**, in the plan's text or the report's summary, in plain words, so that a reader guesses nothing.
 4. **Names are titles**: each starts with a capital letter, in plain words ("Payment emulator", not `payments-emulator`).
 5. **An arrow means that something flows or is called along it**, and points at the one called. A line between two things that carries nothing, as between an emulator and the system it stands in for, has no arrowhead and says what it means at its middle, with a Tag, so that it reads without the legend.
+6. **The legend has a band of its own**, under the picture and across its width, set apart by a rule. No part of the picture shares its row, so the picture can grow in any direction without running into it.
+7. **A column lines up on its leading edge.** A picture flows one way, and each step of the flow is a column whose boxes start at the same edge: the left one, when it flows to the right. A box set apart from the flow, as an outside system under the stand-in that imitates it, starts at the edge of the column it hangs from, not centred under one box.
 
 🔑 **Work has a status; things have a state.** Done, in progress and in review are words for work: a phase's, on the report's header, and never on a box. A box saying "Done" is read as "it works in production" when all that is meant is that it was built. So each part on a picture gets the state that answers its own kind's question, weakest to strongest:
 
