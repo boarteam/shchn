@@ -220,6 +220,16 @@ describe("the bundle", () => {
     expect(owner).toBe(scene);
   }, 60_000);
 
+  it("links each audience's posts to its own page, and writes none for an audience whose page is not given", async () => {
+    const page = { team: "https://example.com/team", owner: "https://example.com/mine" };
+    const post = async (settings: Parameters<typeof bundleOf>[1]) => (await bundleOf(loadProject(SHOP), settings, {})).files.get("posts/installation-1/post.md");
+    expect(await post({ title: "T", page })).toMatch(/\(https:\/\/example\.com\/team#installation-1\)/);
+    expect(await post({ title: "T", page, audience: "owner" })).toMatch(/\(https:\/\/example\.com\/mine#installation-1\)/);
+    const { files, notes } = await bundleOf(loadProject(SHOP), { title: "T", page: { owner: page.owner } }, {});
+    expect(files.has("posts/installation-1/post.md")).toBe(false);
+    expect(notes).toContain("no posts: config.yaml's site.page gives no address for the team's page, which the posts link to");
+  }, 60_000);
+
   it("says what it left out while the pictures' functions are not there", async () => {
     const { files, notes } = await bundleOf(loadProject(SHOP), { title: "The shop: progress" }, {});
     expect([...files.keys()].sort()).toEqual(["fonts.css", "index.html", "site.json", "viewer.js"]);
@@ -249,6 +259,12 @@ describe("the bundle", () => {
     expect(() => siteSettings(loadProject(root))).toThrow(/no site: section/);
     writeFileSync(config, `${readFileSync(config, "utf8")}\nsite:\n  title: "The shop: progress"\n  page: https://example.com/progress\n`);
     expect(siteSettings(loadProject(root))).toEqual({ title: "The shop: progress", page: "https://example.com/progress" });
+    const withPage = (page: string) => writeFileSync(config, readFileSync(config, "utf8").replace(/\n {2}page:[^]*$/, `\n  page: ${page}\n`));
+    withPage("{ team: https://example.com/team, owner: https://example.com/mine }");
+    expect(siteSettings(loadProject(root)).page).toEqual({ team: "https://example.com/team", owner: "https://example.com/mine" });
+    withPage("{ everyone: https://example.com/all }");
+    expect(() => siteSettings(loadProject(root))).toThrow(/site\.page: expected the address it is published at, or one per audience \(team: …, owner: …\)/);
+    withPage("https://example.com/progress");
     const { files } = await buildSite(root, join(root, "out"), {});
     expect(files).toEqual(["fonts.css", "index.html", "posts/installation-1/post.md", "site.json", "viewer.js"]);
   });

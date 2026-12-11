@@ -28,13 +28,15 @@ import { type Project, loadProject } from "./systemProject";
 //
 //   site:
 //     title: "The shop: progress"            # the page's title
-//     page: https://example.com/progress     # where it is published: the posts' links start here
+//     page: https://example.com/progress     # where it is published: the posts' links start here; or one
+//                                            # address per reader, { team: …, owner: … }, each build's own
 //     plans: [installation, payments]        # the order of the plans' buttons; by id when left out
 //     stages: { 1: The kit, 2: Payments }    # the delivery's stages by number: the overview's columns
 
 export interface SiteSettings {
   title: string;
-  page?: string;
+  /** Where the page is published, which the posts link to: one address, or one per audience. */
+  page?: string | Partial<Record<Audience, string>>;
   plans?: string[];
   /** The delivery's stages by number, with their names: the overview's columns. */
   stages?: Record<string, string>;
@@ -102,7 +104,12 @@ export function siteSettings(project: Project): SiteSettings {
     if (!["title", "page", "plans", "stages"].includes(key)) throw new SystemModelError(`${file}: site: unknown key "${key}". Known keys: title, page, plans, stages`);
   }
   if (typeof s.title !== "string" || s.title.trim() === "") throw new SystemModelError(`${file}: site.title: expected the page's title`);
-  if (s.page !== undefined && typeof s.page !== "string") throw new SystemModelError(`${file}: site.page: expected the address it is published at`);
+  if (s.page !== undefined && typeof s.page !== "string") {
+    const bad = `${file}: site.page: expected the address it is published at, or one per audience (${AUDIENCES.map((a) => `${a}: …`).join(", ")})`;
+    if (typeof s.page !== "object" || s.page === null || Array.isArray(s.page)) throw new SystemModelError(bad);
+    const entries = Object.entries(s.page);
+    if (entries.length === 0 || entries.some(([k, v]) => !(AUDIENCES as readonly string[]).includes(k) || typeof v !== "string")) throw new SystemModelError(bad);
+  }
   if (s.plans !== undefined && !(Array.isArray(s.plans) && s.plans.every((p) => typeof p === "string"))) throw new SystemModelError(`${file}: site.plans: expected a list of plan ids`);
   let stages: Record<string, string> | undefined;
   if (s.stages !== undefined) {
@@ -113,7 +120,7 @@ export function siteSettings(project: Project): SiteSettings {
       stages[n] = name;
     }
   }
-  return { title: s.title, ...(s.page ? { page: s.page } : {}), ...(s.plans ? { plans: s.plans as string[] } : {}), ...(stages ? { stages } : {}) };
+  return { title: s.title, ...(s.page ? { page: s.page as SiteSettings["page"] } : {}), ...(s.plans ? { plans: s.plans as string[] } : {}), ...(stages ? { stages } : {}) };
 }
 
 /** The pictures side's functions, where its modules have them: they are not this module's to write. */
@@ -173,12 +180,15 @@ export async function bundleOf(project: Project, settings: SiteSettings, makers:
   files.set("fonts.css", await fontsCss());
   files.set("site.json", siteJson(data));
 
+  const audience = settings.audience ?? "team";
+  const page = typeof settings.page === "object" ? settings.page[audience] : settings.page;
   if (!settings.page) notes.push("no posts: config.yaml's site.page, the address the posts link to, is not set");
+  else if (!page) notes.push(`no posts: config.yaml's site.page gives no address for the ${audience}'s page, which the posts link to`);
   else {
     if (!makers.teaser) notes.push("posts without a teaser: the pictures' teaserOf is not there yet");
     if (!makers.png) notes.push("posts without the full picture as PNG: the pictures' pngOf is not there yet");
     for (const report of data.reports) {
-      files.set(`posts/${report.id}/post.md`, postOf(data, report.id, settings.page).markdown);
+      files.set(`posts/${report.id}/post.md`, postOf(data, report.id, page).markdown);
       const image = async (name: string, make: ((project: Project, viewId: string) => Buffer | Promise<Buffer>) | undefined): Promise<void> => {
         if (!make) return;
         try {

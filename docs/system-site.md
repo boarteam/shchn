@@ -49,6 +49,11 @@ site:
   plans: [installation, payments]        # the order of the plans' buttons; by id when left out
 ```
 
+**A page per reader.** The team's page and its owner's are two builds, and when they are published at
+two addresses, `page` gives one per audience, `{ team: https://example.com/progress, owner:
+https://example.com/mine }`: each build's posts link to its own page, and a build whose audience has
+no address writes no posts and says so.
+
 Every plan in `.shchn/plans/` is on the page, the ones no picture draws included. **A plan and its
 phases are shown by their names** where the plan file gives them (its optional `title`,
 `groups: { "1": name }` and each phase's `name`, written by the plan extractor where the project
