@@ -181,6 +181,7 @@ Since 2026-12-09 the design system draws more than a Nest application: where a s
 | `change/` | `bg`, `fg` | Fuchsia: a highlighter that nothing else uses |
 | `env/` | `production/bg`, `production/fg`, `development/bg`, `development/fg`, `outline` | Orange for production, the one colour that means care; dark slate for development; an outline for a rehearsal or a temporary machine |
 | `verdict/` | `pass`, `fail`, `pending` | The same hues as done, blocked and waiting, kept apart because they mean a proof and not progress |
+| `state/` | `not-yet/bg`, `not-yet/border`, `real/bg`, `real/border` | A state's step, on its Tag: amber 50 on amber 500 for not there yet, blue 50 on blue 300 for real (since 2026-12-11). The middle step keeps the plain chip |
 
 Two primitive families were added for them, `orange` and `fuchsia`, and three text styles, `Heading/Title` (Inter Semi Bold 20), `Body/Lead` (Inter Regular 16 on 24, for a report's summary) and `Body/Small` (Inter Regular 12). The 32 icons are on the Components page beside the NestJS ones; they follow the same 16 px grid and stroke.
 
@@ -194,7 +195,7 @@ Two primitive families were added for them, `orange` and `fuchsia`, and three te
 | Store | Kind: Database, Volume, Archive, Folder, Remote copy | Name, Detail, Show detail, Show badges; Badges slot | Where something is kept, and for how long. Laid out as a Service is since 2026-12-11: the kind beside the name, its state a Tag in Badges |
 | External system | Kind: Live, Development, Emulated | Name, Detail, Show detail, Show badges; Badges slot | A system we do not run; Emulated is our stand-in for it. Laid out as a Service is since 2026-12-11, its state a Tag in Badges |
 | Endpoint chip | Exposure: Internal, Private, Public | Label | A port and who can reach it |
-| Tag | — | Label | A plain fact: an image, a restart policy, a profile; a part's state and the note on it; the label at the middle of a line that carries nothing |
+| Tag | Step: Proved (the default, the plain chip), Not yet, Real (since 2026-12-11) | Label | A plain fact: an image, a restart policy, a profile; a part's state and the note on it; the label at the middle of a line that carries nothing. Only a state's own Tag takes a Step other than Proved: [its step](#how-a-reports-picture-is-built) |
 | Edge | Kind: Call, Stands in for (added beside the three NestJS kinds) | — | Call: a service calling another, the arrow at the one called. Stands in for: an emulator and what it imitates, dotted and with no arrowhead since 2026-12-11, because nothing flows along it; a picture labels it with a Stands in for Tag at its middle |
 | Status | Done, In progress, Waiting, Blocked, Not started | — | How far a piece of work has got: a phase's, on a report's header or a phase card. Never on a box, which has a state instead |
 | Change | New, Changed, Removed | — | What this report changed. Laid on a node's top-left corner |
@@ -232,6 +233,16 @@ Agreed with the user on 2026-12-11, while the first real report was reviewed. Th
 - **Partial is a note on a state, not a state**: a second Tag after the state, "Partial: 10 of 13 commands".
 - **States may be left off the boxes only when the header says them all at once** ("Everything here is rehearsed on a laptop").
 - **Each state is read from the plan's ticked boxes**, and changes when they do.
+
+🔑 **A state's colour is its step, the same on every picture** (2026-12-11, a first draft for review). Each kind's scale falls on three steps of how real a thing is, and the state's Tag takes its step's variant. Only the weakest and the strongest step take a colour: a picture stays grey where things are as its header says, and the colour shows where they are not. Green is never used for a state, since a green box is read as finished and working; it stays with Status and verdicts.
+
+| Step | Tag | Service | Store | External system | Connection | Host |
+|---|---|---|---|---|---|---|
+| Not there yet | Not yet: amber | planned, built | planned | stand-in, no access yet | planned (dashed; the line takes no colour) | planned, ordered, handed over |
+| Proved on a rehearsal | Proved: plain | rehearsed | written | can connect | works on the rehearsal | ready, and running the suite on a rehearsal or temporary host |
+| Real | Real: blue | deployed, live | restorable, restorable to a second | can read, can write | works on a real host | running the suite on a production or development host |
+
+A note on a state (partial, no restore until a later phase) stays a plain Tag: it qualifies the state, it is not a step of its own. Nothing on a rehearsal host is on the real step, whatever its state says.
 
 On the boxes a state is the first Tag in the Badges slot, and its note the second; the Service's own State variant (running, one-shot, off, idle) says how it runs, not how far it is proved. In the report's file each part has `is:` for its state and `note:` for the note on it.
 
