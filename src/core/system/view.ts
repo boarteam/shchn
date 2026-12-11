@@ -106,7 +106,7 @@ export interface ViewPlan {
   title: string;
   /** Under the bars, beside the key; the default says that a bar's length is its share of the work. */
   note?: string;
-  /** Over the report's own bar; the library's own text by default. */
+  /** Not drawn any more (the report's own bar is outlined, which says it); still read, so a view that names one stays valid. */
   marker?: string;
 }
 

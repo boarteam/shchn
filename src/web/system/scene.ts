@@ -207,13 +207,12 @@ const CSS = `
 .shchn-eyebrow{font:600 10px/12px ${SANS};letter-spacing:.6px;text-transform:uppercase;color:${color("infra/fg")};margin:0 0 8px}
 .shchn-strip{margin:0 0 24px}
 .shchn-strip-head{display:flex;justify-content:flex-end;font:400 12px/16px ${SANS};color:${color("text/secondary")}}
-.shchn-bars{position:relative;height:56px;margin-top:16px}
-.shchn-bar{position:absolute;top:20px;height:14px;border-radius:4px;box-sizing:border-box;display:block}
+.shchn-bars{position:relative;height:36px;margin-top:16px}
+.shchn-bar{position:absolute;top:0;height:14px;border-radius:4px;box-sizing:border-box;display:block}
 a.shchn-bar:hover{filter:brightness(.92)}
 .shchn-bar:focus-visible{outline:2px solid #3b82f6;outline-offset:2px}
 .shchn-bar span{position:absolute;top:20px;left:0;right:0;text-align:center;font:400 11px/14px ${MONO};color:${color("text/secondary")}}
 .shchn-bar.current span{color:${color("text/primary")}}
-.shchn-marker{position:absolute;top:0;font:500 11px/14px ${SANS};white-space:nowrap}
 .shchn-key{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:12px;font:500 11px/14px ${SANS};color:${color("text/secondary")}}
 .shchn-key i{display:inline-block;width:16px;height:8px;border-radius:4px;margin-right:6px;vertical-align:1px;box-sizing:border-box}
 .shchn-title{font:600 20px/28px ${SANS};margin:0;max-width:960px}
@@ -309,7 +308,6 @@ function strip(root: Element, plan: NonNullable<SceneJson["plan"]>, o: DrawOptio
       a.title = `${s.id}${s.name ? ` · ${s.name}` : ""} · ${s.status}`;
       a.setAttribute("style", `left:${x}px;width:${w}px;${barStyle(s.status)}${s.current ? `border:2px solid ${color("plan/current/border")};` : ""}`);
       html("span", "", a, s.id);
-      if (s.current) html("div", "shchn-marker", bars, plan.marker ?? "This report").setAttribute("style", `left:${x}px`);
       x += w;
     });
   };

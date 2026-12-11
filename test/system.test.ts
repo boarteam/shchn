@@ -720,8 +720,9 @@ describe("a picture drawn without Figma", () => {
     expect(width).toBe(placement.frame?.width);
     expect(svg).toContain(FONTS);
     for (const text of ["SHOP · INSTALLATION · PHASE 1", "1 in review  ·  4 not started", "Gateway", "Stands in for", "LEGEND"]) expect(svg).toContain(text);
-    // The strip draws no title: the eyebrow above it already names the plan
+    // The strip draws no title and no marker: the eyebrow above it already names the plan, the report's bar is outlined
     expect(svg).not.toContain("THE INSTALLATION PLAN");
+    expect(svg).not.toContain("This report");
     // Nothing but its namespace names an address
     expect(svg.replace('xmlns="http://www.w3.org/2000/svg"', "")).not.toMatch(/https?:|href=/);
     expect(glyphs.get("JetBrains Mono 500")?.has("G")).toBe(true);

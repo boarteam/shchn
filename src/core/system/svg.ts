@@ -261,7 +261,7 @@ const BAR: Record<string, { fill: ColorToken; stroke?: ColorToken }> = {
   "Not started": { fill: "plan/not-started/bg", stroke: "plan/not-started/border" },
 };
 
-/** The Plan strip at `y`, `width` wide: 130 high. */
+/** The Plan strip at `y`, `width` wide: 110 high. No title and no marker over the current bar: the eyebrow names the plan, and the current bar is outlined. */
 function strip(c: Canvas, p: PlanStrip, bars: number[], x: number, y: number, width: number): number {
   c.text(p.count, x + width, y + 8, TEXT.count, color("text/secondary"), "end");
   const steps = y + 32;
@@ -270,15 +270,14 @@ function strip(c: Canvas, p: PlanStrip, bars: number[], x: number, y: number, wi
     if (i > 0) bx += p.steps[i - 1]?.group === s.group ? 2 : 12;
     const w = bars[i] ?? 0;
     const style = BAR[s.status] ?? (BAR["Not started"] as (typeof BAR)[string]);
-    const r = { x: bx, y: steps + 20, w, h: 14 };
+    const r = { x: bx, y: steps, w, h: 14 };
     if (s.current) c.rect(r, { fill: color(style.fill), stroke: color("plan/current/border"), strokeWidth: 2, radius: 4 });
     else c.rect(r, { fill: color(style.fill), ...(style.stroke ? { stroke: color(style.stroke), strokeWidth: 1 } : {}), radius: 4 });
-    c.text(s.label, bx + w / 2, steps + 40, TEXT.tag, color(s.current ? "text/primary" : "text/secondary"), "middle");
-    if (s.current) c.text(p.marker ?? "This report", bx, steps, TEXT.small, color("text/primary"));
+    c.text(s.label, bx + w / 2, steps + 20, TEXT.tag, color(s.current ? "text/primary" : "text/secondary"), "middle");
     bx += w;
   });
   let kx = x;
-  const ky = y + 100;
+  const ky = y + 80;
   for (const status of p.key) {
     const style = BAR[status] ?? (BAR["Not started"] as (typeof BAR)[string]);
     c.rect({ x: kx, y: ky + 3, w: 16, h: 8 }, { fill: color(style.fill), ...(style.stroke ? { stroke: color(style.stroke), strokeWidth: 1 } : {}), radius: 4 });
@@ -286,7 +285,7 @@ function strip(c: Canvas, p: PlanStrip, bars: number[], x: number, y: number, wi
     kx += 22 + c.width(status, TEXT.small) + 12;
   }
   c.text(p.note, kx - 12 + 16, ky, TEXT.small, color("text/secondary"));
-  return 130;
+  return 110;
 }
 
 function legendSize(c: Canvas, rows: LegendRow[], heading: string): { w: number; h: number } {

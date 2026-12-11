@@ -180,7 +180,7 @@ export interface PlanStrip {
   title: string;
   count: string;
   note: string;
-  /** The current step's marker, where the view names one; otherwise the library's. */
+  /** The current step's marker, where the view names one: carried, not drawn (the current bar is outlined). */
   marker?: string;
   /** In the plan's order; each group's steps one after another. */
   steps: PlanStripStep[];
