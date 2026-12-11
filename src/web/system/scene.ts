@@ -229,8 +229,10 @@ a.shchn-bar:hover{filter:brightness(.92)}
 .shchn-tools button{font:500 13px Inter;min-width:32px;height:32px;border:1px solid ${color("border/default")};border-radius:6px;background:#fff;color:${color("text/primary")};cursor:pointer}
 .shchn-facts{margin-top:16px;border:1px solid ${color("border/default")};border-radius:8px;padding:12px 16px;background:#fff}
 .shchn-facts h3{font:600 13px/16px Inter;margin:0 0 8px;display:flex;justify-content:space-between;gap:8px}
-.shchn-brief{font:500 13px/18px Inter;margin:0 0 6px;max-width:80ch}
-.shchn-explain{font:400 14px/21px Inter;margin:0;max-width:72ch;color:${color("text/secondary")}}
+.shchn-brief{font:400 12px/17px "JetBrains Mono";margin:0 0 10px;max-width:90ch;color:${color("text/secondary")}}
+.shchn-plain{background:#eff6ff;border-radius:8px;padding:10px 14px 12px;margin:0 0 4px;max-width:78ch}
+.shchn-plain span{display:block;font:600 10px/12px Inter;letter-spacing:.6px;text-transform:uppercase;color:#1d4ed8;margin-bottom:4px}
+.shchn-explain{font:400 15px/23px Inter;margin:0;color:${color("text/primary")}}
 .shchn-details p{font:400 14px/21px Inter;margin:0 0 10px;max-width:80ch}
 .shchn-facts h4{font:600 10px/12px Inter;letter-spacing:.6px;text-transform:uppercase;color:${color("infra/fg")};margin:14px 0 4px}
 .shchn-none{font:400 13px/18px Inter;color:${color("text/secondary")};margin:0}
@@ -339,7 +341,12 @@ function factsPanel(panel: HTMLElement, scene: SceneJson, id: string | null): vo
   close.addEventListener("click", () => panel.dispatchEvent(new CustomEvent("shchn-close")));
   const about = box?.about ?? edge?.about;
   if (about?.brief) html("p", "shchn-brief", panel, about.brief);
-  if (about?.explain) html("p", "shchn-explain", panel, about.explain);
+  // The plain words stand out, so a reader the technical line above loses still reads them.
+  if (about?.explain) {
+    const plain = html("div", "shchn-plain", panel);
+    html("span", "", plain, "In plain words");
+    html("p", "shchn-explain", plain, about.explain);
+  }
   if (about?.details) {
     html("h4", "", panel, "Technical details");
     const box = html("div", "shchn-details", panel);

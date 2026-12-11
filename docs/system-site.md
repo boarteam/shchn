@@ -76,8 +76,10 @@ the browser's own full screen where the host allows it, else over the page's who
 or the button leaves it. A box is outlined on its own border as the pointer passes over it (a
 host, a zone or an engine, which hold the rest, only once chosen). A click or Enter on a box or a
 line chooses it and says what it is under the picture, for a technical reader and for one who is
-not: first one line a technical reader is satisfied with (the element's `brief`), then the context
-in plain words (its `explain`), then **Technical details** (its `details`): the account a CTO reads
+not: first one line a technical reader is satisfied with (the element's `brief`, small and in the
+monospaced face, as a caption), then the context in plain words (its `explain`), set apart in a
+tinted box headed **In plain words** and in the panel's largest type, so that a reader the
+technical line loses still reads it, then **Technical details** (its `details`): the account a CTO reads
 to the end, what it is, how it is built and why so, answering the questions before they are asked.
 Last, in the owner's page only, **the facts and where each was read**: each fact, its value, its
 writer, its source and commit. A second click, Close, or a click on the background clears it.
