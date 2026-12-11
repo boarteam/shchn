@@ -205,7 +205,7 @@ describe("the bundle", () => {
     // What is under the phases is one band as wide as the window, its words on the column (no padding beyond it), for a
     // report, the overview and a line saying there is none alike; the picture's frame alone spans the window, less the
     // page's margin; full screen, the stage is the screen
-    expect(page).toMatch(/\.band\{[^}]*margin-inline:calc\(50% - var\(--vw,100vw\)\/2\);padding:var\(--rp\) calc\(var\(--vw,100vw\)\/2 - 50%\)\}/);
+    expect(page).toMatch(/\.band\{[^}]*margin-inline:calc\(50% - var\(--vw,100vw\)\/2\);padding:var\(--rp\) calc\(var\(--vw,100vw\)\/2 - 50%\) 24px\}/);
     for (const view of ["report band", "figure band", "ov band"]) expect(page).toContain(`class="${view}"`);
     expect(page).toMatch(/\.report \.shchn-view,\.report \.shchn-strip\.wide \.shchn-bars-frame\{margin-inline:calc\(50% - var\(--vw,100vw\)\/2 \+ var\(--gutter\)\)\}/);
     expect(page).toMatch(/\.report \.shchn-stage\.full \.shchn-view\{margin-inline:0\}/);

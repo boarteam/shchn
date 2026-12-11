@@ -39,7 +39,10 @@ export interface SvgResult {
 export const FONTS = "/*shchn:fonts*/";
 
 const MARGIN = 48;
-const GAP = { header: 8, section: 24, body: 48 };
+/** The spaces between the frame's blocks; a rule has `section` above it and under it. */
+const GAP = { header: 8, section: 24 };
+/** Between two items of the summary. */
+const SUMMARY_ITEM_GAP = 8;
 const TEXT_WIDTH = 960;
 const BULLET_INDENT = 24;
 /** The legend's samples, a line or a tag, in one column this wide, so that the meanings start on one edge. */
@@ -332,7 +335,8 @@ export function sceneSvg(scene: SystemScene, placement: Placement, o: SvgOptions
   const summary = scene.frame.flags["Show summary"] ? (scene.frame.text.Summary ?? "") : "";
   if (summary) {
     y += GAP.header;
-    for (const item of summary.split("\n")) {
+    for (const [i, item] of summary.split("\n").entries()) {
+      if (i > 0) y += SUMMARY_ITEM_GAP;
       c.text("•", x + 8, y, TEXT.summary, color("text/primary"));
       for (const line of wrap(c, item, TEXT.summary, TEXT_WIDTH - BULLET_INDENT)) {
         c.text(line, x + BULLET_INDENT, y, TEXT.summary, color("text/primary"));
@@ -369,7 +373,7 @@ export function sceneSvg(scene: SystemScene, placement: Placement, o: SvgOptions
 
   // The legend, in its band under a rule
   if (scene.legend.rows.length > 0) {
-    y += GAP.body;
+    y += GAP.section;
     c.parts.push(`<rect x="${x}" y="${num(y)}" width="${num(inner)}" height="1" fill="${color("border/default")}"/>`);
     y += 1 + 24 + legend(c, scene, x, y + 25, inner);
   }
@@ -377,8 +381,8 @@ export function sceneSvg(scene: SystemScene, placement: Placement, o: SvgOptions
   // The footer: the source, under a rule
   y += GAP.section;
   c.parts.push(`<rect x="${x}" y="${num(y)}" width="${num(inner)}" height="1" fill="${color("border/default")}"/>`);
-  if (scene.frame.text.Source) c.text(scene.frame.text.Source, x, y + 17, TEXT.small, color("text/secondary"));
-  const height = Math.ceil(y + 31 + MARGIN);
+  if (scene.frame.text.Source) c.text(scene.frame.text.Source, x, y + 1 + GAP.section, TEXT.small, color("text/secondary"));
+  const height = Math.ceil(y + 1 + GAP.section + TEXT.small.lineHeight + MARGIN);
 
   const svg = [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${num(width)}" height="${height}" viewBox="0 0 ${num(width)} ${height}">`,

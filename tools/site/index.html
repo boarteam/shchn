@@ -66,7 +66,7 @@ h1{font:600 28px/36px var(--sans);margin:0 0 24px}
    the window starts at its left and is dragged, a narrower one is centred (the viewer places it in its frame). The
    plan strip's bars take the same rule when they do not fit the column. Full screen, the stage is the screen. Both rules need the column centred in the window, as .page is; --vw is the window
    without its scrollbar, set by the script. */
-.band{--rp:48px;background:var(--paper);color:var(--ink);margin-inline:calc(50% - var(--vw,100vw)/2);padding:var(--rp) calc(var(--vw,100vw)/2 - 50%)}
+.band{--rp:48px;background:var(--paper);color:var(--ink);margin-inline:calc(50% - var(--vw,100vw)/2);padding:var(--rp) calc(var(--vw,100vw)/2 - 50%) 24px}
 @media(max-width:700px){.band{--rp:20px}}
 .report .shchn-view,.report .shchn-strip.wide .shchn-bars-frame{margin-inline:calc(50% - var(--vw,100vw)/2 + var(--gutter))}
 .report .shchn-stage.full .shchn-view{margin-inline:0}

@@ -219,6 +219,7 @@ a.shchn-bar:hover{filter:brightness(.92)}
 .shchn-title{font:600 20px/28px ${SANS};margin:0}
 .shchn-summary{font:400 16px/24px ${SANS};margin:8px 0 0;padding-left:24px;list-style:none}
 .shchn-summary li{position:relative}
+.shchn-summary li+li{margin-top:8px}
 .shchn-summary li::before{content:"•";position:absolute;left:-16px}
 .shchn-stage{margin-top:24px}
 .shchn-tools{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
@@ -226,7 +227,7 @@ a.shchn-bar:hover{filter:brightness(.92)}
 .shchn-view{position:relative;overflow:hidden;margin-top:8px;cursor:grab;touch-action:none}
 .shchn-stage.full{position:fixed;inset:0;z-index:2147483000;margin:0;padding:16px;background:${color("surface/canvas")};display:flex;flex-direction:column;box-sizing:border-box}
 .shchn-stage.full .shchn-view{flex:1 1 auto;min-height:0}
-.shchn-stage.full .shchn-facts{flex:none;max-height:30vh;overflow:auto}
+.shchn-stage.full .shchn-facts{flex:none;max-height:30vh;overflow:auto;align-self:flex-start;width:100%;max-width:960px}
 .shchn-view.dragging{cursor:grabbing}
 .shchn-picture{position:absolute;left:0;top:0;transform-origin:0 0;overflow:visible}
 .shchn-part{cursor:pointer;outline:none}
@@ -250,11 +251,11 @@ a.shchn-bar:hover{filter:brightness(.92)}
 .shchn-facts td{padding:4px 12px 4px 0;vertical-align:top;border-top:1px solid ${color("border/default")}}
 .shchn-facts td:first-child,.shchn-facts td:nth-child(2){font-family:${MONO};white-space:nowrap}
 .shchn-facts td:nth-child(n+3){color:${color("text/secondary")}}
-.shchn-legend{margin-top:48px;padding-top:24px;border-top:1px solid ${color("border/default")}}
+.shchn-legend{margin-top:24px;padding-top:24px;border-top:1px solid ${color("border/default")}}
 .shchn-legend-box{border:1px solid ${color("border/default")};border-radius:8px;padding:12px 16px;background:#fff}
 .shchn-legend-box h4{font:600 10px/12px ${SANS};letter-spacing:.6px;text-transform:uppercase;color:${color("infra/fg")};margin:0 0 8px}
 .shchn-legend-row{display:grid;grid-template-columns:96px auto;column-gap:8px;align-items:center;font:500 11px/14px ${SANS};color:${color("text/secondary")};margin-top:8px}
-.shchn-source{margin-top:24px;padding-top:16px;border-top:1px solid ${color("border/default")};font:500 11px/14px ${SANS};color:${color("text/secondary")}}
+.shchn-source{margin-top:24px;padding-top:24px;border-top:1px solid ${color("border/default")};font:500 11px/14px ${SANS};color:${color("text/secondary")}}
 `;
 
 function html(tag: string, cls: string, parent: Element, textContent?: string): HTMLElement {

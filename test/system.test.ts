@@ -729,6 +729,10 @@ describe("a picture drawn without Figma", () => {
     for (const text of ["THE INSTALLATION PLAN", "1 in review  ·  4 not started", "This report"]) expect(svg).not.toContain(text);
     // and no note beside its key unless the view gives one
     expect(svg).not.toContain("share of the work");
+    // The summary's items 8 px apart: each bullet is a whole number of 24 px lines and 8 px below the one before
+    const bullets = [...svg.matchAll(/y="([\d.]+)"[^>]*>•<\/text>/g)].map((m) => Number(m[1]));
+    expect(bullets.length).toBeGreaterThan(1);
+    for (let i = 1; i < bullets.length; i++) expect(((bullets[i] as number) - (bullets[i - 1] as number) - 8) % 24).toBe(0);
     // The legend's card is as wide as the rule above it: the frame's width less its margins
     expect(svg).toContain(`width="${width - 2 * 48 - 1}" height=`);
     // Nothing but its namespace names an address
