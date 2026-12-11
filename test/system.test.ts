@@ -729,6 +729,8 @@ describe("a picture drawn without Figma", () => {
     for (const text of ["THE INSTALLATION PLAN", "1 in review  ·  4 not started", "This report"]) expect(svg).not.toContain(text);
     // and no note beside its key unless the view gives one
     expect(svg).not.toContain("share of the work");
+    // The legend's card is as wide as the rule above it: the frame's width less its margins
+    expect(svg).toContain(`width="${width - 2 * 48 - 1}" height=`);
     // Nothing but its namespace names an address
     expect(svg.replace('xmlns="http://www.w3.org/2000/svg"', "")).not.toMatch(/https?:|href=/);
     expect(glyphs.get("JetBrains Mono 500")?.has("G")).toBe(true);

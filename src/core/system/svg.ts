@@ -297,10 +297,11 @@ function legendSize(c: Canvas, rows: LegendRow[], heading: string): { w: number;
   };
 }
 
-function legend(c: Canvas, scene: SystemScene, x: number, y: number): number {
+/** The legend's card, as wide as the rule above it (`width`), or its rows if they are wider. */
+function legend(c: Canvas, scene: SystemScene, x: number, y: number, width: number): number {
   const { rows, heading } = scene.legend;
   const size = legendSize(c, rows, heading);
-  c.rect({ x, y, ...size }, { fill: color("infra/card/bg"), stroke: color("border/default"), strokeWidth: 1, radius: 8 });
+  c.rect({ x, y, w: Math.max(width, size.w), h: size.h }, { fill: color("infra/card/bg"), stroke: color("border/default"), strokeWidth: 1, radius: 8 });
   c.text(heading, x + 17, y + 13, TEXT.label, color("infra/fg"));
   let ry = y + 13 + 12 + 8;
   for (const row of rows) {
@@ -370,7 +371,7 @@ export function sceneSvg(scene: SystemScene, placement: Placement, o: SvgOptions
   if (scene.legend.rows.length > 0) {
     y += GAP.body;
     c.parts.push(`<rect x="${x}" y="${num(y)}" width="${num(inner)}" height="1" fill="${color("border/default")}"/>`);
-    y += 1 + 24 + legend(c, scene, x, y + 25);
+    y += 1 + 24 + legend(c, scene, x, y + 25, inner);
   }
 
   // The footer: the source, under a rule
