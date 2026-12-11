@@ -6,6 +6,7 @@ import { postOf } from "../src/core/system/post";
 import { type SitePlanInput, addressProblem, latestReport, siteData, siteJson } from "../src/core/system/site";
 import { type View } from "../src/core/system/view";
 import { aboutOf } from "../src/core/system/web";
+import { loadModel } from "../src/core/system/model";
 import { type PictureMakers, bundleOf, buildSite, siteSettings, writeBundle } from "../tools/lib/systemSite";
 import { type Project, loadProject } from "../tools/lib/systemProject";
 
@@ -107,6 +108,32 @@ describe("a part's words", () => {
     expect(aboutOf({ explain: fact("  A switchboard.  ") })).toEqual({ explain: "A switchboard." });
     expect(aboutOf({ brief: fact(""), explain: fact(3) })).toBeUndefined();
     expect(aboutOf(undefined)).toBeUndefined();
+  });
+});
+
+describe("a line's words", () => {
+  const hand = (words: string): { file: string; text: string } => ({
+    file: "model/hand.yaml",
+    text: `writer: hand
+elements:
+  - { id: api, kind: service, title: API }
+  - { id: db, kind: store, type: database, title: Database }
+relations:
+  - { from: api, to: db, kind: calls }
+${words}`,
+  });
+
+  it("are the hand fragment's, by the line's ends, as its state is", () => {
+    const model = loadModel([hand(`words:\n  - { of: api -> db, brief: Rows as app, explain: The heart keeps its data., details: "Why so.\\nAnd how." }`)]);
+    expect(model.words?.get("api -> db")).toEqual({ brief: "Rows as app", explain: "The heart keeps its data.", details: "Why so.\nAnd how." });
+  });
+
+  it("are refused for what is not a line, and from any writer but a person", () => {
+    expect(() => loadModel([hand(`words:\n  - { of: db -> api, brief: Backwards }`)])).toThrow(/"db -> api" is not a relation/);
+    expect(() => loadModel([hand(`words:\n  - { of: api, brief: An element }`)])).toThrow(/an element's words are its own brief, explain and details/);
+    expect(() =>
+      loadModel([hand(""), { file: "model/compose.yaml", text: "writer: compose\nwords:\n  - { of: api -> db, brief: From an extractor }\n" }]),
+    ).toThrow(/only the hand fragment gives words/);
   });
 });
 

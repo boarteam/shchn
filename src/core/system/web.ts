@@ -64,7 +64,7 @@ export interface SceneJson {
     w: number;
     h: number;
   }>;
-  edges: Array<{ id: string; from: string; to: string; kind: string; planned: boolean; arrow: boolean; points: Point[]; label?: string; labelAt?: Point }>;
+  edges: Array<{ id: string; from: string; to: string; kind: string; planned: boolean; arrow: boolean; points: Point[]; label?: string; labelAt?: Point; about?: About }>;
   legend: { heading: string; rows: LegendRow[] };
   plan?: {
     id: string;
@@ -157,6 +157,8 @@ export function sceneJson(
     .filter((e) => placement.edges[e.id])
     .map((e) => {
       const route = placement.edges[e.id] as Placement["edges"][string];
+      const words = model.words?.get(relationKey(e.from, e.to));
+      const about = words ? aboutOf({ brief: { value: words.brief }, explain: { value: words.explain }, details: { value: words.details } }) : undefined;
       return {
         id: e.id,
         from: e.from,
@@ -167,6 +169,7 @@ export function sceneJson(
         points: route.points.map((p) => ({ x: round(p.x), y: round(p.y) })),
         ...(e.label ? { label: e.label } : {}),
         ...(e.label && route.label ? { labelAt: { x: round(route.label.x), y: round(route.label.y) } } : {}),
+        ...(about ? { about } : {}),
       };
     });
 

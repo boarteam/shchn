@@ -26,6 +26,11 @@ import { parse } from "yaml";
 //     - { of: proxy -> api, is: works on the rehearsal, proof: ... }
 //   overrides:                            # the hand fragment only
 //     - { fact: api.title, why: "the extractor's name is the container's" }
+//   words:                                # the hand fragment only: a relation in words for a reader
+//     - { of: proxy -> api, brief: "...", explain: "...", details: "..." }
+//
+// An element's words for a reader are its own free properties, `brief`, `explain` and `details`; a
+// relation's are under `words`, by "from -> to", as its state is. Words are not facts about the system.
 //
 // Kinds, and the property that picks each one's variant:
 //   host      type: development | production | rehearsal | temporary; os: macos | linux | ubuntu | debian
@@ -125,12 +130,22 @@ export interface Fragment {
   relations: Array<Omit<Relation, "writer"> & { at: string }>;
   states: Array<Omit<State, "writer"> & { at: string }>;
   overrides: Array<{ fact: string; why: string }>;
+  words: Array<Words & { of: string; at: string }>;
+}
+
+/** A part in words for a reader, written by a person: one line for a technical reader, the context in plain words, the whole technical account. */
+export interface Words {
+  brief?: string;
+  explain?: string;
+  details?: string;
 }
 
 export interface SystemModel {
   elements: Map<string, Element>;
   relations: Relation[];
   states: State[];
+  /** Each relation's words for a reader, by "from -> to": the hand fragment's `words`. */
+  words?: Map<string, Words>;
   fragments: Array<{ file: string; writer: string; read: string[] }>;
 }
 
@@ -196,7 +211,7 @@ export function parseFragment(source: string, file: string): Fragment {
   } catch (error) {
     throw new SystemModelError(`${file}: not valid YAML: ${error instanceof Error ? error.message : String(error)}`);
   }
-  const d = dict(raw, file, ["writer", "read", "elements", "relations", "states", "overrides"]);
+  const d = dict(raw, file, ["writer", "read", "elements", "relations", "states", "overrides", "words"]);
   const writer = text(d.writer, `${file}: writer`);
   const read = list(d.read, `${file}: read`).map((r, i) => text(r, `${file}: read[${i}]`));
 
@@ -245,7 +260,17 @@ export function parseFragment(source: string, file: string): Fragment {
   });
   if (overrides.length > 0 && writer !== "hand") throw new SystemModelError(`${file}: only the hand fragment may override another writer's facts`);
 
-  return { file, writer, read, elements, relations, states, overrides };
+  const words = list(d.words, `${file}: words`).map((w, i) => {
+    const at = `${file}: words[${i}]`;
+    const wd = dict(w, at, ["of", "brief", "explain", "details"]);
+    const brief = optionalText(wd.brief, `${at}.brief`);
+    const explain = optionalText(wd.explain, `${at}.explain`);
+    const details = optionalText(wd.details, `${at}.details`);
+    return { of: text(wd.of, `${at}.of`).trim().replace(/\s+/g, " "), ...(brief ? { brief } : {}), ...(explain ? { explain } : {}), ...(details ? { details } : {}), at };
+  });
+  if (words.length > 0 && writer !== "hand") throw new SystemModelError(`${file}: only the hand fragment gives words for a reader`);
+
+  return { file, writer, read, elements, relations, states, overrides, words };
 }
 
 const HAND = "hand";
@@ -360,6 +385,20 @@ export function mergeFragments(fragments: Fragment[]): SystemModel {
     }
   }
 
+  // A relation's words for a reader, by "from -> to"; an element's are its own properties.
+  const words = new Map<string, Words>();
+  for (const f of fragments) {
+    for (const w of f.words) {
+      const m = /^(\S+) -> (\S+)$/.exec(w.of);
+      if (!m || !relations.some((r) => r.from === m[1] && r.to === m[2])) {
+        throw new SystemModelError(`${w.at}: "${w.of}" is not a relation of the model${elements.has(w.of) ? `: an element's words are its own brief, explain and details` : ""}`);
+      }
+      if (words.has(w.of)) throw new SystemModelError(`${w.at}: ${w.of} has words twice`);
+      const { of, at: _at, ...text } = w;
+      words.set(of, text);
+    }
+  }
+
   // The model's order is a picture's order, and layout follows it: it must not depend on which writer gave a fact.
   // Elements go in the hand fragment's order, where a person put them, then in the order extractors found the rest;
   // relations follow their ends' order.
@@ -369,7 +408,7 @@ export function mergeFragments(fragments: Fragment[]): SystemModel {
   const ordered = new Map([...elements.entries()].sort(([a], [b]) => (rank.get(a) ?? 0) - (rank.get(b) ?? 0)));
   const at = (elementId: string): number => rank.get(elementId) ?? 0;
   relations.sort((a, b) => at(a.from) - at(b.from) || at(a.to) - at(b.to) || RELATION_KINDS.indexOf(a.kind) - RELATION_KINDS.indexOf(b.kind));
-  return { elements: ordered, relations, states, fragments: fragments.map(({ file, writer, read }) => ({ file, writer, read })) };
+  return { elements: ordered, relations, states, words, fragments: fragments.map(({ file, writer, read }) => ({ file, writer, read })) };
 }
 
 function checkElement(e: Element): void {

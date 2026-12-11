@@ -84,6 +84,19 @@ writer, its source and commit. A second click, Close, or a click on the backgrou
 `brief`, `explain` and `details` are free properties of an element in the model's hand fragment,
 written by a person and published with the page (`details` in paragraphs, a folded YAML block
 reads best): words for a reader, not facts about the system, so they are not listed among the facts.
+A line's words are the hand fragment's `words`, by its ends, as its state is:
+
+```yaml
+words:
+  - of: proxy -> api
+    brief: /api/ goes to the main app, and each worker's socket to its own port.
+    explain: Every request for data is passed to the system's heart.
+    details: >-
+      Two routes. ...
+```
+
+A line is chosen as a box is: it turns blue and thicker as the pointer passes over it and while it
+is chosen. A line above the picture says so: any box or arrow can be clicked.
 
 A reported phase shows its report's status, which may say more than the plan does yet ("in review"
 while the plan still says "in progress").

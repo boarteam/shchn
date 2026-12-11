@@ -146,12 +146,12 @@ function line(g: Element, e: { kind: string; planned: boolean; arrow: boolean },
   const uy = (tip.y - from.y) / len;
   if (e.arrow) pts[pts.length - 1] = { x: tip.x - ux * 6.75, y: tip.y - uy * 6.75 };
   const d = pts.map((p, i) => `${i ? "L" : "M"}${p.x} ${p.y}`).join("");
-  const path = el("path", { d, fill: "none", stroke, "stroke-width": 1.5, "stroke-linejoin": "round" }, g);
+  const path = el("path", { d, fill: "none", stroke, "stroke-width": 1.5, "stroke-linejoin": "round", class: "shchn-line" }, g);
   if (dash) path.setAttribute("stroke-dasharray", dash.join(" "));
   if (!e.arrow) return;
   const bx = tip.x - ux * 7.5;
   const by = tip.y - uy * 7.5;
-  el("path", { d: `M${tip.x} ${tip.y}L${bx - uy * 4.33} ${by + ux * 4.33}L${bx + uy * 4.33} ${by - ux * 4.33}Z`, fill: stroke }, g);
+  el("path", { d: `M${tip.x} ${tip.y}L${bx - uy * 4.33} ${by + ux * 4.33}L${bx + uy * 4.33} ${by - ux * 4.33}Z`, fill: stroke, class: "shchn-head" }, g);
 }
 
 /** The picture itself, in its own coordinates: containers, lines, boxes, the lines' labels; each part a target for a click. */
@@ -213,7 +213,8 @@ a.shchn-bar:hover{filter:brightness(.92)}
 .shchn-title{font:600 20px/28px Inter;margin:8px 0 0}
 .shchn-summary{font:400 16px/24px Inter;margin:8px 0 0;padding-left:24px;max-width:960px}
 .shchn-stage{margin-top:24px}
-.shchn-tools{display:flex;justify-content:flex-end;gap:4px}
+.shchn-tools{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.shchn-hint{margin-right:auto;font:400 13px/18px Inter;color:${color("text/secondary")};padding-right:12px}
 .shchn-view{position:relative;overflow:hidden;margin-top:8px;cursor:grab;touch-action:none}
 .shchn-stage.full{position:fixed;inset:0;z-index:2147483000;margin:0;padding:16px;background:${color("surface/canvas")};display:flex;flex-direction:column;box-sizing:border-box}
 .shchn-stage.full .shchn-view{flex:1 1 auto;min-height:0}
@@ -223,6 +224,8 @@ a.shchn-bar:hover{filter:brightness(.92)}
 .shchn-part{cursor:pointer;outline:none}
 .shchn-outline{opacity:0}
 .shchn-part:not(.shchn-container):hover>.shchn-outline,.shchn-part:focus-visible>.shchn-outline,.shchn-part.selected>.shchn-outline{opacity:1}
+.shchn-part:hover>.shchn-line,.shchn-part:focus-visible>.shchn-line,.shchn-part.selected>.shchn-line{stroke:#3b82f6;stroke-width:2.5}
+.shchn-part:hover>.shchn-head,.shchn-part:focus-visible>.shchn-head,.shchn-part.selected>.shchn-head{fill:#3b82f6}
 .shchn-tools button{font:500 13px Inter;min-width:32px;height:32px;border:1px solid ${color("border/default")};border-radius:6px;background:#fff;color:${color("text/primary")};cursor:pointer}
 .shchn-facts{margin-top:16px;border:1px solid ${color("border/default")};border-radius:8px;padding:12px 16px;background:#fff}
 .shchn-facts h3{font:600 13px/16px Inter;margin:0 0 8px;display:flex;justify-content:space-between;gap:8px}
@@ -334,7 +337,7 @@ function factsPanel(panel: HTMLElement, scene: SceneJson, id: string | null): vo
   const close = html("button", "", h, "Close");
   close.setAttribute("type", "button");
   close.addEventListener("click", () => panel.dispatchEvent(new CustomEvent("shchn-close")));
-  const about = box?.about;
+  const about = box?.about ?? edge?.about;
   if (about?.brief) html("p", "shchn-brief", panel, about.brief);
   if (about?.explain) html("p", "shchn-explain", panel, about.explain);
   if (about?.details) {
@@ -491,6 +494,7 @@ export async function drawScene(root: HTMLElement, scene: SceneJson, o: DrawOpti
   view.addEventListener("pointerup", end);
   view.addEventListener("pointercancel", end);
   view.addEventListener("click", () => select(null));
+  html("span", "shchn-hint", tools, "Click any box or arrow to read what it is, and why it is built so.");
   // Full screen: the browser's own where the host allows it, else the stage over the whole window. Escape leaves either.
   let fullButton: HTMLElement | null = null;
   const setFull = (on: boolean): void => {
