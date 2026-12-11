@@ -11,6 +11,7 @@
 //   npm run system -- serve <project>               serve the views for the Figma plugin
 //   npm run system -- plugin                        build the Figma plugin into out/figma-plugin
 //   npm run system -- library                       the script that reads the library's index from the design file
+//   npm run system -- site <project> [--out <dir>]  the progress site: a page over the plans and their reports (docs/system-site.md)
 //
 // <project> is the folder that holds .shchn/. Free: reads local files and git, and only
 // `extract compose` runs a program (docker compose config), and `capture` the commands
@@ -27,7 +28,7 @@ import { fail } from "./lib/cli";
 import { dataFor } from "./lib/systemPin";
 import { loadProject, viewOf } from "./lib/systemProject";
 
-const USAGE = "Usage: npm run system -- <check|extract|capture|pin|place|scene|draw|svg|serve|plugin|library|assets> [<project>] [...]";
+const USAGE = "Usage: npm run system -- <check|extract|capture|pin|place|scene|draw|svg|serve|plugin|library|assets|site> [<project>] [...]";
 
 const [command, ...rest] = process.argv.slice(2);
 
@@ -52,6 +53,8 @@ async function main(): Promise<void> {
     case "library":
       process.stdout.write(readFileSync(new URL("./figma/libraryIndex.js", import.meta.url), "utf8"));
       return;
+    case "site":
+      return (await import("./lib/systemSite")).siteCommand(rest);
     case "scene":
     case "draw":
     case "serve":

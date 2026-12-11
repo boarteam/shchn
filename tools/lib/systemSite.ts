@@ -1,0 +1,161 @@
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { parseArgs } from "node:util";
+import { parse } from "yaml";
+import { SystemModelError } from "../../src/core/system/model";
+import { postOf } from "../../src/core/system/post";
+import { type SitePlanInput, reportAddress, siteData, siteJson } from "../../src/core/system/site";
+import { fail } from "./cli";
+import { type Project, loadProject } from "./systemProject";
+
+// `npm run system -- site <project> [--out <dir>]`: the progress site, built from the
+// project's .shchn/ alone, with no network and no LLM (docs/system-site.md). It writes
+// a folder that a host serves as it is:
+//
+//   index.html                 the page: tools/site/index.html, the same bytes on every build
+//   site.json                  the plans, their phases and the reports (src/core/system/site.ts)
+//   pictures/<report>.svg      each report's picture, drawn by the pictures' svgOf
+//   posts/<report>/post.md     the post for the team's chat (src/core/system/post.ts)
+//   posts/<report>/teaser.png  its teaser card, and picture.png, the full picture: the pictures' to draw
+//
+// The same sources give the same bytes. The project's config.yaml says what the page
+// needs that no picture does:
+//
+//   site:
+//     title: "The shop: progress"            # the page's title
+//     page: https://example.com/progress     # where it is published: the posts' links start here
+//     plans: [installation, payments]        # the order of the plans' buttons; by id when left out
+
+export interface SiteSettings {
+  title: string;
+  page?: string;
+  plans?: string[];
+}
+
+/** What the pictures side draws, where it can: each is looked up when the site is built. */
+export interface PictureMakers {
+  svg?: (project: Project, viewId: string) => { svg: string } | Promise<{ svg: string }>;
+  teaser?: (project: Project, viewId: string) => Buffer | Promise<Buffer>;
+  png?: (project: Project, viewId: string) => Buffer | Promise<Buffer>;
+}
+
+const TEMPLATE = new URL("../site/index.html", import.meta.url);
+
+export function siteSettings(project: Project): SiteSettings {
+  const file = join(project.dir, "config.yaml");
+  const raw = existsSync(file) ? (parse(readFileSync(file, "utf8")) as Record<string, unknown> | null) : null;
+  const site = raw?.site;
+  if (site === undefined || site === null) throw new SystemModelError(`${file}: no site: section. It needs at least site.title`);
+  if (typeof site !== "object" || Array.isArray(site)) throw new SystemModelError(`${file}: site: expected a mapping`);
+  const s = site as Record<string, unknown>;
+  for (const key of Object.keys(s)) {
+    if (!["title", "page", "plans"].includes(key)) throw new SystemModelError(`${file}: site: unknown key "${key}". Known keys: title, page, plans`);
+  }
+  if (typeof s.title !== "string" || s.title.trim() === "") throw new SystemModelError(`${file}: site.title: expected the page's title`);
+  if (s.page !== undefined && typeof s.page !== "string") throw new SystemModelError(`${file}: site.page: expected the address it is published at`);
+  if (s.plans !== undefined && !(Array.isArray(s.plans) && s.plans.every((p) => typeof p === "string"))) throw new SystemModelError(`${file}: site.plans: expected a list of plan ids`);
+  return { title: s.title, ...(s.page ? { page: s.page } : {}), ...(s.plans ? { plans: s.plans as string[] } : {}) };
+}
+
+/** The pictures side's functions, where its modules have them: they are not this module's to write. */
+export async function pictureMakers(): Promise<PictureMakers> {
+  const load = async (name: string): Promise<Record<string, unknown>> => {
+    try {
+      return (await import(name)) as Record<string, unknown>;
+    } catch {
+      return {};
+    }
+  };
+  const svg = await load("./systemSvg");
+  const teaser = await load("./systemTeaser");
+  return {
+    ...(typeof svg.svgOf === "function" ? { svg: svg.svgOf as PictureMakers["svg"] } : {}),
+    ...(typeof teaser.teaserOf === "function" ? { teaser: teaser.teaserOf as PictureMakers["teaser"] } : {}),
+    ...(typeof svg.pngOf === "function" ? { png: svg.pngOf as PictureMakers["png"] } : {}),
+  };
+}
+
+/** The plans in the page's order, each with the names a reader sees, where its file gives them. */
+function plansOf(project: Project, settings: SiteSettings): SitePlanInput[] {
+  const ids = settings.plans ?? [...project.plans.keys()].sort();
+  return ids.map((id) => {
+    const plan = project.plans.get(id);
+    if (!plan) throw new SystemModelError(`${join(project.dir, "config.yaml")}: site.plans: no plan "${id}" in plans/. Plans: ${[...project.plans.keys()].join(", ") || "none"}`);
+    return plan as SitePlanInput;
+  });
+}
+
+/** The site's files, by their path in the folder, and what was left out and why. */
+export async function bundleOf(project: Project, settings: SiteSettings, makers: PictureMakers): Promise<{ files: Map<string, string | Buffer>; notes: string[] }> {
+  const plans = plansOf(project, settings);
+  const views = [...project.views.values()].sort((a, b) => a.id.localeCompare(b.id));
+  const notes: string[] = [];
+  const files = new Map<string, string | Buffer>();
+
+  const reporting = views.filter((v) => v.plan);
+  const pictures: Record<string, string> = {};
+  if (!makers.svg) notes.push("no pictures: the pictures' svgOf is not there yet");
+  for (const view of reporting) {
+    if (!view.plan || !makers.svg) continue;
+    const id = reportAddress(view.plan.id, view.plan.phase);
+    const file = `pictures/${id}.svg`;
+    files.set(file, (await makers.svg(project, view.id)).svg);
+    pictures[id] = file;
+  }
+
+  const { data, errors } = siteData({ title: settings.title, plans, views, pictures });
+  if (errors.length > 0) throw new SystemModelError(`the site cannot be built:\n  ${errors.join("\n  ")}`);
+  files.set("index.html", readFileSync(TEMPLATE, "utf8"));
+  files.set("site.json", siteJson(data));
+
+  if (!settings.page) notes.push("no posts: config.yaml's site.page, the address the posts link to, is not set");
+  else {
+    if (!makers.teaser) notes.push("posts without a teaser: the pictures' teaserOf is not there yet");
+    if (!makers.png) notes.push("posts without the full picture as PNG: the pictures' pngOf is not there yet");
+    for (const report of data.reports) {
+      files.set(`posts/${report.id}/post.md`, postOf(data, report.id, settings.page).markdown);
+      if (makers.teaser) files.set(`posts/${report.id}/teaser.png`, await makers.teaser(project, report.view));
+      if (makers.png) files.set(`posts/${report.id}/picture.png`, await makers.png(project, report.view));
+    }
+  }
+
+  return { files, notes };
+}
+
+/** Writes the files into `out`, which it empties first; returns their paths, in order. */
+export function writeBundle(out: string, files: Map<string, string | Buffer>): string[] {
+  clearOut(out);
+  const written = [...files.keys()].sort();
+  for (const name of written) {
+    const path = join(out, name);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, files.get(name) as string | Buffer);
+  }
+  return written;
+}
+
+/** Builds the project's site into `out`; returns what it wrote, and what it left out and why. */
+export async function buildSite(root: string, out: string, makers: PictureMakers): Promise<{ files: string[]; notes: string[] }> {
+  const project = loadProject(root);
+  const { files, notes } = await bundleOf(project, siteSettings(project), makers);
+  return { files: writeBundle(out, files), notes };
+}
+
+/** Empties a folder the site was built into before; refuses any other folder that holds files. */
+function clearOut(out: string): void {
+  if (!existsSync(out)) return;
+  const entries = readdirSync(out);
+  if (entries.length === 0) return;
+  if (!entries.includes("site.json")) throw new SystemModelError(`${out} holds files and no site.json: not a site folder, so it is left as it is. Give --out an empty or new folder`);
+  rmSync(out, { recursive: true, force: true });
+}
+
+export async function siteCommand(args: string[]): Promise<void> {
+  const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { out: { type: "string" } } });
+  const [root] = positionals;
+  if (!root) fail("Usage: npm run system -- site <project> [--out <dir>]");
+  const out = resolve(values.out ?? join("out", "site"));
+  const { files, notes } = await buildSite(root, out, await pictureMakers());
+  process.stdout.write(`${out}: ${files.length} files\n${files.map((f) => `  ${f}\n`).join("")}`);
+  for (const note of notes) process.stdout.write(`note: ${note}\n`);
+}
