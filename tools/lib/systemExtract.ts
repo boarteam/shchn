@@ -176,12 +176,15 @@ function knownIds(root: string): Set<string> {
 export function planSettings(config: ProjectConfig, id: string): { from: string; file: string; settings: PlanSettings } {
   const at = `${CONFIG}: extract.${PLAN}.${id}`;
   const s = settingsOf(config.extract[PLAN]?.[id], at);
-  only(s, at, ["file", "from", "id", "part", "size", "marks", "names", "phase"]);
+  only(s, at, ["file", "from", "id", "part", "size", "marks", "names", "phase", "stage", "sizes", "skip"]);
+  if (s.skip !== undefined && !(Array.isArray(s.skip) && s.skip.every((x) => typeof x === "string" || typeof x === "number"))) throw new SystemModelError(`${at}.skip: expected a list of phase ids`);
   if (s.names !== undefined && s.names !== "plan") throw new SystemModelError(`${at}.names: expected plan, to name the plan in its own words; leave it out to write no names`);
+  if (s.sizes !== undefined && s.sizes !== "equal") throw new SystemModelError(`${at}.sizes: expected equal, for a plan with no size per phase; leave it out to read the size table`);
   const from = s.from === undefined ? SELF : String(s.from);
   if (from !== SELF && !config.sources[from]) throw new SystemModelError(`${at}.from: "${from}" is not a source of .shchn/local.yaml (sources: ${Object.keys(config.sources).join(", ") || "none"})`);
   const file = path(s.file, `${at}.file (in config.yaml, or in local.yaml when its path must not be committed)`);
   const { file: _file, from: _from, ...settings } = s;
+  if (Array.isArray(settings.skip)) settings.skip = settings.skip.map(String);
   return { from, file, settings: settings as PlanSettings };
 }
 

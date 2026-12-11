@@ -26,6 +26,8 @@ export interface SiteInput {
   title: string;
   /** The plans, in the order the page shows them. */
   plans: SitePlanInput[];
+  /** The delivery's stages by number, with their names, where the project names them: the overview's columns. */
+  stages?: Record<string, string>;
   /** Every view that reports on a phase (`plan:` set); the others are left out. */
   views: View[];
   /** The scene file of a report, by the report's address, where one was exported: the page draws it. */
@@ -39,6 +41,8 @@ export interface SitePhase {
   /** Its report's status where it has one, which may say more than the plan does yet; else the plan's. */
   status: PlanStatus;
   share: number;
+  /** The stage of the delivery it belongs to, where its plan says; none for a phase on no stage. */
+  stage: number | null;
   /** The address of the report on this phase, if there is one. */
   report: string | null;
 }
@@ -70,6 +74,8 @@ export interface SiteReport {
 
 export interface SiteData {
   title: string;
+  /** The stages' names, by number: the overview's columns are every stage a phase is on, in order. */
+  stages: Record<string, string>;
   plans: SitePlan[];
   reports: SiteReport[];
 }
@@ -140,13 +146,21 @@ export function siteData(input: SiteInput): { data: SiteData; errors: string[]; 
       if (bad) errors.push(`${at}: phase ${phase.id}: its address ${bad}`);
       const report = reports.get(address);
       const status = report?.status ? statusOf(report.status) : undefined;
-      return { id: phase.id, group: phase.group, name: phase.name ?? phase.id, status: status ?? phase.status, share: phase.share, report: report ? address : null };
+      return {
+        id: phase.id,
+        group: phase.group,
+        name: phase.name ?? phase.id,
+        status: status ?? phase.status,
+        share: phase.share,
+        stage: phase.stage ?? null,
+        report: report ? address : null,
+      };
     });
     const unnamed = plan.phases.filter((p) => !p.name).map((p) => p.id);
     if (unnamed.length > 0) notes.push(`${at}: ${unnamed.length} of ${plan.phases.length} phases have no name and are shown by their ids (${unnamed.join(", ")})`);
     return { id: plan.id, title: plan.title ?? plan.id, groups, phases };
   });
-  return { data: { title: input.title, plans, reports: [...reports.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)) }, errors, notes };
+  return { data: { title: input.title, stages: input.stages ?? {}, plans, reports: [...reports.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)) }, errors, notes };
 }
 
 /** A report's status as a plan's, where it is one: "in-review" and "In review" are "in review". */

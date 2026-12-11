@@ -43,6 +43,24 @@ h1{font-size:28px;line-height:1.2;font-weight:600;margin:0 0 24px}
 .report{background:#f8fafc;color:#0f172a;border-radius:4px;padding:48px}
 @media(max-width:700px){.report{padding:20px}}
 .empty{padding:56px 24px;text-align:center;color:var(--mute)}
+.plans a.ov-link{display:inline-flex;align-items:center;gap:6px;background:none;border:1px solid var(--chip);color:var(--ink2)}
+.plans a.ov-link[aria-current=page]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.plans a.ov-link svg{width:14px;height:14px}
+.ov h2{font-size:20px;line-height:28px;font-weight:600;margin:0 0 4px}
+.ov-count{color:var(--mute);margin:0 0 12px}
+.ov-total{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--chip);margin:0 0 24px;max-width:720px}
+.ov-scroll{overflow-x:auto;padding-bottom:4px}
+.ov-grid{display:grid;gap:6px 10px;min-width:760px;align-items:start}
+.ov-grid .sh{font-size:12px;line-height:16px;color:var(--mute);border-bottom:1px solid var(--chip);padding-bottom:6px}
+.ov-grid .sh b{display:block;color:var(--ink2);font-weight:600}
+.ov-grid .pl{font-weight:500;padding-top:3px}
+.ov-cell{display:flex;flex-wrap:wrap;gap:3px;padding:2px 0 8px;border-bottom:1px solid var(--chip);min-height:30px}
+.blk{display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:22px;padding:0 5px;border-radius:4px;font:500 11px/1 "JetBrains Mono",ui-monospace,monospace;box-sizing:border-box;text-decoration:none}
+a.blk:hover{filter:brightness(.92)}
+.blk.done{background:#64748b;color:#fff}.blk.review{background:#3b82f6;color:#fff}
+.blk.progress{background:#eff6ff;border:1px solid #3b82f6;color:#1d4ed8}.blk.not{background:#f1f5f9;border:1px solid #cbd5e1;color:#64748b}
+.ov-key{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:16px;font-size:13px;color:var(--mute)}
+.ov-key .blk{min-width:18px;height:12px;padding:0;margin-right:6px;vertical-align:-1px}
 </style>
 </head>
 <body>
@@ -64,16 +82,42 @@ function latest(){
   const order=DATA.plans.flatMap(p=>p.phases.filter(x=>x.report).map(x=>x.report));
   return [...DATA.reports].sort((a,b)=>(a.asOf.date||'').localeCompare(b.asOf.date||'')||order.indexOf(a.id)-order.indexOf(b.id)).at(-1);
 }
+const ICON='<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="1" y="2" width="6" height="3" rx="1"/><rect x="5" y="6.5" width="7" height="3" rx="1"/><rect x="9" y="11" width="6" height="3" rx="1"/></svg>';
+function plansRow(active){
+  document.getElementById('plans').innerHTML=`<li><a class="ov-link" href="#overview"${active==='overview'?' aria-current="page"':''}>${ICON}Overview</a></li>`
+    +DATA.plans.map(p=>`<li><a href="#${esc(p.id)}"${p===active?' aria-current="page"':''}>${esc(p.title)}</a></li>`).join('');
+}
+const KIND={'done':'done','in review':'review','in progress':'progress','not started':'not'};
+// The overview: the whole build as a simplified Gantt, the stages of the delivery in order as its columns, every plan a row,
+// every phase a block coloured by where its work stands. No dates and no days: a block is a phase, not a length of time.
+function overview(){
+  plansRow('overview');document.getElementById('phases').innerHTML='';lastPlan=null;
+  const phases=DATA.plans.flatMap(p=>p.phases.map(x=>({plan:p,x})));
+  const count=k=>phases.filter(({x})=>x.status===k).length;
+  const order=['done','in review','in progress','not started'];
+  const stages=[...new Set(phases.map(({x})=>x.stage).filter(n=>n!==null))].sort((a,b)=>a-b);
+  const cols=[...stages.map(n=>({n,head:`<b>Stage ${n}</b>${esc(DATA.stages[n]||'')}`})),...(phases.some(({x})=>x.stage===null)?[{n:null,head:'<b>No stage</b>Beside the stages'}]:[])];
+  const blk=(p,x)=>{const t=esc(`${p.title} · ${x.id}${x.name&&x.name!==x.id?' · '+x.name:''} · ${STATUS[x.status]||x.status}`);
+    return x.report?`<a class="blk ${KIND[x.status]||'not'}" href="#${esc(p.id+'-'+x.id)}" title="${t}">${esc(x.id)}</a>`:`<span class="blk ${KIND[x.status]||'not'}" title="${t}">${esc(x.id)}</span>`};
+  let grid=`<div class="sh"></div>`+cols.map(c=>`<div class="sh">${c.head}</div>`).join('');
+  for(const p of DATA.plans)grid+=`<a class="pl" href="#${esc(p.id)}">${esc(p.title)}</a>`+cols.map(c=>`<div class="ov-cell">${p.phases.filter(x=>x.stage===c.n).map(x=>blk(p,x)).join('')}</div>`).join('');
+  document.getElementById('view').innerHTML=`<div class="ov"><h2>The whole build</h2>
+    <p class="ov-count">${phases.length} phases in ${DATA.plans.length} plans: ${order.map(k=>`${count(k)} ${esc((STATUS[k]||k).toLowerCase())}`).join(' · ')}</p>
+    <div class="ov-total" role="img" aria-label="${order.map(k=>count(k)+' '+k).join(', ')}">${order.map(k=>count(k)?`<span class="blk ${KIND[k]}" style="flex:${count(k)};min-width:0;padding:0;border-radius:0;height:12px"></span>`:'').join('')}</div>
+    <div class="ov-scroll"><div class="ov-grid" style="grid-template-columns:8.5rem repeat(${cols.length},minmax(0,1fr))">${grid}</div></div>
+    <div class="ov-key">${order.map(k=>`<span><span class="blk ${KIND[k]}"></span>${esc(STATUS[k])}</span>`).join('')}<span>A block is a phase; one with a report opens it. There are no dates.</span></div></div>`;
+}
 function route(){
   // An address is #<plan> or #<plan>-<phase>: a host that passes only a plain #name to the page can still open it on a phase.
   const h=decodeURIComponent(location.hash.slice(1));
+  if(h==='overview')return overview();
   let plan=DATA.plans.filter(p=>h===p.id||h.startsWith(p.id+'-')).sort((a,b)=>b.id.length-a.id.length)[0],cur=null;
   if(plan)cur=plan.phases.find(x=>x.id===h.slice(plan.id.length+1))||null;
   if(!plan){const r=latest();plan=r?DATA.plans.find(p=>p.id===r.plan):DATA.plans[0];cur=r?plan.phases.find(x=>x.id===r.phase):null}
   if(!plan){document.getElementById('view').innerHTML='<div class="figure"><div class="empty">No plans yet.</div></div>';return}
   if(!cur)cur=plan.phases.find(x=>x.report)||plan.phases.find(x=>x.status!=='not started')||plan.phases[0];
   if(plan!==lastPlan){whole=false;lastPlan=plan}
-  document.getElementById('plans').innerHTML=DATA.plans.map(p=>`<li><a href="#${esc(p.id)}"${p===plan?' aria-current="page"':''}>${esc(p.title)}</a></li>`).join('');
+  plansRow(plan);
   const all=plan.phases,i=all.indexOf(cur),n=2*AROUND+1;
   let from=Math.max(0,i-AROUND),to=Math.min(all.length,i+AROUND+1);
   if(to-from<n){if(from===0)to=Math.min(all.length,n);else from=Math.max(0,all.length-n)}

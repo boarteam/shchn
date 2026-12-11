@@ -7,6 +7,7 @@ import { type SitePlanInput, addressProblem, latestReport, siteData, siteJson } 
 import { type View } from "../src/core/system/view";
 import { aboutOf } from "../src/core/system/web";
 import { loadModel } from "../src/core/system/model";
+import { planFromMarkdown, stageOf } from "../tools/lib/extract/plan";
 import { type PictureMakers, bundleOf, buildSite, siteSettings, writeBundle } from "../tools/lib/systemSite";
 import { type Project, loadProject } from "../tools/lib/systemProject";
 
@@ -61,6 +62,15 @@ describe("the site's data", () => {
     expect(latestReport(data)?.id).toBe("installation-1");
   });
 
+  it("gives each phase its stage, where its plan says, and the stages' names for the overview", () => {
+    const project = loadProject(SHOP);
+    const plan = project.plans.get("installation") as SitePlanInput;
+    const staged: SitePlanInput = { ...plan, phases: plan.phases.map((p, i) => (i < 2 ? { ...p, stage: i + 1 } : p)) };
+    const { data } = siteData({ ...shopInput(project), plans: [staged], stages: { "1": "The kit", "2": "Payments" } });
+    expect(data.plans[0]?.phases.map((p) => p.stage)).toEqual([1, 2, null, null, null]);
+    expect(data.stages).toEqual({ "1": "The kit", "2": "Payments" });
+  });
+
   it("shows a plan and its phases by their ids where no names were given, and says so", () => {
     const { data, errors, notes } = siteData(shopInput(unnamedShop()));
     expect(errors).toEqual([]);
@@ -91,7 +101,7 @@ describe("the site's data", () => {
   it("writes site.json with its keys in order, whatever order they were made in", () => {
     const { data } = siteData(shopInput(loadProject(SHOP)));
     const text = siteJson(data);
-    expect(Object.keys(JSON.parse(text))).toEqual(["plans", "reports", "title"]);
+    expect(Object.keys(JSON.parse(text))).toEqual(["plans", "reports", "stages", "title"]);
     expect(Object.keys(JSON.parse(text).reports[0])).toEqual(["asOf", "built", "goal", "id", "phase", "plan", "scene", "status", "title", "view"]);
     expect(siteJson(JSON.parse(text))).toBe(text);
   });
@@ -134,6 +144,31 @@ ${words}`,
     expect(() =>
       loadModel([hand(""), { file: "model/compose.yaml", text: "writer: compose\nwords:\n  - { of: api -> db, brief: From an extractor }\n" }]),
     ).toThrow(/only the hand fragment gives words/);
+  });
+});
+
+describe("a plan's stages, read by the plan extractor", () => {
+  it("takes the first number standing alone, never a phase's, and none on no stage", () => {
+    expect(stageOf("Before 3; needs nobody")).toBe("3");
+    expect(stageOf("**4**, its first step")).toBe("4");
+    expect(stageOf("5, or any day before")).toBe("5");
+    expect(stageOf("Before 4c; needs nobody")).toBeUndefined();
+    expect(stageOf("No stage's chain: the frame's stage 3's shadow")).toBeUndefined();
+    expect(stageOf("—")).toBeUndefined();
+  });
+
+  it("gives every phase the same share when the plan has no size per phase", () => {
+    const md = ["# A plan", "", "| | # | Phase | Stage | Status |", "|---|---|---|---|---|", "| ✅ | 1 | First | 1 | Done |", "| ⬜ | 2a | Second | Before 3 | |", "| ⬜ | 2b | Third | — | |", ""].join("\n");
+    const { plan } = planFromMarkdown(md, "a", { sizes: "equal", stage: "Stage", names: "plan" });
+    expect(plan.phases.map((p) => [p.id, p.share, p.stage, p.name])).toEqual([
+      ["1", 0.3333, 1, "First"],
+      ["2a", 0.3333, 3, "Second"],
+      ["2b", 0.3333, undefined, "Third"],
+    ]);
+    expect(planFromMarkdown(md, "a", { sizes: "equal", skip: ["1"] }).plan.phases.map((p) => [p.id, p.share])).toEqual([
+      ["2a", 0.5],
+      ["2b", 0.5],
+    ]);
   });
 });
 

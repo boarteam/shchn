@@ -27,6 +27,13 @@ import { type PlanData, type PlanPhase, type PlanStatus, PLAN_STATUSES } from ".
 // is its first heading (up to a dash), a group's name its heading "Phase 2 — Back it
 // up", a phase's name its status table's `Phase` cell. Without it no name is written:
 // a plan's words may be its own business, and a names file can name it instead.
+//
+// Two more, for a page that lays several plans out side by side. `stage: Stage` reads the
+// status table's column of the delivery's stages: each phase takes the first number standing
+// alone in its cell ("Before 3; needs nobody" is 3; "Before 4c", which names a phase, and "—"
+// none; see stageOf). `sizes: equal` is for a plan whose size table does not give each phase
+// its own size: every phase of the status table is drawn, each the same share; `skip: ["0"]`
+// leaves phases out, such as the drafting of the plan itself.
 
 export interface PlanSettings {
   /** The status table's column of phase ids. */
@@ -41,6 +48,12 @@ export interface PlanSettings {
   names?: "plan";
   /** The status table's column of phase names. */
   phase?: string;
+  /** The status table's column of the delivery's stages. */
+  stage?: string;
+  /** `equal`: no size table; every phase the same share. */
+  sizes?: "equal";
+  /** Phases of the status table left out, such as the drafting of the plan itself. */
+  skip?: string[];
 }
 
 export const DEFAULT_MARKS: Record<string, PlanStatus> = { "✅": "done", "🔍": "in review", "⏳": "in progress", "⬜": "not started" };
@@ -104,6 +117,16 @@ function findTable(tables: Table[], names: string[], what: string): Table {
   return found;
 }
 
+/**
+ * The stage a status row's cell names: its first number standing alone ("Before 3; needs nobody" is 3,
+ * "**4**, its first step" 4), not one that names a phase ("Before 4c" names none); none where the cell
+ * says the phase is on no stage ("No stage's chain").
+ */
+export function stageOf(cell: string): string | undefined {
+  if (/^\s*no stage/i.test(cell)) return undefined;
+  return /(?<![\w.])(\d+)(?![\w.])/.exec(cell)?.[1];
+}
+
 /** The plan's phases and their shares, and notes on what was left out. */
 export function planFromMarkdown(markdown: string, id: string, settings: PlanSettings = {}): { plan: PlanData; notes: string[] } {
   const idColumn = settings.id ?? "#";
@@ -115,25 +138,30 @@ export function planFromMarkdown(markdown: string, id: string, settings: PlanSet
   }
   const tables = markdownTables(markdown);
   const statusTable = findTable(tables, [idColumn], "status table");
-  const sizeTable = findTable(tables, [partColumn, sizeColumn], "size table");
+  const equal = settings.sizes === "equal";
+  const sizeTable = equal ? undefined : findTable(tables, [partColumn, sizeColumn], "size table");
   const notes: string[] = [];
 
-  const order: Array<{ id: string; status: PlanStatus }> = [];
+  const order: Array<{ id: string; status: PlanStatus; stage?: number }> = [];
   const idAt = column(statusTable, idColumn);
+  const stageAt = settings.stage ? column(statusTable, settings.stage) : -1;
+  if (settings.stage && stageAt < 0) throw new SystemModelError(`the status table has no "${settings.stage}" column for the stages`);
   for (const row of statusTable.rows) {
     const phase = plain(row[idAt] ?? "");
-    if (phase === "") continue;
+    if (phase === "" || settings.skip?.includes(phase)) continue;
     const first = row[0] ?? "";
     const mark = Object.keys(marks).find((m) => first.includes(m));
     if (!mark) throw new SystemModelError(`the status table's row "${phase}" has no mark of its status in its first cell. Marks: ${Object.keys(marks).join(" ")}`);
-    order.push({ id: phase, status: marks[mark] as PlanStatus });
+    const stage = stageAt >= 0 ? stageOf(plain(row[stageAt] ?? "")) : undefined;
+    order.push({ id: phase, status: marks[mark] as PlanStatus, ...(stage === undefined ? {} : { stage: Number(stage) }) });
   }
 
   const sizes = new Map<string, number>();
-  const partAt = column(sizeTable, partColumn);
-  const sizeAt = column(sizeTable, sizeColumn);
+  if (equal) for (const p of order) sizes.set(p.id, 1);
+  const partAt = sizeTable ? column(sizeTable, partColumn) : -1;
+  const sizeAt = sizeTable ? column(sizeTable, sizeColumn) : -1;
   const known = new Set(order.map((p) => p.id));
-  for (const row of sizeTable.rows) {
+  for (const row of sizeTable?.rows ?? []) {
     const part = plain(row[partAt] ?? "");
     const phase = part.split(/\s+/)[0] ?? "";
     if (!known.has(phase)) {
@@ -157,6 +185,7 @@ export function planFromMarkdown(markdown: string, id: string, settings: PlanSet
     group: /^\d+/.exec(p.id)?.[0] ?? p.id,
     status: p.status,
     share: Math.round(((sizes.get(p.id) as number) / sum) * 1e4) / 1e4,
+    ...(p.stage === undefined ? {} : { stage: p.stage }),
   }));
   if (settings.names === "plan") return { plan: named({ id, writer: "plan", read: [], phases }, markdown, statusTable, settings.phase ?? "Phase", notes), notes };
   return { plan: { id, writer: "plan", read: [], phases }, notes };

@@ -30,11 +30,14 @@ import { type Project, loadProject } from "./systemProject";
 //     title: "The shop: progress"            # the page's title
 //     page: https://example.com/progress     # where it is published: the posts' links start here
 //     plans: [installation, payments]        # the order of the plans' buttons; by id when left out
+//     stages: { 1: The kit, 2: Payments }    # the delivery's stages by number: the overview's columns
 
 export interface SiteSettings {
   title: string;
   page?: string;
   plans?: string[];
+  /** The delivery's stages by number, with their names: the overview's columns. */
+  stages?: Record<string, string>;
   /**
    * Who the page is for. `team` (the default): a part's words, and no technical details: the scenes carry
    * no facts and no commits. `owner`: the facts too, each with where it was read.
@@ -96,12 +99,21 @@ export function siteSettings(project: Project): SiteSettings {
   if (typeof site !== "object" || Array.isArray(site)) throw new SystemModelError(`${file}: site: expected a mapping`);
   const s = site as Record<string, unknown>;
   for (const key of Object.keys(s)) {
-    if (!["title", "page", "plans"].includes(key)) throw new SystemModelError(`${file}: site: unknown key "${key}". Known keys: title, page, plans`);
+    if (!["title", "page", "plans", "stages"].includes(key)) throw new SystemModelError(`${file}: site: unknown key "${key}". Known keys: title, page, plans, stages`);
   }
   if (typeof s.title !== "string" || s.title.trim() === "") throw new SystemModelError(`${file}: site.title: expected the page's title`);
   if (s.page !== undefined && typeof s.page !== "string") throw new SystemModelError(`${file}: site.page: expected the address it is published at`);
   if (s.plans !== undefined && !(Array.isArray(s.plans) && s.plans.every((p) => typeof p === "string"))) throw new SystemModelError(`${file}: site.plans: expected a list of plan ids`);
-  return { title: s.title, ...(s.page ? { page: s.page } : {}), ...(s.plans ? { plans: s.plans as string[] } : {}) };
+  let stages: Record<string, string> | undefined;
+  if (s.stages !== undefined) {
+    if (typeof s.stages !== "object" || s.stages === null || Array.isArray(s.stages)) throw new SystemModelError(`${file}: site.stages: expected a stage's name by its number`);
+    stages = {};
+    for (const [n, name] of Object.entries(s.stages)) {
+      if (!/^\d+$/.test(n) || typeof name !== "string") throw new SystemModelError(`${file}: site.stages.${n}: expected a stage's number and its name`);
+      stages[n] = name;
+    }
+  }
+  return { title: s.title, ...(s.page ? { page: s.page } : {}), ...(s.plans ? { plans: s.plans as string[] } : {}), ...(stages ? { stages } : {}) };
 }
 
 /** The pictures side's functions, where its modules have them: they are not this module's to write. */
@@ -153,7 +165,7 @@ export async function bundleOf(project: Project, settings: SiteSettings, makers:
   }
 
   if (makers.scene && settings.audience !== "owner") notes.push("built for the team: the scenes carry no technical details and no commits (--audience owner adds them)");
-  const { data, errors, notes: shown } = siteData({ title: settings.title, plans, views, scenes });
+  const { data, errors, notes: shown } = siteData({ title: settings.title, plans, views, scenes, ...(settings.stages ? { stages: settings.stages } : {}) });
   if (errors.length > 0) throw new SystemModelError(`the site cannot be built:\n  ${errors.join("\n  ")}`);
   notes.push(...shown);
   files.set("index.html", readFileSync(TEMPLATE, "utf8"));

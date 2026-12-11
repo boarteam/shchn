@@ -100,6 +100,14 @@ words:
 A line is chosen as a box is: it turns blue and thicker as the pointer passes over it and while it
 is chosen. A line above the picture says so: any box or arrow can be clicked.
 
+**The overview**, behind the button at the head of the plans' row (`#overview`), is the whole
+build at a glance, a simplified Gantt: a count of every plan's phases by where their work stands,
+one bar for all of them, and a grid whose columns are the delivery's stages in order (a phase's
+`stage` in its plan file, and the stages' names under `site.stages`; a column "No stage" for the
+phases on none), whose rows are the plans, and in whose cells each phase is a block coloured by its
+status, a link where it has a report. It has no dates and no days: a block is a phase, not a length
+of time.
+
 A reported phase shows its report's status, which may say more than the plan does yet ("in review"
 while the plan still says "in progress").
 

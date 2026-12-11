@@ -47,6 +47,8 @@ export interface PlanPhase {
   status: PlanStatus;
   share: number;
   name?: string;
+  /** The stage of the delivery the phase belongs to, where the plan says: a page lays the plans out by it. */
+  stage?: number;
 }
 
 export interface PlanData {
@@ -97,13 +99,21 @@ export function parsePlan(source: string, file: string): PlanData {
   const ids = new Set<string>();
   const phases = d.phases.map((p, i): PlanPhase => {
     const at = `${file}: phases[${i}]`;
-    const pd = dict(p, at, ["id", "group", "status", "share", "name"]);
+    const pd = dict(p, at, ["id", "group", "status", "share", "name", "stage"]);
+    if (pd.stage !== undefined && !(Number.isInteger(pd.stage) && (pd.stage as number) >= 0)) throw new SystemModelError(`${at}.stage: expected the number of a stage`);
     const id = String(pd.id ?? "");
     if (id === "") throw new SystemModelError(`${at}.id: expected the phase's id`);
     if (ids.has(id)) throw new SystemModelError(`${at}.id: "${id}" is listed twice`);
     ids.add(id);
     if (typeof pd.share !== "number" || !(pd.share > 0)) throw new SystemModelError(`${at}.share: expected the phase's share of the plan, a number above 0`);
-    return { id, group: String(pd.group ?? id), status: planStatus(pd.status, `${at}.status`), share: pd.share, ...(pd.name === undefined ? {} : { name: textOf(pd.name, `${at}.name`) }) };
+    return {
+      id,
+      group: String(pd.group ?? id),
+      status: planStatus(pd.status, `${at}.status`),
+      share: pd.share,
+      ...(pd.name === undefined ? {} : { name: textOf(pd.name, `${at}.name`) }),
+      ...(pd.stage === undefined ? {} : { stage: pd.stage as number }),
+    };
   });
   return {
     id: d.plan,
