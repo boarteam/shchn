@@ -34,7 +34,8 @@ import { parse } from "yaml";
 //
 // Kinds, and the property that picks each one's variant:
 //   host      type: development | production | rehearsal | temporary; os: macos | linux | ubuntu | debian
-//   zone      type: network | internet | owner | site | engine; an engine's platform: linux/amd64
+//   zone      type: network | internet | owner | site | engine; an engine's platform: linux/amd64, and its tech
+//             (docker, kubernetes), whose logo is its icon: Docker's when it names none
 //   service   runs: always | one-shot; off: true while it is switched off
 //   store     type: database | volume | archive | folder | remote-copy
 //   external  type: live | development | emulated

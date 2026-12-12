@@ -196,7 +196,7 @@ A view with no placement yet is drafted by **ELK** (layered, containers nested, 
 | In the model | Component | Variant | On it |
 |---|---|---|---|
 | host | Host | Kind from `type` | Name; Detail = its state; its operating system's logo from `os` (macos, linux, ubuntu, debian) |
-| zone | Zone | Kind from `type` (an `engine` is Kind=Engine, its icon the variant's own) | Name, then its `platform` where it has one: "Docker Engine · linux/amd64" |
+| zone | Zone | Kind from `type`; an `engine` is Kind=Engine, its icon the logo of its `tech` (the Zone's `Logo`), Docker's when it names none; any other zone's icon is its variant's own | Name, then its `platform` where it has one: "Docker Engine · linux/amd64" |
 | service | Service | State: Running, One-shot, Off | Name; its state, then its note, as Tags: the state's in its step's variant (Not yet, Proved, Real), the note's plain |
 | store | Store | Kind from `type` | Name; state and note as Tags |
 | external | External system | Kind from `type` | Name; state and note as Tags |

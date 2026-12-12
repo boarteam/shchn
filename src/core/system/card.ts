@@ -47,7 +47,7 @@ function weakest(model: SystemModel, ids: string[]): { label: string; step: Step
 function logoOf(e: Element | undefined): string | undefined {
   if (!e) return undefined;
   if (e.kind === "host") return OS_LOGOS[textFact(e, "os") ?? ""];
-  if (e.kind === "zone" && textFact(e, "type") === "engine") return "Logo/Docker";
+  if (e.kind === "zone" && textFact(e, "type") === "engine") return LOGOS[textFact(e, "tech") ?? ""] ?? "Logo/Docker";
   return LOGOS[textFact(e, "tech") ?? ""];
 }
 

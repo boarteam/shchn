@@ -7,10 +7,10 @@ import { backlogByKind, checkView } from "../src/core/system/check";
 import { GAP, type Measures, type Placement, layoutScene } from "../src/core/system/layout";
 import { type SystemModel, SystemModelError, loadModel, mergeFragments, parseFragment, stepOf } from "../src/core/system/model";
 import { checkPlacement } from "../src/core/system/placement";
-import { type SystemScene, systemScene } from "../src/core/system/scene";
+import { type SceneBox, type SystemScene, systemScene } from "../src/core/system/scene";
 import { type PlanData, barWidths, parsePlan, planStrip, stripMinWidth } from "../src/core/system/plan";
 import { cardOf, cardSvg } from "../src/core/system/card";
-import { FONTS, sceneSvg } from "../src/core/system/svg";
+import { FONTS, iconsOf, sceneSvg } from "../src/core/system/svg";
 import type { TextMeasure } from "../src/core/system/svgTheme";
 import { type View, parseView, selectView } from "../src/core/system/view";
 import type { SceneJson } from "../src/core/system/web";
@@ -659,12 +659,39 @@ relations:
     return m;
   };
 
-  it("is a Zone of kind Engine, named with its platform, its icon the variant's own", () => {
+  it("is a Zone of kind Engine, named with its platform, its icon the logo of its technology", () => {
     const engine = systemScene(model, view).boxes.find((b) => b.id === "engine");
-    expect(engine).toMatchObject({ component: "Zone", variant: { Kind: "Engine" }, text: { Name: "Docker Engine · linux/amd64" } });
-    expect(engine?.logo).toBeUndefined();
+    expect(engine).toMatchObject({ component: "Zone", variant: { Kind: "Engine" }, text: { Name: "Docker Engine · linux/amd64" }, logo: "Logo/Docker" });
+    expect(iconsOf(engine as SceneBox).icon).toBe("Logo/Docker");
     const facts = checkView(model, view).backlog.map((f) => `${f.kind}:${f.of}`);
-    expect(facts).not.toContain("technology:engine");
+    expect(facts).toContain("technology:engine");
+    expect(facts).not.toContain("technology:net");
+  });
+
+  it("draws a cluster inside it with the cluster's own logo, and an engine that names none as Docker", () => {
+    const cats = loadModel([
+      {
+        file: "model/hand.yaml",
+        text: `writer: hand
+elements:
+  - { id: laptop, kind: host, type: rehearsal, os: macos, title: A laptop }
+  - { id: docker, kind: zone, type: engine, in: laptop, title: Docker Engine }
+  - { id: cluster, kind: zone, type: engine, in: docker, title: Kubernetes, tech: kubernetes }
+  - { id: cats, kind: service, in: cluster, title: Cats }
+`,
+      },
+    ]);
+    const catsView = parseView(
+      "goal: G\nframe: { eyebrow: E, title: T }\nshow: [laptop]\ncard:\n  eyebrow: E\n  rows: [{ title: Cats, of: [cats] }]\n  where: [{ of: laptop, text: 'On a laptop, in' }, { of: cluster, text: Kubernetes }, { of: docker, text: Docker }]\n",
+      "views/v.yaml",
+    );
+    const boxes = systemScene(cats, catsView).boxes;
+    const zone = (id: string): SceneBox => boxes.find((b) => b.id === id) as SceneBox;
+    expect(zone("cluster")).toMatchObject({ component: "Zone", variant: { Kind: "Engine" }, logo: "Logo/Kubernetes" });
+    expect(iconsOf(zone("cluster")).icon).toBe("Logo/Kubernetes");
+    expect(zone("docker").logo).toBeUndefined();
+    expect(iconsOf(zone("docker")).icon).toBe("Logo/Docker");
+    expect(cardOf(cats, catsView, undefined).where.map((w) => w.logo)).toEqual(["Logo/macOS", "Logo/Kubernetes", "Logo/Docker"]);
   });
 
   it("takes its own sides out of the gap beside it, so the machine is no wider for it", async () => {

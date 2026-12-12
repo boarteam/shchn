@@ -111,6 +111,7 @@ export const LOGOS: Record<string, string> = {
   bash: "Logo/Bash",
   "github-actions": "Logo/GitHub Actions",
   docker: "Logo/Docker",
+  kubernetes: "Logo/Kubernetes",
 };
 
 /** The operating systems the library has a logo for, by a host's `os`. */
@@ -245,8 +246,9 @@ export function systemScene(model: SystemModel, view: View, plans: ReadonlyMap<s
       state && e.kind !== "host" && e.kind !== "zone"
         ? [{ label: capitalise(state.is), step }, ...(state.note ? [{ label: capitalise(state.note), step: "Proved" as const }] : [])]
         : [];
-    // A host's logo is its operating system's; a zone's is its variant's own icon; every other box's, the technology behind it.
-    const tech = e.kind === "host" ? textFact(e, "os") : e.kind === "zone" ? undefined : textFact(e, "tech");
+    // A host's logo is its operating system's; an engine's, the technology it is (the renderers draw Docker's for one that
+    // names none); any other zone's icon is its variant's own; every other box's logo, the technology behind it.
+    const tech = e.kind === "host" ? textFact(e, "os") : e.kind === "zone" ? (textFact(e, "type") === "engine" ? textFact(e, "tech") : undefined) : textFact(e, "tech");
     const logo = view.logos && tech ? (e.kind === "host" ? OS_LOGOS : LOGOS)[tech] : undefined;
     if (view.logos && tech && !logo) notes.push(`${e.id}: no logo for "${tech}" in the library; drawn without one`);
     const withLogo = (flags: Record<string, boolean>): Record<string, boolean> => ({ ...flags, "Show logo": logo !== undefined });

@@ -130,6 +130,7 @@ const STORE_ICON: Record<string, string> = { Database: "Icon/Database", Volume: 
 const EXTERNAL_ICON: Record<string, string> = { Live: "Icon/External", Emulated: "Icon/Emulated", Development: "Icon/External" };
 const EXTERNAL_KIND: Record<string, string> = { Live: "External", Emulated: "Emulated", Development: "Development" };
 const STATE_ICON: Record<string, string> = { "One-shot": "Icon/Once", Off: "Icon/Off" };
+// An engine's icon is its logo (its `tech`: Docker, Kubernetes), Docker's when it names none, as the library's Zone does
 const ZONE_ICON: Record<string, string> = { Network: "Icon/Network", Internet: "Icon/Internet", Owner: "Icon/Owner", Site: "Icon/Site", Engine: "Logo/Docker" };
 const HOST_BADGE_ICON: Record<string, string> = { Rehearsal: "Icon/Rehearsal", Temporary: "Icon/Temporary", Production: "Icon/Production", Development: "Icon/Development" };
 
@@ -140,7 +141,7 @@ export function iconsOf(b: SceneBox): { icon: string; label?: string; labelIcon?
     case "Host":
       return { icon: "Icon/Host", label: kind || "Development", labelIcon: HOST_BADGE_ICON[kind] ?? "Icon/Development" };
     case "Zone":
-      return { icon: ZONE_ICON[kind] ?? "Icon/Network", label: kind || "Network" };
+      return { icon: b.logo ?? ZONE_ICON[kind] ?? "Icon/Network", label: kind || "Network" };
     case "Service": {
       const state = b.variant.State ?? "";
       const stateIcon = STATE_ICON[state];
@@ -211,7 +212,7 @@ function host(c: Canvas, b: SceneBox, r: Rect): void {
 function zone(c: Canvas, b: SceneBox, r: Rect): void {
   const kind = b.variant.Kind ?? "Network";
   c.rect(r, { stroke: color("infra/zone/border"), strokeWidth: 1.5, radius: 12, ...(kind === "Engine" ? {} : { dash: [6, 4] }) });
-  c.asset(ZONE_ICON[kind] ?? "Icon/Network", r.x + 18, r.y + 10, 16);
+  c.asset(b.logo ?? ZONE_ICON[kind] ?? "Icon/Network", r.x + 18, r.y + 10, 16);
   c.text(kind, r.x + 40, r.y + 12, TEXT.label, color("infra/zone/fg"));
   c.text(b.text.Name ?? b.id, r.x + 40 + c.width(kind, TEXT.label) + 6, r.y + 11, TEXT.zoneName, color("text/secondary"));
 }

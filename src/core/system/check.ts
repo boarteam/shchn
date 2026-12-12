@@ -57,8 +57,8 @@ export function checkView(model: SystemModel, view: View): CheckResult {
       const f = e.facts[key];
       if (!f) continue;
       if ((key === "tech" || key === "os") && !view.logos) continue;
-      // A zone's icon is its variant's, and only a zone shows its platform
-      if (key === "tech" && e.kind === "zone") continue;
+      // A zone's icon is its variant's, but an engine's is its technology's; and only a zone shows its platform
+      if (key === "tech" && e.kind === "zone" && e.facts.type?.value !== "engine") continue;
       if (key === "platform" && e.kind !== "zone") continue;
       if (key === "title" && view.titles[e.id]) continue;
       count(f.writer, { kind, of: e.id, ...(f.source ? { source: f.source } : {}) });

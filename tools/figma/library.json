@@ -1,7 +1,7 @@
 {
   "about": "The design system's published components the system pictures are built from, by name, with the key a file that uses the library imports them by. Written by `npm run system -- library`, from the design file.",
   "file": "uXleHZDGwIuBGfobMzhrZl",
-  "read": "2026-12-11",
+  "read": "2026-12-12",
   "components": {
     "Report frame": {
       "key": "943e2f16552d688f75864f6305667426ae8387b3",
@@ -101,6 +101,10 @@
     },
     "Logo/Docker": {
       "key": "8c199ddd618ead6d1aebf867a18ee7d07cc05c1f",
+      "set": false
+    },
+    "Logo/Kubernetes": {
+      "key": "47366b85958abbdc84fb98d74daeeee463aad046",
       "set": false
     }
   }
