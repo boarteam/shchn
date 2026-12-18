@@ -37,7 +37,7 @@ import { parse } from "yaml";
 //   zone      type: network | internet | owner | site | engine; an engine's platform: linux/amd64, and its tech
 //             (docker, kubernetes), whose logo is its icon: Docker's when it names none
 //   service   runs: always | one-shot; off: true while it is switched off
-//   store     type: database | volume | archive | folder | remote-copy
+//   store     type: database | volume | archive | folder | remote-copy | account
 //   external  type: live | development | emulated
 
 export const ELEMENT_KINDS = ["host", "zone", "service", "store", "external"] as const;
@@ -46,7 +46,7 @@ export type ElementKind = (typeof ELEMENT_KINDS)[number];
 export const TYPES: Record<Exclude<ElementKind, "service">, readonly string[]> = {
   host: ["development", "production", "rehearsal", "temporary"],
   zone: ["network", "internet", "owner", "site", "engine"],
-  store: ["database", "volume", "archive", "folder", "remote-copy"],
+  store: ["database", "volume", "archive", "folder", "remote-copy", "account"],
   external: ["live", "development", "emulated"],
 };
 export const RUNS = ["always", "one-shot"] as const;

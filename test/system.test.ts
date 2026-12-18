@@ -224,6 +224,13 @@ describe("the mapping to components", () => {
     expect(scene.boxes.findIndex((b) => b.id === "private")).toBeLessThan(scene.boxes.findIndex((b) => b.id === "api"));
   });
 
+  it("draws an account kept on another system as a Store of kind Account", () => {
+    const model = loadModel([{ file: "model/h.yaml", text: "writer: hand\nelements:\n  - { id: wallet, kind: store, type: account, title: Wallet }" }]);
+    const view = parseView("goal: g\nframe: { eyebrow: E, title: T }\nshow: [wallet]", "views/v.yaml");
+    expect(checkView(model, view).errors).toEqual([]);
+    expect(systemScene(model, view).boxes.find((b) => b.id === "wallet")).toMatchObject({ component: "Store", variant: { Kind: "Account" } });
+  });
+
   it("draws a stand-in line without an arrowhead and with its label, and a planned call dashed", () => {
     const { model, view } = shop();
     const scene = systemScene(model, view);

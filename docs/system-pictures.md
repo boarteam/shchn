@@ -61,7 +61,7 @@ overrides:
 | `host` | `type`: development, production, rehearsal, temporary | planned · ordered · handed over · ready · running the suite |
 | `zone` | `type`: network, internet, owner, site | planned · built |
 | `service` | `runs`: always, one-shot; `off: true` while switched off | planned · built · rehearsed · deployed · live |
-| `store` | `type`: database, volume, archive, folder, remote-copy | planned · written · restorable · restorable to a second |
+| `store` | `type`: database, volume, archive, folder, remote-copy, account | planned · written · restorable · restorable to a second |
 | `external` | `type`: live, development, emulated | stand-in · no access yet · can connect · can read · can write |
 | a relation, as `from -> to` | | planned · works on the rehearsal · works on a real host |
 

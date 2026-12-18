@@ -20,7 +20,7 @@ import { type LegendMark, type View, selectView, titleOf } from "./view";
 //                                                                                         in its step's variant (Not yet,
 //                                                                                         Proved, Real), the note's plain
 //   store                         Store            Kind = Database | Volume | Archive |   Name; state and note as Tags
-//                                                  Folder | Remote copy
+//                                                  Folder | Remote copy | Account
 //   external                      External system  Kind = Live | Development | Emulated   Name; state and note as Tags
 //   calls, starts, reads, writes  Edge             Kind = Call                            dashed while the connection is planned
 //   stands-in-for                 Edge             Kind = Stands in for                   no arrowhead; a Tag at its middle
@@ -98,7 +98,7 @@ export interface SystemScene {
 
 const HOST_KIND: Record<string, string> = { development: "Development", production: "Production", rehearsal: "Rehearsal", temporary: "Temporary" };
 const ZONE_KIND: Record<string, string> = { network: "Network", internet: "Internet", owner: "Owner", site: "Site", engine: "Engine" };
-const STORE_KIND: Record<string, string> = { database: "Database", volume: "Volume", archive: "Archive", folder: "Folder", "remote-copy": "Remote copy" };
+const STORE_KIND: Record<string, string> = { database: "Database", volume: "Volume", archive: "Archive", folder: "Folder", "remote-copy": "Remote copy", account: "Account" };
 const EXTERNAL_KIND: Record<string, string> = { live: "Live", development: "Development", emulated: "Emulated" };
 
 /** The technologies the library has a logo for, by the id a model uses. */
