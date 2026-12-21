@@ -1,0 +1,84 @@
+{
+  "zone": { "name": "shop.example", "status": "active" },
+  "entrypoints": {
+    "http_request_firewall_custom": {
+      "status": 200,
+      "body": {
+        "success": true,
+        "result": {
+          "id": "0c1e5a7f00000000000000000000c001",
+          "version": "7",
+          "last_updated": "2026-11-02T10:15:00.000Z",
+          "rules": [
+            { "id": "a1b2c3d4e5f60718293a4b5c6d7e8f90", "description": "block known scrapers", "action": "block", "expression": "(ip.src in {203.0.113.0/24})", "enabled": true },
+            { "id": "b2c3d4e5f60718293a4b5c6d7e8f90a1", "description": "challenge sign-ups from hosting networks", "action": "managed_challenge", "expression": "(http.request.uri.path eq \"/signup\" and ip.src.asnum in {64500})", "enabled": true },
+            { "id": "c3d4e5f60718293a4b5c6d7e8f90a1b2", "description": "", "action": "block", "expression": "(http.request.uri.path contains \"/old-test\")", "enabled": false }
+          ]
+        }
+      }
+    },
+    "http_ratelimit": {
+      "status": 200,
+      "body": {
+        "success": true,
+        "result": {
+          "id": "0c1e5a7f00000000000000000000c002",
+          "version": "2",
+          "last_updated": "2026-11-17T08:00:00.000Z",
+          "rules": [
+            {
+              "id": "d4e5f60718293a4b5c6d7e8f90a1b2c3",
+              "description": "limit the search form",
+              "action": "block",
+              "expression": "(http.request.uri.path eq \"/search\")",
+              "ratelimit": { "characteristics": ["ip.src", "cf.colo.id"], "period": 10, "requests_per_period": 47, "mitigation_timeout": 10 },
+              "enabled": true
+            }
+          ]
+        }
+      }
+    },
+    "http_request_firewall_managed": {
+      "status": 404,
+      "body": { "success": false, "errors": [{ "code": 10003, "message": "could not find entrypoint ruleset in the http_request_firewall_managed phase" }] }
+    },
+    "http_request_late_transform": {
+      "status": 200,
+      "body": {
+        "success": true,
+        "result": {
+          "id": "0c1e5a7f00000000000000000000c004",
+          "version": "3",
+          "last_updated": "2026-12-02T07:30:00.000Z",
+          "rules": [
+            {
+              "id": "e5f60718293a4b5c6d7e8f90a1b2c3d4",
+              "description": "Origin token",
+              "action": "rewrite",
+              "expression": "(http.host eq \"shop.example\")",
+              "action_parameters": { "headers": { "X-Shop-Origin-Token": { "operation": "set", "value": "s3cr3t-origin-value" } } },
+              "enabled": true
+            }
+          ]
+        }
+      }
+    }
+  },
+  "rulesets": {
+    "status": 200,
+    "body": { "success": true, "result": [{ "id": "77825d0000000000000000000000f4ee", "name": "Cloudflare Managed Free Ruleset", "kind": "managed" }] }
+  },
+  "access": [
+    {
+      "status": 200,
+      "body": {
+        "success": true,
+        "result": [
+          { "id": "f60718293a4b5c6d7e8f90a1b2c3d4e5", "mode": "block", "configuration": { "target": "ip", "value": "198.51.100.7" }, "notes": "scanner from 198.51.100.7", "scope": { "type": "zone" } },
+          { "id": "0718293a4b5c6d7e8f90a1b2c3d4e5f6", "mode": "managed_challenge", "configuration": { "target": "asn", "value": "AS64501" }, "notes": "", "scope": { "type": "zone" } }
+        ],
+        "result_info": { "page": 1, "per_page": 100, "total_pages": 1 }
+      }
+    }
+  ]
+}

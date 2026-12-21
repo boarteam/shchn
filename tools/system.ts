@@ -3,6 +3,7 @@
 //   npm run system -- check <project> [<view>]...   what each picture rests on: errors, warnings, the backlog
 //   npm run system -- extract <project> [<name>]... run the extractors .shchn/config.yaml lists; pin the reports that are done
 //   npm run system -- capture <project> [<name>]... run the commands it lists under capture:, keeping each answer as evidence
+//   npm run system -- fetch <project> [<name>]...   ask a service's API (cloudflare) for what its extractor reads, kept as a file
 //   npm run system -- pin <project> <view>...       draw a report from its sources as they are now, from now on
 //   npm run system -- place <project> <view>        the brief for placing its boxes; --write <file> writes the answer
 //   npm run system -- scene <project> <view>        the scene as JSON: which component draws what
@@ -30,7 +31,7 @@ import { fail } from "./lib/cli";
 import { dataFor } from "./lib/systemPin";
 import { loadProject, viewOf } from "./lib/systemProject";
 
-const USAGE = "Usage: npm run system -- <check|extract|capture|pin|place|scene|draw|svg|web|teaser|serve|plugin|library|assets|site> [<project>] [...]";
+const USAGE = "Usage: npm run system -- <check|extract|capture|fetch|pin|place|scene|draw|svg|web|teaser|serve|plugin|library|assets|site> [<project>] [...]";
 
 const [command, ...rest] = process.argv.slice(2);
 
@@ -42,6 +43,8 @@ async function main(): Promise<void> {
       return (await import("./lib/systemExtract")).extractCommand(rest);
     case "capture":
       return (await import("./lib/systemExtract")).captureCommand(rest);
+    case "fetch":
+      return (await import("./lib/systemExtract")).fetchCommand(rest);
     case "pin":
       return (await import("./lib/systemPin")).pinCommand(rest);
     case "place":

@@ -6,6 +6,7 @@ import { Document, parse } from "yaml";
 import { SystemModelError, parseFragment } from "../../src/core/system/model";
 import { type PlanData, parsePlan } from "../../src/core/system/plan";
 import { fail } from "./cli";
+import { type ApiAnswer, CHECK_KEYS, type CheckKey, type CloudflareSettings, PHASES, cloudflareFragment, parseReading, readingFromApi, readingYaml } from "./extract/cloudflare";
 import { composeFragment, parseEnvFile } from "./extract/compose";
 import { type ExtractedElement, type Extraction, fragmentYaml } from "./extract/fragment";
 import { type PlanSettings, planFromMarkdown, planYaml } from "./extract/plan";
@@ -30,6 +31,14 @@ import { SELF, type Source, lastChange, sourceAt } from "./systemSources";
 //       file: deploy/proxy/default.conf.template
 //       service: proxy                  # the service the configuration is the proxy of
 //       env: { WEB_HOST: web }          # optional: the template's placeholders
+//     cloudflare:
+//       file: .shchn/sources/cloudflare.yaml   # the reading `fetch` writes and the extractor reads
+//       domain: shop.example            # fetch only: the zone, as Cloudflare names it
+//       token: CLOUDFLARE_API_TOKEN     # fetch only: the variable holding a read-only token, in the environment or the project's .env
+//       id: cloudflare                  # optional: the zone's element id
+//       ids: { custom: edge-rules }     # optional: an id per check (custom, ratelimit, managed, access, transform)
+//       checks: [custom, ratelimit, managed, access]   # optional: the default; transform is written only when named
+//       rules: false                    # optional: each rule as an element of its own
 //     plan:
 //       installation:                   # the plan's id, which a report's view names
 //         file: docs/installation-plan.md
@@ -51,6 +60,11 @@ import { SELF, type Source, lastChange, sourceAt } from "./systemSources";
 // An extractor reads; the only program it runs is `docker compose config`, which
 // prints the file Docker would run and starts nothing. A capture runs what config.yaml
 // says, and only when asked to.
+//
+// `npm run system -- fetch <project> [<name>]...` asks a service's API for what an
+// extractor reads and keeps the answer as a file under the project, committed like any
+// source, so that extract stays a reading of files and a pin can read it at a commit.
+// Only cloudflare fetches: a read-only token, and only GET requests.
 
 type Settings = Record<string, unknown>;
 
@@ -63,6 +77,7 @@ export interface ModelExtractor {
 export const EXTRACTORS: Record<string, ModelExtractor> = {
   compose: { inputs: composeInputs, run: extractCompose },
   proxy: { inputs: (s, at) => [path(s.file, `${at}.file`)], run: extractProxy },
+  cloudflare: { inputs: (s, at) => [path(s.file, `${at}.file`)], run: extractCloudflare },
 };
 /** Not a fragment's writer: the plan extractor writes plans, and the evidence one reads the captures. */
 export const PLAN = "plan";
@@ -358,4 +373,111 @@ function extractProxy(root: string, settings: Settings, at: string): Extraction 
     env[name] = String(value);
   }
   return proxyFragment(readText(root, file, `${at}.file`), { file, service: settings.service, env });
+}
+
+// ---------- cloudflare: a reading of its API, fetched, then read ----------
+
+function cloudflareSettings(settings: Settings, at: string): CloudflareSettings {
+  only(settings, at, ["file", "domain", "token", "id", "ids", "checks", "rules"]);
+  const file = path(settings.file, `${at}.file`);
+  if (settings.id !== undefined && typeof settings.id !== "string") throw new SystemModelError(`${at}.id: expected the zone's element id`);
+  if (settings.rules !== undefined && typeof settings.rules !== "boolean") throw new SystemModelError(`${at}.rules: expected true or false`);
+  if (settings.ids !== undefined && (typeof settings.ids !== "object" || settings.ids === null || Array.isArray(settings.ids))) throw new SystemModelError(`${at}.ids: expected a mapping from a check to its element id`);
+  let checks: CheckKey[] | undefined;
+  if (settings.checks !== undefined) {
+    if (!Array.isArray(settings.checks)) throw new SystemModelError(`${at}.checks: expected a list of checks (${CHECK_KEYS.join(", ")})`);
+    checks = settings.checks.map((c, i) => {
+      if (!CHECK_KEYS.includes(c as CheckKey)) throw new SystemModelError(`${at}.checks[${i}]: "${String(c)}" is not a check. Checks: ${CHECK_KEYS.join(", ")}`);
+      return c as CheckKey;
+    });
+  }
+  return {
+    file,
+    ...(settings.id === undefined ? {} : { id: settings.id as string }),
+    ...(settings.ids === undefined ? {} : { ids: settings.ids as CloudflareSettings["ids"] }),
+    ...(checks ? { checks } : {}),
+    ...(settings.rules === undefined ? {} : { rules: settings.rules as boolean }),
+  };
+}
+
+function extractCloudflare(root: string, settings: Settings, at: string): Extraction {
+  const s = cloudflareSettings(settings, at);
+  return cloudflareFragment(parseReading(readText(root, s.file, `${at}.file`), s.file), s);
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** Asks Cloudflare's API for the zone's rulesets and IP access rules, and writes the reading. GET only; the token is never printed. */
+async function fetchCloudflare(root: string, settings: Settings, at: string): Promise<string[]> {
+  const s = cloudflareSettings(settings, at);
+  const domain = settings.domain;
+  if (typeof domain !== "string" || domain.trim() === "") throw new SystemModelError(`${at}.domain: expected the zone's domain, as Cloudflare names it`);
+  const tokenName = typeof settings.token === "string" ? settings.token : "CLOUDFLARE_API_TOKEN";
+  const envFile = join(root, ".env");
+  const token = process.env[tokenName] || (existsSync(envFile) ? parseEnvFile(readFileSync(envFile, "utf8"))[tokenName] : undefined);
+  if (!token) throw new SystemModelError(`${at}.token: ${tokenName} is in neither the environment nor ${envFile}. Make a read-only API token for the zone and put it there; it is never printed`);
+
+  const api = async (route: string): Promise<ApiAnswer> => {
+    const response = await fetch(`https://api.cloudflare.com/client/v4${route}`, { method: "GET", headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } });
+    let body: unknown = null;
+    try {
+      body = await response.json();
+    } catch {
+      // not JSON: the status says enough
+    }
+    return { status: response.status, body };
+  };
+
+  const zones = await api(`/zones?name=${encodeURIComponent(domain)}`);
+  const zone = isRecord(zones.body) && Array.isArray(zones.body.result) ? zones.body.result.find(isRecord) : undefined;
+  if (zones.status !== 200 || !zone) throw new SystemModelError(`${at}: the token sees no zone named ${domain} (HTTP ${zones.status}). It needs Zone Read on that zone`);
+  const zoneId = String(zone.id);
+
+  const entrypoints: Record<string, ApiAnswer> = {};
+  for (const { phase } of PHASES) entrypoints[phase] = await api(`/zones/${zoneId}/rulesets/phases/${phase}/entrypoint`);
+  const rulesets = await api(`/zones/${zoneId}/rulesets`);
+  const access: ApiAnswer[] = [];
+  for (let page = 1; page <= 20; page++) {
+    const answer = await api(`/zones/${zoneId}/firewall/access_rules/rules?per_page=100&page=${page}`);
+    access.push(answer);
+    const info = isRecord(answer.body) && isRecord(answer.body.result_info) ? answer.body.result_info : undefined;
+    if (answer.status !== 200 || !info || page >= Number(info.total_pages ?? 1)) break;
+  }
+
+  const reading = readingFromApi({ zone: { name: String(zone.name), status: String(zone.status) }, entrypoints, rulesets, access }, new Date().toISOString().slice(0, 10));
+  const text = readingYaml(reading);
+  parseReading(text, s.file);
+  const full = join(root, s.file);
+  mkdirSync(dirname(full), { recursive: true });
+  writeFileSync(`${full}.tmp`, text);
+  renameSync(`${full}.tmp`, full);
+  const rules = reading.phases.map((p) => `${p.phase} ${p.rules.length}`).join(", ") || "no ruleset";
+  return [
+    `cloudflare: ${reading.zone} (${reading.status}): ${rules}; ${reading.access ? `${reading.access.length} IP access rules` : "IP access rules unread"}; written to ${s.file}`,
+    ...reading.absent.map((p) => `  note: no ${p} ruleset`),
+    ...reading.unread.map((u) => `  note: ${u.what} not read: ${u.why}`),
+  ];
+}
+
+const FETCHERS: Record<string, (root: string, settings: Settings, at: string) => Promise<string[]>> = { cloudflare: fetchCloudflare };
+
+export async function fetchCommand(args: string[]): Promise<void> {
+  const { positionals } = parseArgs({ args, allowPositionals: true, options: {} });
+  const [root, ...named] = positionals;
+  const usage = "Usage: npm run system -- fetch <project> [<name>]...";
+  if (!root) fail(usage);
+  const config = readConfig(root);
+  const fetchable = Object.keys(config.extract).filter((name) => name in FETCHERS);
+  if (fetchable.length === 0) fail(`${join(root, CONFIG)} lists no extractor that fetches (${Object.keys(FETCHERS).join(", ")}) under extract:. ${usage}`);
+  for (const name of named) if (!fetchable.includes(name)) fail(`${join(root, CONFIG)}: extract.${name} does not fetch. These do: ${fetchable.join(", ")}`);
+  for (const name of named.length > 0 ? named : fetchable) {
+    const at = `${CONFIG}: extract.${name}`;
+    try {
+      const fetcher = FETCHERS[name];
+      if (!fetcher) continue;
+      for (const line of await fetcher(root, settingsOf(config.extract[name], at), at)) process.stdout.write(`${line}\n`);
+    } catch (error) {
+      fail(error instanceof Error ? error.message : String(error));
+    }
+  }
 }

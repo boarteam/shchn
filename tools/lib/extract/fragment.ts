@@ -17,12 +17,21 @@ export interface ExtractedRelation {
   source: string;
 }
 
+/** A state an extractor read, with what proves it: never stronger than its proof. */
+export interface ExtractedState {
+  of: string;
+  is: string;
+  proof: string;
+}
+
 export interface ExtractedFragment {
   /** The extractor's name, which is also its file's: model/<writer>.yaml. */
   writer: string;
   read: string[];
   elements: ExtractedElement[];
   relations: ExtractedRelation[];
+  /** Only an extractor that reads a state from where it is kept writes these. */
+  states?: ExtractedState[];
 }
 
 export interface Extraction {
@@ -39,19 +48,19 @@ export const ID = /^[a-z0-9][a-z0-9._-]*$/;
  * blocks, one fact a line; relations are one line each, as in a hand fragment.
  */
 export function fragmentYaml(fragment: ExtractedFragment): string {
-  const { writer, read, elements, relations } = fragment;
-  const doc = new Document({ writer, read, ...(elements.length > 0 ? { elements } : {}), relations });
+  const { writer, read, elements, relations, states } = fragment;
+  const doc = new Document({ writer, read, ...(elements.length > 0 ? { elements } : {}), relations, ...(states && states.length > 0 ? { states } : {}) });
   doc.commentBefore = [
     ` Written by \`npm run system -- extract\` in shchn (its ${writer} extractor) from the files under`,
     " `read`. Do not edit it by hand: the next run writes it again. A fact to correct goes in the",
     " hand fragment, under overrides, with the reason.",
   ].join("\n");
-  for (const key of ["elements", "relations"]) {
+  for (const key of ["elements", "relations", "states"]) {
     const list = doc.get(key, true);
     if (!isSeq(list)) continue;
     for (const item of list.items) {
       if (!isMap(item)) continue;
-      if (key === "relations") item.flow = true;
+      if (key !== "elements") item.flow = true;
       // A list of values (an element's ports) on one line, each quoted: to a YAML 1.1
       // reader an unquoted 8443:8443 is a number in base 60
       for (const pair of item.items) {

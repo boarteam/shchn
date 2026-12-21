@@ -179,7 +179,27 @@ runs those `config.yaml` lists under `extract:`, each writing `model/<name>.yaml
 | `compose` | Asks Docker (`docker compose config`, every profile, nothing interpolated) for `file`; `env` files name the images | Each network as a zone; each service (a database's image makes it a store) with `in`, `runs`, `profile`, `image`, `tech` for a known image, health check, published ports; named volumes; `depends_on` as `starts-after`; volume mounts as `reads` or `writes` |
 | `proxy` | An nginx configuration or template (`file`), the proxy's service id (`service`), the template's placeholders (`env`) | A `calls` from the proxy to each upstream a `location` passes to, the locations in its source |
 | `plan` | Per plan id: a Markdown plan (`file`, in the repository `from` names, the project's own by default) with a **status table** (a column of phase ids, `#`, and a mark in each row's first cell: ✅ done, 🔍 in review, ⏳ in progress, ⬜ not started) and a **size table** (a column naming the phase, `Part`, and its size, `Size`: a number or "a to b", whose middle counts; ¼ ½ ¾ allowed; only a cell's first number or range). Columns and marks can be renamed (`id`, `part`, `size`, `marks`) | `plans/<id>.yaml`: the phases that have a size, in the status table's order, grouped by the number their id starts with, each with its status and **its share of the sum**, never the size; the repository and the commit that last changed the plan, and its path only when it is the project's own |
+| `cloudflare` | A reading of Cloudflare's API for one zone (`file`), which `fetch` writes: each Ruleset Engine phase's rules (id, name, action, enabled), its ruleset's version and day, and the zone's IP access rules (mode and the kind of thing named). Never an expression, a rate limit's numbers, an address, a header or a note | The zone, as a zone; each phase it uses as a check inside it (`role: check`, `does` from its enabled rules' actions, `rules` counted, `home` its page in the dashboard), with a `calls` from each phase to the next in the order Cloudflare runs them (custom rules, rate limiting, managed rules); the IP access rules as a check with no call, since Cloudflare evaluates them outside that order; a state per check, `live` while one of its rules is enabled in an active zone, its proof the ruleset's version. `checks` picks which (the request header transform only when named), `ids` names them as the model already does, and `rules: true` writes each rule as an element too, `part_of` its check, with the link to its own page |
 | NestJS | [`tools/nest-extract.cjs`](../tools/nest-extract.cjs) | An application's inside: [nestjs-visualizations.md](nestjs-visualizations.md) |
+
+### Fetched: what a service's API answers, kept as a file
+
+```bash
+npm run system -- fetch <project> [<name>]...
+```
+
+An extractor reads files, so that a pin can read it at a commit. What only a service's API can say is fetched first: the answer is cut down to what the extractor reads and written to the extractor's `file`, committed like any source, and `extract` reads that. A fact changed in the service's dashboard then shows as a change to a file, with a day. Only `cloudflare` fetches. It asks with GET only, with a read-only token taken from the variable `token` names (`CLOUDFLARE_API_TOKEN` by default), in the environment or the project's `.env`, and never printed:
+
+```yaml
+extract:
+  cloudflare:
+    file: .shchn/sources/cloudflare.yaml   # written by fetch, read by extract
+    domain: shop.example                   # the zone, as Cloudflare names it
+    token: CLOUDFLARE_API_TOKEN
+    ids: { custom: edge-rules }            # optional: the ids the model already gives
+```
+
+The token needs, on that zone only: Zone Read, Zone WAF Read (the rulesets), Firewall Services Read (the IP access rules), and Transform Rules Read for the request header transforms. A phase the token may not read is noted and left out, never taken for absent; a managed ruleset that runs with no rule in the zone is not seen.
 
 ## Drawing a view
 
