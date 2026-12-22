@@ -129,6 +129,18 @@ describe("the cloudflare extractor", () => {
     expect(rule("cloudflare-access-0718293a")).toMatchObject({ title: "Challenge a network (ASN)", does: ["challenges"], part_of: "cloudflare-access" });
   });
 
+  it("with rules, calls each enabled rule from the one before it, in its ruleset's order and on into the next phase", () => {
+    const { fragment: f } = cloudflareFragment(reading, { file: FILE, ids: { custom: "edge-rules" }, rules: true });
+    const calls = f.relations.map((r) => `${r.from} -> ${r.to}`);
+    expect(calls).toContain("edge-rules-a1b2c3d4 -> edge-rules-b2c3d4e5");
+    expect(calls).toContain("edge-rules-b2c3d4e5 -> cloudflare-ratelimit-d4e5f607");
+    // the disabled rule is on no path, and the IP access rules stay outside the order
+    expect(calls.filter((c) => c.includes("c3d4e5f6") || c.includes("access"))).toEqual([]);
+    // the phases' own call is still there, for a picture that shows the checks whole
+    expect(calls).toContain("edge-rules -> cloudflare-ratelimit");
+    expect(f.relations.find((r) => r.to === "edge-rules-b2c3d4e5")?.source).toBe(`${FILE}: http_request_firewall_custom: the ruleset's order`);
+  });
+
   it("chains the managed rules after the rate limit when the zone runs a managed ruleset", () => {
     const api = answers();
     api.entrypoints.http_request_firewall_managed = {

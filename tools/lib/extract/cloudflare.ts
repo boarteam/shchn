@@ -25,7 +25,9 @@ import { type ExtractedElement, type ExtractedRelation, type ExtractedState, typ
 // a check with no call. A request header transform is not a check (it adds headers
 // on the way to the origin) and is written only when `checks` names it. With
 // `rules: true` each rule is an element too, `part_of` its check, with the link to
-// its own page in the dashboard, so that a picture of one check can draw its rules.
+// its own page in the dashboard, so that a picture of one check can draw its rules;
+// and each enabled rule calls the next in its ruleset's order, the last of a phase
+// the first of the next phase's, as a request meets them. A disabled rule is in no call.
 
 export type CheckKey = "custom" | "ratelimit" | "managed" | "access" | "transform";
 
@@ -278,7 +280,7 @@ export function cloudflareFragment(reading: CloudflareReading, settings: Cloudfl
 
   elements.push({ id: zoneId, kind: "zone", type: "owner", tech: "cloudflare", title: "Cloudflare", home: base, source: src(reading.zone) });
 
-  const chain: Array<{ id: string; phase: string }> = [];
+  const chain: Array<{ id: string; phase: string; rules: string[] }> = [];
   for (const p of PHASES) {
     if (!wanted.has(p.key)) continue;
     const refused = reading.unread.find((u) => u.what === p.phase);
@@ -311,7 +313,8 @@ export function cloudflareFragment(reading: CloudflareReading, settings: Cloudfl
     });
     const proof = `Cloudflare's API: the ${p.phase} ruleset, version ${phase.version} of ${phase.updated}, ${enabled.length} of ${phase.rules.length} rules enabled; read ${reading.read}`;
     states.push({ of: id, is: stateOf(enabled.length > 0), proof });
-    if (p.check) chain.push({ id, phase: p.phase });
+    const link = { id, phase: p.phase, rules: [] as string[] };
+    if (p.check) chain.push(link);
 
     if (!settings.rules) continue;
     for (const r of phase.rules) {
@@ -331,11 +334,25 @@ export function cloudflareFragment(reading: CloudflareReading, settings: Cloudfl
         source: src(`${p.phase}.${r.id}`),
       });
       states.push({ of: rid, is: stateOf(r.enabled), proof: `Cloudflare's API: rule ${r.id} of the ${p.phase} ruleset, version ${phase.version}, ${r.enabled ? "enabled" : "disabled"}; read ${reading.read}` });
+      if (r.enabled) link.rules.push(rid);
     }
   }
   for (const [i, next] of chain.entries()) {
     const before = chain[i - 1];
     if (before) relations.push({ from: before.id, to: next.id, kind: "calls", source: src(`${before.phase}, then ${next.phase}: the order Cloudflare runs its phases in`) });
+  }
+  // Rule by rule, as a request meets them: in each ruleset's order, then on into the next phase that has one
+  let last: { rule: string; phase: string } | undefined;
+  for (const link of chain) {
+    for (const [j, rule] of link.rules.entries()) {
+      const previous = j > 0 ? link.rules[j - 1] : last?.rule;
+      if (previous) {
+        const how = j > 0 ? `${link.phase}: the ruleset's order` : `${last?.phase}, then ${link.phase}: the order Cloudflare runs its phases in`;
+        relations.push({ from: previous, to: rule, kind: "calls", source: src(how) });
+      }
+    }
+    const end = link.rules[link.rules.length - 1];
+    if (end) last = { rule: end, phase: link.phase };
   }
 
   if (wanted.has("access")) {
