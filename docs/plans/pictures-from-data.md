@@ -25,6 +25,7 @@ Decided before drafting (the user, 2026-12-11): **the model is not tied to any p
 | ✅ | 7 | A report's plan, drawn from the plan | **Done 2026-12-11**: the plan extractor and the Plan strip; the first real report redrawn with it beside its hand-drawn frame, the same bars to a pixel's rounding |
 | 🟢 | 8 | A report pinned: the state it was in, redrawn with today's renderer | **Built 2026-12-11**: `as_of` with each source's commit, extraction at those commits, the lock, evidence captured into files. Left: the first real report pins itself when its phase lands |
 | ✅ | 9 | One scene, several outputs: an SVG, a teaser image, the post's text | **Done 2026-12-11**: the picture as one standalone SVG and PNG with no Figma, the same bytes every run, the first real report's matching its Figma frame; a plan's names. The scene as JSON, which the progress page draws from; the teaser card (card B) as PNG. The post's text is the site's. The progress site's template and bundle are the sharing work's |
+| ⏳ | 10 | The checks on a request's path, drawn from data | **Agreed 2026-12-22**: the model's kinds and the mapping for the checks, senders and outcomes the library gains ([its components](nestjs-visualizations.md#phase-7--draw-where-a-system-runs-and-report-on-work-as-it-lands-)) |
 
 **Sequencing.** The format comes first because every other phase reads it. The renderer comes before the extractors so that a picture can be reproduced from hand-written data before any of it is extracted: that proves the format holds everything a picture needs. Phases 2 and 4 are independent once 1 is done.
 
@@ -133,6 +134,21 @@ The user's direction, 2026-12-11: everything a report is shown in (the Figma pic
 - [x] ⚠️ **The post's text is the progress site's**, 2026-12-11: written here first, then taken out, since the site's own `post.ts` builds it; the user's ruling the same day, no next steps in it: the phase, its status, what it built, the link
 - [x] **Names in a plan file** for the page, 2026-12-11: the plan's title, its groups' names and each phase's name, all optional; read from the plan's own words only with `names: plan`; a hand file, `plans/<id>.names.yaml`, wins, and names nothing the plan lacks
 - [x] **The interface with the progress site**, agreed with the session that builds it, 2026-12-11: `sceneSvg` (pure), `svgOf` and `teaserOf` with what `dataFor` returns; fonts embedded as subsets; names written here; one writer per file; the post's text is the site's
+
+## Phase 10 — The checks on a request's path, drawn from data ⏳
+
+Agreed with the user on 2026-12-22, with the components (the design plan's phase 7, *The checks on a request's path*). A picture of a system's protections draws who sends requests, the checks each request passes, what each does to it and where it ends; until now the model had a kind for none of them, and a private project's pictures were composed by hand. The example is the Shop: an edge in front of it with its rules, a cart guard on its server, a shopper and a bot.
+
+- [ ] **The model**: zone types `edge`, `service`, `script` and `step`; store type `list`; a `role: sender` (an outside system that sends requests) as an Actor, `actor: person | bot` and `threat: true`; a `role: check` as a Check, its chip from `does` and its text from `stops`; a Rule for a check with `lets_through` where the view says `checks: rows`; a service with `adds` and no role as a Transform; a kind `outcome`, `type: refused | redirected`
+- [ ] **The scene, the SVG and the runtime** draw each, from the library's keys in `tools/figma/library.json`; every zone's logo in its top-right corner, an engine's included
+- [ ] **A `reads` relation is the Read line** (the user's call: a read is not a call), in Figma, the SVG and the scene's JSON
+- [ ] **The legend** gains a row per chip word on the picture, its meaning from the view's `legend`, and one for the Read line
+- [ ] **A zone whose name repeats its kind shows the kind alone** (`Show name` off)
+- [ ] **The `cloudflare` extractor writes its zone as `type: edge`**
+- [ ] **A body-only image**: `svg` and `png` without the frame's text, and the text printed for the page that carries the picture
+- [ ] **Project-level defaults** in `config.yaml`: `direction`, and whether the frame's text goes in the image
+- [ ] Tested on the Shop; `npm test` and `npm run typecheck` green
+- [ ] Later: a phase's rules drawn inside a Zone of kind Step, from the check they are part of
 
 ## Decisions this forces
 
