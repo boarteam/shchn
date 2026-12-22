@@ -2,6 +2,16 @@
 
 Why pictures of where a system runs are built from data the way they are. Newest first; an entry is not edited after it is written, a later one replaces it. What exists and how to use it is in [system-pictures.md](../system-pictures.md).
 
+## 2026-12-22: code that no extractor understands describes itself in marked comments, not through a command shchn runs
+
+**Decided** by the user the same day, choosing between the two shapes for an application whose structure (a web server's sections, the file PHP runs before every page) no extractor could read. A command printing a fragment had been the plan.
+
+| Decision | Why | Rejected |
+|---|---|---|
+| **A `shchn:` comment inside the code it describes**, read by the `marks` extractor from the files config.yaml lists | The comment moves with its code, goes when the code goes, and is reviewed with it; any language with comments can carry one; reading it needs nothing installed | A script in the application that prints a fragment, run by a `command` extractor: extract would run programs, and a pin could only run it again on an unpacked commit, with the application's runtime present (here PHP, inside a container) |
+| **An extractor may read another repository**, the one `from` names in local.yaml, today from its working tree and, once pinned, at the commit `as_of` names for it | The code and the pictures live in different repositories; a pinned picture must read the marks as they were | Copying the marked files into the project |
+| **A mark counts as extracted** in the check | Its facts are read from the code's own repository, and its existence follows the code | A third tier, "written in code"; worth it only if marks start to stand in for what an extractor could read |
+
 ## 2026-12-11: a report draws its plan from the plan, as shares; and shows the state it was in, pinned to its sources' commits
 
 **Decided** by the user the same day, after the hand-drawn report gained a plan strip: the generated picture must draw it from data, not have it made up; and a report must stay redrawable with future layouts, and even gain new parts, while showing each phase's status as it was then.

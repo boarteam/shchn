@@ -21,6 +21,12 @@ import { type View, parseView } from "../../src/core/system/view";
 
 export interface ProjectConfig {
   design?: { file?: string; library?: string };
+  /**
+   * What every view of the project takes unless it says otherwise (`defaults:` in config.yaml): `direction`, the
+   * flow's, and `frame`, where a picture's eyebrow, title, summary and source go: `image` (the default) draws them
+   * in the image, `page` leaves them to the page the image is shown on, which prints them (`npm run system -- text`).
+   */
+  defaults: { direction?: "right" | "down"; frame: "image" | "page" };
   /** Each extractor's settings, by its name; an extractor writes model/<name>.yaml, the plan extractor plans/<id>.yaml. */
   extract: Record<string, Record<string, unknown>>;
   /** Facts read from outside any repository (a command's output), each kept as evidence when captured. */
@@ -73,8 +79,13 @@ export function configFrom(root: string, text: string | undefined, file = join(r
   for (const [name, path] of Object.entries(sources)) {
     if (typeof path !== "string") throw new SystemModelError(`${localFile}: sources.${name}: expected a path`);
   }
+  const d = mapping(raw.defaults, `${file}: defaults`);
+  for (const key of Object.keys(d)) if (key !== "direction" && key !== "frame") throw new SystemModelError(`${file}: defaults: unknown key "${key}". Known keys: direction, frame`);
+  if (d.direction !== undefined && d.direction !== "right" && d.direction !== "down") throw new SystemModelError(`${file}: defaults.direction: expected right or down`);
+  if (d.frame !== undefined && d.frame !== "image" && d.frame !== "page") throw new SystemModelError(`${file}: defaults.frame: expected image or page`);
   return {
     ...(raw.design ? { design: raw.design as ProjectConfig["design"] } : {}),
+    defaults: { ...(d.direction ? { direction: d.direction as "right" | "down" } : {}), frame: (d.frame as "image" | "page" | undefined) ?? "image" },
     extract: extract as ProjectConfig["extract"],
     capture: mapping(raw.capture, `${file}: capture`) as ProjectConfig["capture"],
     sources: sources as Record<string, string>,
@@ -112,15 +123,16 @@ export function loadProject(root: string): Project {
   const fragments = read(join(dir, "model"), "model");
   if (fragments.length === 0) throw new SystemModelError(`${join(dir, "model")} holds no fragments`);
   const model = loadModel(fragments);
+  const config = readConfig(root);
   const viewDir = join(dir, "views");
   const views = new Map<string, View>();
   const viewFiles = new Map<string, string>();
   for (const f of yamlFiles(viewDir)) {
-    const view = parseView(readFileSync(join(viewDir, f), "utf8"), `views/${f}`);
+    const view = parseView(readFileSync(join(viewDir, f), "utf8"), `views/${f}`, config.defaults);
     views.set(view.id, view);
     viewFiles.set(view.id, join(viewDir, f));
   }
-  return { root, dir, config: readConfig(root), model, plans: readPlans(read(join(dir, "plans"), "plans")), views, viewFiles };
+  return { root, dir, config, model, plans: readPlans(read(join(dir, "plans"), "plans")), views, viewFiles };
 }
 
 export function viewOf(project: Project, id: string): View {

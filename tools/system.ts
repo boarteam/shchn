@@ -3,11 +3,13 @@
 //   npm run system -- check <project> [<view>]...   what each picture rests on: errors, warnings, the backlog
 //   npm run system -- extract <project> [<name>]... run the extractors .shchn/config.yaml lists; pin the reports that are done
 //   npm run system -- capture <project> [<name>]... run the commands it lists under capture:, keeping each answer as evidence
+//   npm run system -- fetch <project> [<name>]...   ask a service's API (cloudflare) for what its extractor reads, kept as a file
 //   npm run system -- pin <project> <view>...       draw a report from its sources as they are now, from now on
 //   npm run system -- place <project> <view>        the brief for placing its boxes; --write <file> writes the answer
 //   npm run system -- scene <project> <view>        the scene as JSON: which component draws what
 //   npm run system -- draw <project> <view> ...     the scripts that draw it in Figma (see `draw --help`)
-//   npm run system -- svg <project> <view>          the same picture as one standalone SVG, or a PNG, with no Figma
+//   npm run system -- svg <project> <view>          the same picture as one standalone SVG, or a PNG, with no Figma; --body: the picture alone
+//   npm run system -- text <project> <view>         the frame's text (eyebrow, title, summary, source) for the page a body-only image is on
 //   npm run system -- web <project> <view>          the laid-out scene as JSON (shchn.scene/1), for a page that draws it
 //   npm run system -- teaser <project> <view>       the report as a card for the team's chat, as PNG
 //   npm run system -- serve <project>               serve the views for the Figma plugin
@@ -30,7 +32,7 @@ import { fail } from "./lib/cli";
 import { dataFor } from "./lib/systemPin";
 import { loadProject, viewOf } from "./lib/systemProject";
 
-const USAGE = "Usage: npm run system -- <check|extract|capture|pin|place|scene|draw|svg|web|teaser|serve|plugin|library|assets|site> [<project>] [...]";
+const USAGE = "Usage: npm run system -- <check|extract|capture|fetch|pin|place|scene|draw|svg|text|web|teaser|serve|plugin|library|assets|site> [<project>] [...]";
 
 const [command, ...rest] = process.argv.slice(2);
 
@@ -42,6 +44,8 @@ async function main(): Promise<void> {
       return (await import("./lib/systemExtract")).extractCommand(rest);
     case "capture":
       return (await import("./lib/systemExtract")).captureCommand(rest);
+    case "fetch":
+      return (await import("./lib/systemExtract")).fetchCommand(rest);
     case "pin":
       return (await import("./lib/systemPin")).pinCommand(rest);
     case "place":
@@ -54,6 +58,8 @@ async function main(): Promise<void> {
       return (await import("./lib/systemWeb")).webCommand(rest);
     case "svg":
       return (await import("./lib/systemSvg")).svgCommand(rest);
+    case "text":
+      return (await import("./lib/systemSvg")).textCommand(rest);
     case "assets":
       return (await import("./lib/systemAssets")).assetsCommand(rest);
     case "library":

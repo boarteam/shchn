@@ -27,7 +27,27 @@ export interface CheckResult {
 const HAND = "hand";
 
 /** The properties that decide how an element is drawn, and the backlog kind each is counted under. */
-const DRAWN_FACTS: Record<string, string> = { in: "containment", title: "title", type: "variant", runs: "variant", off: "variant", tech: "technology", os: "technology", platform: "platform" };
+const DRAWN_FACTS: Record<string, string> = {
+  in: "containment",
+  title: "title",
+  type: "variant",
+  runs: "variant",
+  off: "variant",
+  role: "variant",
+  actor: "variant",
+  threat: "variant",
+  tech: "technology",
+  os: "technology",
+  platform: "platform",
+  // What a check, a transform, a sender or an outcome says in a reader's words
+  does: "words",
+  action: "words",
+  stops: "words",
+  lets_through: "words",
+  adds: "words",
+  caption: "words",
+  step: "words",
+};
 
 export function checkView(model: SystemModel, view: View): CheckResult {
   const errors: string[] = [];
@@ -57,9 +77,9 @@ export function checkView(model: SystemModel, view: View): CheckResult {
       const f = e.facts[key];
       if (!f) continue;
       if ((key === "tech" || key === "os") && !view.logos) continue;
-      // A zone's icon is its variant's, but an engine's is its technology's; and only a zone shows its platform
-      if (key === "tech" && e.kind === "zone" && e.facts.type?.value !== "engine") continue;
+      // Only a zone shows its platform, and only a picture of a check's rules what each lets through
       if (key === "platform" && e.kind !== "zone") continue;
+      if (key === "lets_through" && view.checks !== "rows") continue;
       if (key === "title" && view.titles[e.id]) continue;
       count(f.writer, { kind, of: e.id, ...(f.source ? { source: f.source } : {}) });
     }
@@ -72,7 +92,9 @@ export function checkView(model: SystemModel, view: View): CheckResult {
     const inside = textFact(e, "in");
     if (inside && !shown.has(inside)) warnings.push(`${e.id}: drawn without "${inside}", which holds it and is not on the picture`);
 
-    if (view.states !== "none") checkState(model, e.id, e.kind === "zone" ? undefined : e, errors, warnings, count);
+    // A zone, an outcome and a sender of requests have no state of their own to miss
+    const stateless = e.kind === "zone" || e.kind === "outcome" || textFact(e, "role") === "sender";
+    if (view.states !== "none") checkState(model, e.id, stateless ? undefined : e, errors, warnings, count);
   }
 
   for (const r of selection.relations) {

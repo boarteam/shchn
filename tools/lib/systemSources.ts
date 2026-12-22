@@ -62,6 +62,13 @@ export function dirtyPaths(source: Source, paths: string[]): string[] {
   return r.buffer.toString("utf8").split("\n").filter((l) => l.length > 3).map((l) => l.slice(3));
 }
 
+/** The commit a ref names in the source (a branch, a tag, origin/main), as last fetched. */
+export function commitOfRef(source: Source, ref: string): string {
+  const r = git(source.top, ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`]);
+  if (!r.ok || !r.out) throw new SystemModelError(`source ${source.name}: no commit for ${ref}`);
+  return r.out;
+}
+
 export function commitExists(source: Source, commit: string): boolean {
   return git(source.top, ["cat-file", "-e", `${commit}^{commit}`]).ok;
 }

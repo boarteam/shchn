@@ -26,6 +26,9 @@
 
 const { mode, scene, library } = INPUT;
 const BESIDE = 160;
+// A hidden slot (a box's Badges, with Show badges off) is not among an instance's children unless this is off, and the
+// connector runs with it on: every slot is looked for, hidden or not.
+figma.skipInvisibleInstanceChildren = false;
 
 // ---------- the library, by name ----------
 const imported = new Map();
@@ -125,6 +128,17 @@ async function tag(label, step) {
   return instance('Tag', { variant: { Step: step || 'Proved' }, text: { Label: label } });
 }
 
+// The parts of a request's path: no Badges and no logo; a Check, a Rule and a Transform carry an Action chip.
+const PARTS = new Set(['Check', 'Rule', 'Transform', 'Actor', 'Outcome']);
+
+// An Action chip's tone and word: on a Check, a Rule or a Transform it is an exposed instance named Action.
+function setChip(node, chip) {
+  const action = node.findOne((n) => n.type === 'INSTANCE' && n.name === 'Action');
+  if (!action) throw new Error(`${node.name} has no Action chip: index the library again (\`npm run system -- library\`)`);
+  const label = Object.keys(action.componentProperties).find((k) => k === 'Label' || k.startsWith('Label#'));
+  action.setProperties({ Tone: chip.tone, [label]: chip.label });
+}
+
 // A box of the scene, with its tags in Badges; a container with its Content slot emptied.
 async function box(spec, parent) {
   let node = await instance(spec.component, { variant: spec.variant, text: spec.text, flags: spec.flags, logo: spec.logo });
@@ -132,6 +146,8 @@ async function box(spec, parent) {
   node = append(parent, node);
   if (spec.container) {
     empty(slot(node, 'Content'));
+  } else if (PARTS.has(spec.component)) {
+    if (spec.chip) setChip(node, spec.chip);
   } else if (spec.component !== 'Host' && spec.component !== 'Zone') {
     const badges = slot(node, 'Badges');
     empty(badges);
@@ -159,23 +175,47 @@ function bullets(node, owner, property) {
   }
 }
 
+// The legend's samples stand in one column, so that every meaning starts on one edge: the Legend row's Sample slot
+// is 96 wide, and an instance cannot widen it, so when a sample is wider every row's slot hugs a column frame that wide.
 async function legend(parent) {
   let node = await instance('Legend', { text: { Heading: scene.legend.heading } });
   node = append(parent, node);
   const rows = slot(node, 'Rows');
   empty(rows);
+  const samples = [];
   for (const row of scene.legend.rows) {
     const r = append(rows, await instance('Legend row', { text: { Meaning: row.meaning } }));
     const sample = slot(r, 'Sample');
     empty(sample);
-    if (row.tag) {
+    if (row.chip) {
+      append(sample, await instance('Action chip', { variant: { Tone: row.chip.tone }, text: { Label: row.chip.label } }));
+    } else if (row.tag) {
       append(sample, await tag(row.tag.label, row.tag.step));
-      continue;
+    } else {
+      const edge = append(sample, await instance('Edge', { variant: { Kind: row.edge } }));
+      if (row.planned) {
+        const line = edge.findOne((n) => n.type === 'VECTOR');
+        try { if (line) line.dashPattern = [4, 4]; } catch (e) { warnings.push(`The legend's planned sample stays solid: ${e.message}`); }
+      }
     }
-    const edge = append(sample, await instance('Edge', { variant: { Kind: row.edge } }));
-    if (row.planned) {
-      const line = edge.findOne((n) => n.type === 'VECTOR');
-      try { if (line) line.dashPattern = [4, 4]; } catch (e) { warnings.push(`The legend's planned sample stays solid: ${e.message}`); }
+    samples.push(sample);
+  }
+  const widest = Math.max(0, ...samples.map((s) => Math.ceil(s.children[0] ? s.children[0].width : 0)));
+  if (widest > 96) {
+    for (const s of samples) {
+      const item = s.children[0];
+      if (!item) continue;
+      s.layoutSizingHorizontal = 'HUG';
+      let column = figma.createFrame();
+      column.name = 'Sample column';
+      column = append(s, column);
+      column.layoutMode = 'HORIZONTAL';
+      column.counterAxisAlignItems = 'CENTER';
+      column.fills = [];
+      column.resize(widest, item.height);
+      column.layoutSizingHorizontal = 'FIXED';
+      column.layoutSizingVertical = 'HUG';
+      column.appendChild(item);
     }
   }
   return node;
@@ -316,8 +356,10 @@ const at = (id) => {
 };
 const counts = { boxes: 0, edges: 0 };
 
+const containerNodes = [];
 for (const spec of scene.boxes.filter((b) => b.container)) {
   const node = await box(spec, body);
+  containerNodes.push(node);
   const p = at(spec.id);
   node.primaryAxisSizingMode = 'FIXED';
   node.counterAxisSizingMode = 'FIXED';
@@ -358,6 +400,37 @@ for (const edge of scene.edges) {
   line.strokeJoin = 'ROUND';
   line.name = `Edge / ${edge.planned ? 'Planned ' + edge.kind.toLowerCase() : edge.kind} / ${edge.from} → ${edge.to}`;
   counts.edges++;
+}
+
+// A container's name over the lines, on a plate the colour of what is behind it, so that a line that
+// crosses the name passes under it, wherever the layout routes it (svg.ts draws the same). The container
+// stays under the lines with its header hidden; a copy of it, cleared of all but the header, goes above them.
+const PLATE_V = 4, PLATE_H = 6;
+const solidOf = (fills) => (Array.isArray(fills) ? fills.find((f) => f.type === 'SOLID' && f.visible !== false && (f.opacity === undefined || f.opacity > 0.99)) : undefined);
+for (const node of containerNodes) {
+  const header = node.children.find((c) => c.name === 'Header');
+  if (!header || !('paddingLeft' in header) || node.layoutMode === 'NONE') continue;
+  const around = containerNodes
+    .filter((o) => o !== node && solidOf(o.fills) && node.x >= o.x && node.y >= o.y && node.x + 40 <= o.x + o.width && node.y + 24 <= o.y + o.height)
+    .sort((a, b) => a.width * a.height - b.width * b.height)[0];
+  const plate = solidOf(node.fills) || (around && solidOf(around.fills)) || solidOf(report.fills) || { type: 'SOLID', color: { r: 1, g: 1, b: 1 } };
+  const top = header.paddingTop, left = header.paddingLeft;
+  const label = node.clone();
+  body.appendChild(label);
+  label.x = node.x; label.y = node.y;
+  label.name = `Zone label / ${node.name}`;
+  label.fills = []; label.strokes = []; label.effects = [];
+  for (const child of label.children) if (child.name !== 'Header') child.visible = false;
+  label.paddingTop = Math.max(0, top - PLATE_V);
+  label.paddingLeft = Math.max(0, left - PLATE_H);
+  const h = label.children.find((c) => c.name === 'Header');
+  h.paddingTop = PLATE_V; h.paddingBottom = PLATE_V; h.paddingLeft = PLATE_H; h.paddingRight = PLATE_H;
+  if (h.layoutSizingHorizontal !== 'HUG') h.layoutSizingHorizontal = 'HUG';
+  const row = h.children.find((c) => c.name === 'Title row');
+  if (row && 'paddingRight' in row) row.paddingRight = 0;
+  h.fills = [plate];
+  h.cornerRadius = 6;
+  header.visible = false;
 }
 
 for (const spec of scene.boxes.filter((b) => !b.container)) {

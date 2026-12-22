@@ -6,13 +6,15 @@ import { Document, parse } from "yaml";
 import { SystemModelError, parseFragment } from "../../src/core/system/model";
 import { type PlanData, parsePlan } from "../../src/core/system/plan";
 import { fail } from "./cli";
+import { type ApiAnswer, CHECK_KEYS, type CheckKey, type CloudflareSettings, PHASES, cloudflareFragment, parseReading, readingFromApi, readingYaml } from "./extract/cloudflare";
 import { composeFragment, parseEnvFile } from "./extract/compose";
 import { type ExtractedElement, type Extraction, fragmentYaml } from "./extract/fragment";
+import { MARKER, MARKER_WORD, type MarkedFile, marksFragment } from "./extract/marks";
 import { type PlanSettings, planFromMarkdown, planYaml } from "./extract/plan";
 import { proxyFragment } from "./extract/proxy";
 import { pinDoneViews } from "./systemPin";
 import { type ProjectConfig, loadProject, readConfig } from "./systemProject";
-import { SELF, type Source, lastChange, sourceAt } from "./systemSources";
+import { SELF, type Source, commitOfRef, dirtyPaths, lastChange, sourceAt, withFilesAt } from "./systemSources";
 
 // `npm run system -- extract <project> [<name>]...`: runs the extractors that the
 // project's .shchn/config.yaml lists under `extract:` (or only those named), each
@@ -30,6 +32,19 @@ import { SELF, type Source, lastChange, sourceAt } from "./systemSources";
 //       file: deploy/proxy/default.conf.template
 //       service: proxy                  # the service the configuration is the proxy of
 //       env: { WEB_HOST: web }          # optional: the template's placeholders
+//     cloudflare:
+//       file: .shchn/sources/cloudflare.yaml   # the reading `fetch` writes and the extractor reads
+//       domain: shop.example            # fetch only: the zone, as Cloudflare names it
+//       token: CLOUDFLARE_API_TOKEN     # fetch only: the variable holding a read-only token, in the environment or the project's .env
+//       id: cloudflare                  # optional: the zone's element id
+//       ids: { custom: edge-rules }     # optional: an id per check (custom, ratelimit, managed, access, transform)
+//       checks: [custom, ratelimit, managed, access]   # optional: the default; transform is written only when named
+//       rules: false                    # optional: each rule as an element of its own
+//     marks:
+//       from: app                       # optional: a repository local.yaml names; the project's own by default
+//       ref: origin/main                # optional: read its files at this ref, not from its working tree
+//       files: [.htaccess, web/prepend.php]   # the files whose `shchn:` comments are read (extract/marks.ts)
+//       marker: diagram                 # optional: the word that starts a mark, shchn by default
 //     plan:
 //       installation:                   # the plan's id, which a report's view names
 //         file: docs/installation-plan.md
@@ -51,18 +66,33 @@ import { SELF, type Source, lastChange, sourceAt } from "./systemSources";
 // An extractor reads; the only program it runs is `docker compose config`, which
 // prints the file Docker would run and starts nothing. A capture runs what config.yaml
 // says, and only when asked to.
+//
+// `npm run system -- fetch <project> [<name>]...` asks a service's API for what an
+// extractor reads and keeps the answer as a file under the project, committed like any
+// source, so that extract stays a reading of files and a pin can read it at a commit.
+// Only cloudflare fetches: a read-only token, and only GET requests.
 
 type Settings = Record<string, unknown>;
 
-/** An extractor of the model: the files it reads (for a pin and a read at a commit), and how it reads them. */
+/**
+ * An extractor of the model: the files it reads (for a pin and a read at a commit), and how it reads them.
+ * `run` reads under `root`, which is the project's root, or, for an extractor that names another
+ * repository in `from`, that repository's working tree; a pin gives either as its commit had it.
+ */
 export interface ModelExtractor {
   inputs(settings: Settings, at: string): string[];
   run(root: string, settings: Settings, at: string): Extraction;
+  /** The repository it reads when not the project's own: a source local.yaml names. */
+  from?(settings: Settings, at: string): string;
+  /** The ref whose files it reads in that repository, when not its working tree. */
+  ref?(settings: Settings, at: string): string | undefined;
 }
 
 export const EXTRACTORS: Record<string, ModelExtractor> = {
   compose: { inputs: composeInputs, run: extractCompose },
   proxy: { inputs: (s, at) => [path(s.file, `${at}.file`)], run: extractProxy },
+  cloudflare: { inputs: (s, at) => [path(s.file, `${at}.file`)], run: extractCloudflare },
+  marks: { inputs: (s, at) => marksSettings(s, at).files, run: extractMarks, from: (s, at) => marksSettings(s, at).from, ref: (s, at) => marksSettings(s, at).ref },
 };
 /** Not a fragment's writer: the plan extractor writes plans, and the evidence one reads the captures. */
 export const PLAN = "plan";
@@ -93,7 +123,7 @@ export async function extractCommand(args: string[]): Promise<void> {
       }
       continue;
     }
-    const extraction = name === EVIDENCE ? evidenceExtraction(readEvidence(root)) : runExtractor(root, name, config.extract[name], at);
+    const extraction = name === EVIDENCE ? evidenceExtraction(readEvidence(root)) : extractNow(root, config, name, at);
     const file = writeFragment(root, name, extraction);
     const { elements, relations } = extraction.fragment;
     process.stdout.write(`${name}: ${count(elements.length, "element")} and ${count(relations.length, "relation")} written to ${file}\n`);
@@ -134,6 +164,54 @@ export function inputsOf(name: string, settings: unknown, at = `${CONFIG}: extra
   const extractor = EXTRACTORS[name];
   if (!extractor) throw new SystemModelError(`${at}: shchn has no extractor "${name}"`);
   return extractor.inputs(settingsOf(settings, at), at);
+}
+
+/** The repository an extractor reads: `self`, or a source local.yaml names. */
+export function fromOf(name: string, settings: unknown, at = `${CONFIG}: extract.${name}`): string {
+  const extractor = EXTRACTORS[name];
+  if (!extractor) throw new SystemModelError(`${at}: shchn has no extractor "${name}"`);
+  return extractor.from ? extractor.from(settingsOf(settings, at), at) : SELF;
+}
+
+/**
+ * One model extractor of the config, run on what its repository holds today: the project's own
+ * files, or the working tree of the source it names, with a note for what is not committed there.
+ */
+export function extractNow(root: string, config: ProjectConfig, name: string, at = `${CONFIG}: extract.${name}`): Extraction {
+  const settings = config.extract[name];
+  const ref = refOf(name, settings, at);
+  if (ref !== undefined) {
+    // Read as the ref has them, whatever the repository's working tree holds today
+    const from = fromOf(name, settings, at);
+    readRoot(root, config, name, at);
+    const source = from === SELF ? sourceAt(SELF, root) : sourceOf(root, config, from);
+    const commit = commitOfRef(source, ref);
+    const extraction = withFilesAt(source, commit, inputsOf(name, settings, at), (dir) => runExtractor(dir, name, settings, at));
+    extraction.notes.push(`read at ${ref}, ${commit.slice(0, 9)}`);
+    return extraction;
+  }
+  const extraction = runExtractor(readRoot(root, config, name, at), name, settings, at);
+  const from = fromOf(name, settings, at);
+  if (from !== SELF) {
+    const dirty = dirtyPaths(sourceOf(root, config, from), inputsOf(name, settings, at));
+    if (dirty.length > 0) extraction.notes.push(`read with changes not yet committed in ${from}: ${dirty.join(", ")}; a pin needs them committed`);
+  }
+  return extraction;
+}
+
+/** The ref an extractor reads its repository at, if it names one. */
+export function refOf(name: string, settings: unknown, at = `${CONFIG}: extract.${name}`): string | undefined {
+  const extractor = EXTRACTORS[name];
+  if (!extractor) throw new SystemModelError(`${at}: shchn has no extractor "${name}"`);
+  return extractor.ref ? extractor.ref(settingsOf(settings, at), at) : undefined;
+}
+
+/** The folder an extractor reads today: the project's root, or the working tree of the repository it names. */
+function readRoot(root: string, config: ProjectConfig, name: string, at: string): string {
+  const from = fromOf(name, config.extract[name], at);
+  if (from === SELF) return root;
+  if (!config.sources[from]) throw new SystemModelError(`${at}.from: "${from}" is not a source of .shchn/local.yaml (sources: ${Object.keys(config.sources).join(", ") || "none"})`);
+  return sourceOf(root, config, from).root;
 }
 
 function settingsOf(settings: unknown, at: string): Settings {
@@ -307,6 +385,25 @@ function path(value: unknown, at: string): string {
   return value;
 }
 
+// ---------- marks: what a person wrote beside the code ----------
+
+function marksSettings(s: Settings, at: string): { from: string; ref?: string; files: string[]; marker: string } {
+  only(s, at, ["from", "ref", "files", "marker"]);
+  if (!Array.isArray(s.files) || s.files.length === 0 || !s.files.every((f) => typeof f === "string" && f.trim() !== "")) {
+    throw new SystemModelError(`${at}.files: expected the files to read, a list of paths from the repository's root`);
+  }
+  if (s.from !== undefined && (typeof s.from !== "string" || s.from.trim() === "")) throw new SystemModelError(`${at}.from: expected the name of a source in .shchn/local.yaml`);
+  if (s.ref !== undefined && (typeof s.ref !== "string" || s.ref.trim() === "")) throw new SystemModelError(`${at}.ref: expected a ref, such as origin/main`);
+  if (s.marker !== undefined && (typeof s.marker !== "string" || !MARKER_WORD.test(s.marker))) throw new SystemModelError(`${at}.marker: expected the word that starts a mark, such as diagram`);
+  return { from: s.from === undefined ? SELF : s.from, ...(s.ref === undefined ? {} : { ref: s.ref }), files: s.files as string[], marker: s.marker === undefined ? MARKER : s.marker };
+}
+
+function extractMarks(root: string, settings: Settings, at: string): Extraction {
+  const { from, files, marker } = marksSettings(settings, at);
+  const read: MarkedFile[] = files.map((file) => ({ source: from === SELF ? file : `${from}:${file}`, text: readText(root, file, `${at}.files`) }));
+  return marksFragment(read, marker);
+}
+
 function readText(root: string, file: string, at: string): string {
   const full = join(root, file);
   if (!existsSync(full)) throw new SystemModelError(`${at}: ${full} does not exist`);
@@ -358,4 +455,111 @@ function extractProxy(root: string, settings: Settings, at: string): Extraction 
     env[name] = String(value);
   }
   return proxyFragment(readText(root, file, `${at}.file`), { file, service: settings.service, env });
+}
+
+// ---------- cloudflare: a reading of its API, fetched, then read ----------
+
+function cloudflareSettings(settings: Settings, at: string): CloudflareSettings {
+  only(settings, at, ["file", "domain", "token", "id", "ids", "checks", "rules"]);
+  const file = path(settings.file, `${at}.file`);
+  if (settings.id !== undefined && typeof settings.id !== "string") throw new SystemModelError(`${at}.id: expected the zone's element id`);
+  if (settings.rules !== undefined && typeof settings.rules !== "boolean") throw new SystemModelError(`${at}.rules: expected true or false`);
+  if (settings.ids !== undefined && (typeof settings.ids !== "object" || settings.ids === null || Array.isArray(settings.ids))) throw new SystemModelError(`${at}.ids: expected a mapping from a check to its element id`);
+  let checks: CheckKey[] | undefined;
+  if (settings.checks !== undefined) {
+    if (!Array.isArray(settings.checks)) throw new SystemModelError(`${at}.checks: expected a list of checks (${CHECK_KEYS.join(", ")})`);
+    checks = settings.checks.map((c, i) => {
+      if (!CHECK_KEYS.includes(c as CheckKey)) throw new SystemModelError(`${at}.checks[${i}]: "${String(c)}" is not a check. Checks: ${CHECK_KEYS.join(", ")}`);
+      return c as CheckKey;
+    });
+  }
+  return {
+    file,
+    ...(settings.id === undefined ? {} : { id: settings.id as string }),
+    ...(settings.ids === undefined ? {} : { ids: settings.ids as CloudflareSettings["ids"] }),
+    ...(checks ? { checks } : {}),
+    ...(settings.rules === undefined ? {} : { rules: settings.rules as boolean }),
+  };
+}
+
+function extractCloudflare(root: string, settings: Settings, at: string): Extraction {
+  const s = cloudflareSettings(settings, at);
+  return cloudflareFragment(parseReading(readText(root, s.file, `${at}.file`), s.file), s);
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** Asks Cloudflare's API for the zone's rulesets and IP access rules, and writes the reading. GET only; the token is never printed. */
+async function fetchCloudflare(root: string, settings: Settings, at: string): Promise<string[]> {
+  const s = cloudflareSettings(settings, at);
+  const domain = settings.domain;
+  if (typeof domain !== "string" || domain.trim() === "") throw new SystemModelError(`${at}.domain: expected the zone's domain, as Cloudflare names it`);
+  const tokenName = typeof settings.token === "string" ? settings.token : "CLOUDFLARE_API_TOKEN";
+  const envFile = join(root, ".env");
+  const token = process.env[tokenName] || (existsSync(envFile) ? parseEnvFile(readFileSync(envFile, "utf8"))[tokenName] : undefined);
+  if (!token) throw new SystemModelError(`${at}.token: ${tokenName} is in neither the environment nor ${envFile}. Make a read-only API token for the zone and put it there; it is never printed`);
+
+  const api = async (route: string): Promise<ApiAnswer> => {
+    const response = await fetch(`https://api.cloudflare.com/client/v4${route}`, { method: "GET", headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } });
+    let body: unknown = null;
+    try {
+      body = await response.json();
+    } catch {
+      // not JSON: the status says enough
+    }
+    return { status: response.status, body };
+  };
+
+  const zones = await api(`/zones?name=${encodeURIComponent(domain)}`);
+  const zone = isRecord(zones.body) && Array.isArray(zones.body.result) ? zones.body.result.find(isRecord) : undefined;
+  if (zones.status !== 200 || !zone) throw new SystemModelError(`${at}: the token sees no zone named ${domain} (HTTP ${zones.status}). It needs Zone Read on that zone`);
+  const zoneId = String(zone.id);
+
+  const entrypoints: Record<string, ApiAnswer> = {};
+  for (const { phase } of PHASES) entrypoints[phase] = await api(`/zones/${zoneId}/rulesets/phases/${phase}/entrypoint`);
+  const rulesets = await api(`/zones/${zoneId}/rulesets`);
+  const access: ApiAnswer[] = [];
+  for (let page = 1; page <= 20; page++) {
+    const answer = await api(`/zones/${zoneId}/firewall/access_rules/rules?per_page=100&page=${page}`);
+    access.push(answer);
+    const info = isRecord(answer.body) && isRecord(answer.body.result_info) ? answer.body.result_info : undefined;
+    if (answer.status !== 200 || !info || page >= Number(info.total_pages ?? 1)) break;
+  }
+
+  const reading = readingFromApi({ zone: { name: String(zone.name), status: String(zone.status) }, entrypoints, rulesets, access }, new Date().toISOString().slice(0, 10));
+  const text = readingYaml(reading);
+  parseReading(text, s.file);
+  const full = join(root, s.file);
+  mkdirSync(dirname(full), { recursive: true });
+  writeFileSync(`${full}.tmp`, text);
+  renameSync(`${full}.tmp`, full);
+  const rules = reading.phases.map((p) => `${p.phase} ${p.rules.length}`).join(", ") || "no ruleset";
+  return [
+    `cloudflare: ${reading.zone} (${reading.status}): ${rules}; ${reading.access ? `${reading.access.length} IP access rules` : "IP access rules unread"}; written to ${s.file}`,
+    ...reading.absent.map((p) => `  note: no ${p} ruleset`),
+    ...reading.unread.map((u) => `  note: ${u.what} not read: ${u.why}`),
+  ];
+}
+
+const FETCHERS: Record<string, (root: string, settings: Settings, at: string) => Promise<string[]>> = { cloudflare: fetchCloudflare };
+
+export async function fetchCommand(args: string[]): Promise<void> {
+  const { positionals } = parseArgs({ args, allowPositionals: true, options: {} });
+  const [root, ...named] = positionals;
+  const usage = "Usage: npm run system -- fetch <project> [<name>]...";
+  if (!root) fail(usage);
+  const config = readConfig(root);
+  const fetchable = Object.keys(config.extract).filter((name) => name in FETCHERS);
+  if (fetchable.length === 0) fail(`${join(root, CONFIG)} lists no extractor that fetches (${Object.keys(FETCHERS).join(", ")}) under extract:. ${usage}`);
+  for (const name of named) if (!fetchable.includes(name)) fail(`${join(root, CONFIG)}: extract.${name} does not fetch. These do: ${fetchable.join(", ")}`);
+  for (const name of named.length > 0 ? named : fetchable) {
+    const at = `${CONFIG}: extract.${name}`;
+    try {
+      const fetcher = FETCHERS[name];
+      if (!fetcher) continue;
+      for (const line of await fetcher(root, settingsOf(config.extract[name], at), at)) process.stdout.write(`${line}\n`);
+    } catch (error) {
+      fail(error instanceof Error ? error.message : String(error));
+    }
+  }
 }
