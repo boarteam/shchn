@@ -8,9 +8,9 @@ import { type View, pinOf } from "../../src/core/system/view";
 import { fail } from "./cli";
 import { fragmentYaml } from "./extract/fragment";
 import { planFromMarkdown, planYaml } from "./extract/plan";
-import { EVIDENCE, PLAN, evidenceExtraction, fromOf, inputsOf, parseEvidence, planSettings, runExtractor, sourceOf } from "./systemExtract";
+import { EVIDENCE, PLAN, evidenceExtraction, fromOf, inputsOf, parseEvidence, planSettings, refOf, runExtractor, sourceOf } from "./systemExtract";
 import { type Project, type ProjectConfig, configFrom, loadProject, readPlans, viewOf } from "./systemProject";
-import { SELF, commitExists, dirtyPaths, headOf, listAt, showAt, sourceAt, withFilesAt } from "./systemSources";
+import { SELF, commitExists, commitOfRef, dirtyPaths, headOf, listAt, showAt, sourceAt, withFilesAt } from "./systemSources";
 
 // A report shows its phase as it was when the phase landed, however its sources move
 // after: it is pinned. While the phase is open the report follows HEAD, drawn from the
@@ -147,20 +147,21 @@ export function dataFor(project: Project, view: View): PictureData {
 }
 
 /** What a pin must find committed: the hand's fragments, the evidence, the config and what each extractor reads. */
-function mustBeCommitted(project: Project, config: ProjectConfig): Array<{ source: string; paths: string[] }> {
+function mustBeCommitted(project: Project, config: ProjectConfig): Array<{ source: string; paths: string[]; ref?: string }> {
   const extracted = new Set(Object.keys(config.extract).filter((n) => n !== PLAN).map((n) => `${n}.yaml`));
   const own = [
     ".shchn/config.yaml",
     ".shchn/evidence",
     ...readdirOr(join(project.dir, "model")).filter((f) => yaml(f) && !extracted.has(f) && f !== `${EVIDENCE}.yaml`).map((f) => `.shchn/model/${f}`),
   ];
-  const out = [{ source: SELF, paths: own }];
-  const add = (from: string, paths: string[]): void => {
+  const out: Array<{ source: string; paths: string[]; ref?: string }> = [{ source: SELF, paths: own }];
+  const add = (from: string, paths: string[], ref?: string): void => {
     const known = out.find((o) => o.source === from);
+    if (known && known.ref !== ref) throw new SystemModelError(`${from} is read both ${known.ref ? `at ${known.ref}` : "from its working tree"} and ${ref ? `at ${ref}` : "from its working tree"}: a pin names one commit per repository`);
     if (known) known.paths.push(...paths);
-    else out.push({ source: from, paths: [...paths] });
+    else out.push({ source: from, paths: [...paths], ...(ref === undefined ? {} : { ref }) });
   };
-  for (const n of Object.keys(config.extract).filter((n) => n !== PLAN)) add(fromOf(n, config.extract[n]), inputsOf(n, config.extract[n]));
+  for (const n of Object.keys(config.extract).filter((n) => n !== PLAN)) add(fromOf(n, config.extract[n]), inputsOf(n, config.extract[n]), refOf(n, config.extract[n]));
   for (const id of Object.keys(config.extract[PLAN] ?? {})) {
     const { from, file } = planSettings(config, id);
     add(from, [file]);
@@ -175,8 +176,13 @@ export function pinView(project: Project, viewId: string, today = new Date()): s
   const view = viewOf(project, viewId);
   const config = project.config;
   const commits: Record<string, string> = {};
-  for (const { source: name, paths } of mustBeCommitted(project, config)) {
+  for (const { source: name, paths, ref } of mustBeCommitted(project, config)) {
     const source = sourceOf(project.root, config, name);
+    // A repository read at a ref is pinned at the ref's commit; its working tree does not matter
+    if (ref !== undefined) {
+      commits[name] = commitOfRef(source, ref);
+      continue;
+    }
     const dirty = dirtyPaths(source, paths);
     if (dirty.length > 0) throw new SystemModelError(`cannot pin ${view.id}: ${name} has changes not committed in ${dirty.join(", ")}. A pin names commits; commit them first`);
     commits[name] = headOf(source);

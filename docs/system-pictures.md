@@ -180,7 +180,7 @@ runs those `config.yaml` lists under `extract:`, each writing `model/<name>.yaml
 | `proxy` | An nginx configuration or template (`file`), the proxy's service id (`service`), the template's placeholders (`env`) | A `calls` from the proxy to each upstream a `location` passes to, the locations in its source |
 | `plan` | Per plan id: a Markdown plan (`file`, in the repository `from` names, the project's own by default) with a **status table** (a column of phase ids, `#`, and a mark in each row's first cell: ✅ done, 🔍 in review, ⏳ in progress, ⬜ not started) and a **size table** (a column naming the phase, `Part`, and its size, `Size`: a number or "a to b", whose middle counts; ¼ ½ ¾ allowed; only a cell's first number or range). Columns and marks can be renamed (`id`, `part`, `size`, `marks`) | `plans/<id>.yaml`: the phases that have a size, in the status table's order, grouped by the number their id starts with, each with its status and **its share of the sum**, never the size; the repository and the commit that last changed the plan, and its path only when it is the project's own |
 | `cloudflare` | A reading of Cloudflare's API for one zone (`file`), which `fetch` writes: each Ruleset Engine phase's rules (id, name, action, enabled), its ruleset's version and day, and the zone's IP access rules (mode and the kind of thing named). Never an expression, a rate limit's numbers, an address, a header or a note | The zone, as a zone; each phase it uses as a check inside it (`role: check`, `does` from its enabled rules' actions, `rules` counted, `home` its page in the dashboard), with a `calls` from each phase to the next in the order Cloudflare runs them (custom rules, rate limiting, managed rules); the IP access rules as a check with no call, since Cloudflare evaluates them outside that order; a state per check, `live` while one of its rules is enabled in an active zone, its proof the ruleset's version. `checks` picks which (the request header transform only when named), `ids` names them as the model already does, and `rules: true` writes each rule as an element too, `part_of` its check, with the link to its own page |
-| `marks` | The `shchn:` comments in the files `files` lists, in the repository `from` names (the project's own by default): what a developer wrote beside the code it describes | An element per mark, with the facts it gives and its file as `source`; a relation for each id it names under a relation kind (`calls: [web]`, or `{ to: api, label: /api/ }`) |
+| `marks` | The `shchn:` comments in the files `files` lists, in the repository `from` names (the project's own by default), from its working tree or at `ref`: what a developer wrote beside the code it describes | An element per mark, with the facts it gives and its file as `source`; a relation for each id it names under a relation kind (`calls: [web]`, or `{ to: api, label: /api/ }`) |
 | NestJS | [`tools/nest-extract.cjs`](../tools/nest-extract.cjs) | An application's inside: [nestjs-visualizations.md](nestjs-visualizations.md) |
 
 ### Fetched: what a service's API answers, kept as a file
@@ -230,8 +230,11 @@ A mark starts with `shchn:` right after a comment leader (`#`, `;`, `//`, `/*`, 
 extract:
   marks:
     from: code                    # optional: a repository local.yaml names
+    ref: origin/main              # optional: read the files at this ref, not from the working tree
     files: [deploy/gateway.conf, web/front.php]
 ```
+
+With `ref`, the files are read as that ref has them, as last fetched, whatever branch the repository's checkout is on: a picture of what runs follows the branch that is deployed, not a checkout someone else is working in. A pin then names the ref's commit, and a working tree with changes does not stop it.
 
 A listed file with no mark is noted; a mark that is not a mapping, has no id, or marks an element another mark already has, stops the extraction with the file and line. A fact both a mark and the hand fragment give the same way counts as the mark's; one they give differently is an error unless the hand fragment overrides it.
 

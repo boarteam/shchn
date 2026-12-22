@@ -185,6 +185,22 @@ describe("marks read from another repository", () => {
     expect(today.notes).toEqual(["read with changes not yet committed in code: deploy/gateway.conf; a pin needs them committed"]);
   });
 
+  it("reads them at a ref when config.yaml names one, whatever the working tree holds, and pins at the ref's commit", () => {
+    const { project, code } = repos();
+    writeFileSync(join(project, ".shchn/config.yaml"), "extract:\n  marks: { from: code, ref: main, files: [deploy/gateway.conf] }\n");
+    git(project, "commit", "-qam", "at main");
+    const main = git(code, "rev-parse", "HEAD");
+    git(code, "branch", "-q", "-M", "main");
+    git(code, "checkout", "-q", "-b", "elsewhere");
+    writeFileSync(join(code, "deploy/gateway.conf"), "# shchn: { id: gateway, role: router }\n");
+    git(code, "commit", "-qam", "a router on another branch");
+    writeFileSync(join(code, "deploy/gateway.conf"), "# shchn: { id: gateway, role: dirty }\n");
+    const read = extractNow(project, readConfig(project), "marks");
+    expect(read.fragment.elements[0]).toMatchObject({ role: "check" });
+    expect(read.notes).toEqual([`read at main, ${main.slice(0, 9)}`]);
+    expect(pinView(loadProject(project), "installation-1", new Date("2026-12-22"))).toContain(`code ${main.slice(0, 9)}`);
+  });
+
   it("names a source local.yaml does not have", () => {
     const { project } = repos();
     writeFileSync(join(project, ".shchn/local.yaml"), "sources: {}\n");
