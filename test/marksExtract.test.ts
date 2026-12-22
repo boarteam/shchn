@@ -60,6 +60,13 @@ describe("a mark", () => {
     expect(findMarks(SCRIPT, "ops.js")[0]?.mapping).toEqual({ id: "ops", writes: ["backups"] });
   });
 
+  it("starts with the word the project chooses, and then only with it", () => {
+    const text = ["# diagram:", "#   id: gateway", "#   title: Only the edge", "# shchn: { id: web }"].join("\n");
+    expect(findMarks(text, "f", "diagram")).toEqual([{ line: 1, mapping: { id: "gateway", title: "Only the edge" } }]);
+    expect(findMarks(text, "f")).toEqual([{ line: 4, mapping: { id: "web" } }]);
+    expect(() => findMarks(text, "f", "dia gram")).toThrow(/"dia gram" cannot start a mark/);
+  });
+
   it("ends at the first comment line not indented under it, and ignores `shchn:` in the middle of a sentence", () => {
     const text = ["# shchn:", "#   id: web", "# and this line is prose", "# see shchn: the docs"].join("\n");
     expect(findMarks(text, "f")).toEqual([{ line: 1, mapping: { id: "web" } }]);

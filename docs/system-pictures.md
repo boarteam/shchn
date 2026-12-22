@@ -232,7 +232,10 @@ extract:
     from: code                    # optional: a repository local.yaml names
     ref: origin/main              # optional: read the files at this ref, not from the working tree
     files: [deploy/gateway.conf, web/front.php]
+    marker: diagram               # optional: the word that starts a mark; shchn by default
 ```
+
+`marker` lets the code say what a comment is for rather than which tool reads it: with `marker: diagram`, a mark starts `# diagram:`, and the code's readers need not know shchn.
 
 With `ref`, the files are read as that ref has them, as last fetched, whatever branch the repository's checkout is on: a picture of what runs follows the branch that is deployed, not a checkout someone else is working in. A pin then names the ref's commit, and a working tree with changes does not stop it.
 

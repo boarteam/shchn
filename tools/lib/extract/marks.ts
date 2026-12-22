@@ -20,6 +20,9 @@ import { type ExtractedElement, type ExtractedRelation, type Extraction, ID } fr
 //   // shchn: { id: cart, calls: [{ to: db, label: orders }] }   # one line
 //
 // Every key but the relation kinds is a fact of the element; `source` is the file's own.
+// The word that starts a mark is `shchn` unless the project names another (`marker`),
+// such as `diagram`, so that the code reads as what it is for rather than which tool
+// reads it.
 
 export interface MarkedFile {
   /** The path the facts are written as read from: `file` in the project, `from:file` in another repository. */
@@ -32,11 +35,17 @@ export interface Mark {
   mapping: Record<string, unknown>;
 }
 
-const LEADER = /^(\s*(?:#|;|\/\/|\/\*+|\*|--)\s*)shchn:(.*)$/;
+export const MARKER = "shchn";
+/** What may start a mark: a word, so that it reads as plain text in any comment. */
+export const MARKER_WORD = /^[a-z][a-z0-9_-]*$/i;
 const RELATION_KEYS = new Set<string>(RELATION_KINDS);
 
+const leader = (marker: string): RegExp => new RegExp(`^(\\s*(?:#|;|\\/\\/|\\/\\*+|\\*|--)\\s*)${marker}:(.*)$`);
+
 /** The marks in a file's text, each with the line it starts on (from 1). */
-export function findMarks(text: string, file: string): Mark[] {
+export function findMarks(text: string, file: string, marker = MARKER): Mark[] {
+  if (!MARKER_WORD.test(marker)) throw new SystemModelError(`"${marker}" cannot start a mark: a word, such as diagram`);
+  const LEADER = leader(marker);
   const lines = text.split(/\r?\n/);
   const marks: Mark[] = [];
   for (let i = 0; i < lines.length; i++) {
@@ -46,7 +55,7 @@ export function findMarks(text: string, file: string): Mark[] {
     const rest = (match[2] ?? "").replace(/\s*(\*\/|-->)\s*$/, "").trim();
     const at = `${file}:${i + 1}`;
     if (rest !== "") {
-      marks.push({ line: i + 1, mapping: mappingOf(rest, at) });
+      marks.push({ line: i + 1, mapping: mappingOf(rest, at, marker) });
       continue;
     }
     // The block: comment lines with the same leader, indented deeper than `shchn:` itself
@@ -62,33 +71,33 @@ export function findMarks(text: string, file: string): Mark[] {
       if (body.trim() === "" || indent <= depth) break;
       block.push(body);
     }
-    if (block.length === 0) throw new SystemModelError(`${at}: a mark with nothing under it. Indent its lines under \`shchn:\`, or write it on one line: shchn: { id: ... }`);
+    if (block.length === 0) throw new SystemModelError(`${at}: a mark with nothing under it. Indent its lines under \`${marker}:\`, or write it on one line: ${marker}: { id: ... }`);
     const margin = Math.min(...block.map((b) => b.length - b.trimStart().length));
-    marks.push({ line: i + 1, mapping: mappingOf(block.map((b) => b.slice(margin)).join("\n"), at) });
+    marks.push({ line: i + 1, mapping: mappingOf(block.map((b) => b.slice(margin)).join("\n"), at, marker) });
     i = j - 1;
   }
   return marks;
 }
 
-function mappingOf(yaml: string, at: string): Record<string, unknown> {
+function mappingOf(yaml: string, at: string, marker: string): Record<string, unknown> {
   let value: unknown;
   try {
     value = parse(yaml);
   } catch (error) {
     throw new SystemModelError(`${at}: the mark is not YAML: ${error instanceof Error ? error.message.split("\n")[0] : String(error)}`);
   }
-  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new SystemModelError(`${at}: a mark is a mapping, such as shchn: { id: cart, kind: service }`);
+  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new SystemModelError(`${at}: a mark is a mapping, such as ${marker}: { id: cart, kind: service }`);
   return value as Record<string, unknown>;
 }
 
 /** The fragment the marks in these files make: an element per mark, and the relations each names. */
-export function marksFragment(files: MarkedFile[]): Extraction {
+export function marksFragment(files: MarkedFile[], marker = MARKER): Extraction {
   const elements: ExtractedElement[] = [];
   const relations: ExtractedRelation[] = [];
   const notes: string[] = [];
   const seen = new Map<string, string>();
   for (const { source, text } of files) {
-    const marks = findMarks(text, source);
+    const marks = findMarks(text, source, marker);
     if (marks.length === 0) notes.push(`${source}: no mark in it`);
     for (const { line, mapping } of marks) {
       const at = `${source}:${line}`;

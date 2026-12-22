@@ -9,7 +9,7 @@ import { fail } from "./cli";
 import { type ApiAnswer, CHECK_KEYS, type CheckKey, type CloudflareSettings, PHASES, cloudflareFragment, parseReading, readingFromApi, readingYaml } from "./extract/cloudflare";
 import { composeFragment, parseEnvFile } from "./extract/compose";
 import { type ExtractedElement, type Extraction, fragmentYaml } from "./extract/fragment";
-import { type MarkedFile, marksFragment } from "./extract/marks";
+import { MARKER, MARKER_WORD, type MarkedFile, marksFragment } from "./extract/marks";
 import { type PlanSettings, planFromMarkdown, planYaml } from "./extract/plan";
 import { proxyFragment } from "./extract/proxy";
 import { pinDoneViews } from "./systemPin";
@@ -44,6 +44,7 @@ import { SELF, type Source, commitOfRef, dirtyPaths, lastChange, sourceAt, withF
 //       from: app                       # optional: a repository local.yaml names; the project's own by default
 //       ref: origin/main                # optional: read its files at this ref, not from its working tree
 //       files: [.htaccess, web/prepend.php]   # the files whose `shchn:` comments are read (extract/marks.ts)
+//       marker: diagram                 # optional: the word that starts a mark, shchn by default
 //     plan:
 //       installation:                   # the plan's id, which a report's view names
 //         file: docs/installation-plan.md
@@ -386,20 +387,21 @@ function path(value: unknown, at: string): string {
 
 // ---------- marks: what a person wrote beside the code ----------
 
-function marksSettings(s: Settings, at: string): { from: string; ref?: string; files: string[] } {
-  only(s, at, ["from", "ref", "files"]);
+function marksSettings(s: Settings, at: string): { from: string; ref?: string; files: string[]; marker: string } {
+  only(s, at, ["from", "ref", "files", "marker"]);
   if (!Array.isArray(s.files) || s.files.length === 0 || !s.files.every((f) => typeof f === "string" && f.trim() !== "")) {
     throw new SystemModelError(`${at}.files: expected the files to read, a list of paths from the repository's root`);
   }
   if (s.from !== undefined && (typeof s.from !== "string" || s.from.trim() === "")) throw new SystemModelError(`${at}.from: expected the name of a source in .shchn/local.yaml`);
   if (s.ref !== undefined && (typeof s.ref !== "string" || s.ref.trim() === "")) throw new SystemModelError(`${at}.ref: expected a ref, such as origin/main`);
-  return { from: s.from === undefined ? SELF : s.from, ...(s.ref === undefined ? {} : { ref: s.ref }), files: s.files as string[] };
+  if (s.marker !== undefined && (typeof s.marker !== "string" || !MARKER_WORD.test(s.marker))) throw new SystemModelError(`${at}.marker: expected the word that starts a mark, such as diagram`);
+  return { from: s.from === undefined ? SELF : s.from, ...(s.ref === undefined ? {} : { ref: s.ref }), files: s.files as string[], marker: s.marker === undefined ? MARKER : s.marker };
 }
 
 function extractMarks(root: string, settings: Settings, at: string): Extraction {
-  const { from, files } = marksSettings(settings, at);
+  const { from, files, marker } = marksSettings(settings, at);
   const read: MarkedFile[] = files.map((file) => ({ source: from === SELF ? file : `${from}:${file}`, text: readText(root, file, `${at}.files`) }));
-  return marksFragment(read);
+  return marksFragment(read, marker);
 }
 
 function readText(root: string, file: string, at: string): string {
