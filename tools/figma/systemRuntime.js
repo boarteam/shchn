@@ -316,8 +316,10 @@ const at = (id) => {
 };
 const counts = { boxes: 0, edges: 0 };
 
+const containerNodes = [];
 for (const spec of scene.boxes.filter((b) => b.container)) {
   const node = await box(spec, body);
+  containerNodes.push(node);
   const p = at(spec.id);
   node.primaryAxisSizingMode = 'FIXED';
   node.counterAxisSizingMode = 'FIXED';
@@ -358,6 +360,37 @@ for (const edge of scene.edges) {
   line.strokeJoin = 'ROUND';
   line.name = `Edge / ${edge.planned ? 'Planned ' + edge.kind.toLowerCase() : edge.kind} / ${edge.from} → ${edge.to}`;
   counts.edges++;
+}
+
+// A container's name over the lines, on a plate the colour of what is behind it, so that a line that
+// crosses the name passes under it, wherever the layout routes it (svg.ts draws the same). The container
+// stays under the lines with its header hidden; a copy of it, cleared of all but the header, goes above them.
+const PLATE_V = 4, PLATE_H = 6;
+const solidOf = (fills) => (Array.isArray(fills) ? fills.find((f) => f.type === 'SOLID' && f.visible !== false && (f.opacity === undefined || f.opacity > 0.99)) : undefined);
+for (const node of containerNodes) {
+  const header = node.children.find((c) => c.name === 'Header');
+  if (!header || !('paddingLeft' in header) || node.layoutMode === 'NONE') continue;
+  const around = containerNodes
+    .filter((o) => o !== node && solidOf(o.fills) && node.x >= o.x && node.y >= o.y && node.x + 40 <= o.x + o.width && node.y + 24 <= o.y + o.height)
+    .sort((a, b) => a.width * a.height - b.width * b.height)[0];
+  const plate = solidOf(node.fills) || (around && solidOf(around.fills)) || solidOf(report.fills) || { type: 'SOLID', color: { r: 1, g: 1, b: 1 } };
+  const top = header.paddingTop, left = header.paddingLeft;
+  const label = node.clone();
+  body.appendChild(label);
+  label.x = node.x; label.y = node.y;
+  label.name = `Zone label / ${node.name}`;
+  label.fills = []; label.strokes = []; label.effects = [];
+  for (const child of label.children) if (child.name !== 'Header') child.visible = false;
+  label.paddingTop = Math.max(0, top - PLATE_V);
+  label.paddingLeft = Math.max(0, left - PLATE_H);
+  const h = label.children.find((c) => c.name === 'Header');
+  h.paddingTop = PLATE_V; h.paddingBottom = PLATE_V; h.paddingLeft = PLATE_H; h.paddingRight = PLATE_H;
+  if (h.layoutSizingHorizontal !== 'HUG') h.layoutSizingHorizontal = 'HUG';
+  const row = h.children.find((c) => c.name === 'Title row');
+  if (row && 'paddingRight' in row) row.paddingRight = 0;
+  h.fills = [plate];
+  h.cornerRadius = 6;
+  header.visible = false;
 }
 
 for (const spec of scene.boxes.filter((b) => !b.container)) {

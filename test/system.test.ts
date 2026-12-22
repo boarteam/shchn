@@ -779,6 +779,33 @@ describe("a picture drawn without Figma", () => {
     expect(new Set(meaningX).size).toBe(1);
   });
 
+  it("draws a container's name over the lines, on a plate the colour of what is behind it", async () => {
+    const { model, report, plans } = shop();
+    const scene = systemScene(model, report, plans);
+    const m: Measures = { boxes: {}, containers: {}, labels: {}, frame: { planInset: 96 } };
+    for (const b of scene.boxes) {
+      if (b.container) m.containers[b.id] = { top: 60, left: 18, right: 18, bottom: 18, minWidth: 300, minHeight: 78 };
+      else m.boxes[b.id] = { w: 180, h: 59 };
+    }
+    for (const e of scene.edges) if (e.label) m.labels[e.id] = { w: 98, h: 18 };
+    const { svg } = sceneSvg(scene, await layoutScene(scene, m), { assets: {}, measure: fake });
+    // the picture ends where the legend starts, which draws sample lines of its own
+    const legend = svg.indexOf(">LEGEND</text>");
+    // a line is a path (a box's border is a rect), its arrowhead a closed path after it
+    const lastLine = svg.lastIndexOf('<path d="M', legend);
+    const host = scene.boxes.find((b) => b.component === "Host");
+    const zone = scene.boxes.find((b) => b.component === "Zone");
+    for (const b of [host, zone]) {
+      const name = b?.text.Name ?? "";
+      expect(name).not.toBe("");
+      const at = svg.lastIndexOf(`>${name}</text>`, legend);
+      expect(at).toBeGreaterThan(lastLine);
+      // the plate is the rect drawn just before the name's icon and text, filled, with no border
+      const plate = svg.slice(0, at).lastIndexOf("<rect ");
+      expect(svg.slice(plate, svg.indexOf("/>", plate))).toMatch(/fill="#[0-9a-f]{6}" rx="6"|rx="6"[^>]*fill="#[0-9a-f]{6}"/);
+    }
+  });
+
   it("embeds its fonts as subsets, and gives the same bytes every time, as SVG and as PNG", async () => {
     const root = await measuredShop();
     const a = await svgOf(loadProject(root), "installation-1");

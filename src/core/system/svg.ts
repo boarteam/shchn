@@ -193,28 +193,58 @@ const BADGE: Record<string, { icon: string; fill?: ColorToken; text: ColorToken;
   Development: { icon: "Icon/Development", fill: "env/development/bg", text: "env/development/fg", dashed: false },
 };
 
-function host(c: Canvas, b: SceneBox, r: Rect): void {
+// A container is drawn in two passes: its frame under the lines, and its name over them, on a plate
+// the colour of what is behind the name, so that a line crossing the name passes under it rather than
+// through it, wherever the layout routes the line (PLATE_* is the plate's margin around the name).
+const PLATE_X = 6;
+const PLATE_Y = 4;
+
+function host(c: Canvas, r: Rect): void {
   c.rect(r, { fill: color("infra/host/bg"), stroke: color("infra/host/border"), strokeWidth: 1.5, radius: 12 });
-  c.asset("Icon/Host", r.x + 18, r.y + 15, 16);
+}
+
+function hostName(c: Canvas, b: SceneBox, r: Rect): void {
   const name = b.text.Name ?? b.id;
-  c.text(name, r.x + 42, r.y + 15, TEXT.hostName, color("text/primary"));
   const kind = b.variant.Kind ?? "Development";
   const badge = BADGE[kind] ?? (BADGE.Development as (typeof BADGE)[string]);
   const bx = r.x + 42 + c.width(name, TEXT.hostName) + 8;
   const bw = 8 + 12 + 4 + c.width(kind, TEXT.label) + 8;
+  const detail = b.flags["Show detail"] && b.text.Detail ? b.text.Detail : "";
+  const right = Math.max(bx + bw, detail ? r.x + 18 + c.width(detail, TEXT.detail) : 0);
+  const bottom = detail ? r.y + 34 + TEXT.detail.lineHeight : r.y + 32;
+  c.rect({ x: r.x + 18 - PLATE_X, y: r.y + 14 - PLATE_Y, w: right + PLATE_X - (r.x + 18 - PLATE_X), h: bottom + PLATE_Y - (r.y + 14 - PLATE_Y) }, { fill: color("infra/host/bg"), radius: 6 });
+  c.asset("Icon/Host", r.x + 18, r.y + 15, 16);
+  c.text(name, r.x + 42, r.y + 15, TEXT.hostName, color("text/primary"));
   c.rect({ x: bx, y: r.y + 14, w: bw, h: 18 }, { ...(badge.fill ? { fill: color(badge.fill) } : {}), ...(badge.dashed ? { stroke: color("env/outline"), strokeWidth: 1, dash: [3, 2] } : {}), radius: 9 });
   c.asset(badge.icon, bx + 8, r.y + 17, 12);
   c.text(kind, bx + 24, r.y + 17, TEXT.label, color(badge.text));
-  if (b.flags["Show detail"] && b.text.Detail) c.text(b.text.Detail, r.x + 18, r.y + 34, TEXT.detail, color("text/secondary"));
+  if (detail) c.text(detail, r.x + 18, r.y + 34, TEXT.detail, color("text/secondary"));
   if (b.logo && b.flags["Show logo"]) c.asset(b.logo, r.x + r.w - 32, r.y + 12, 16);
 }
 
 function zone(c: Canvas, b: SceneBox, r: Rect): void {
   const kind = b.variant.Kind ?? "Network";
   c.rect(r, { stroke: color("infra/zone/border"), strokeWidth: 1.5, radius: 12, ...(kind === "Engine" ? {} : { dash: [6, 4] }) });
+}
+
+/** A zone has no fill: its plate takes the colour of what is around it. */
+function zoneName(c: Canvas, b: SceneBox, r: Rect, plate: string): void {
+  const kind = b.variant.Kind ?? "Network";
+  const name = b.text.Name ?? b.id;
+  const nx = r.x + 40 + c.width(kind, TEXT.label) + 6;
+  c.rect({ x: r.x + 18 - PLATE_X, y: r.y + 10 - PLATE_Y, w: nx + c.width(name, TEXT.zoneName) + PLATE_X - (r.x + 18 - PLATE_X), h: 16 + 2 * PLATE_Y }, { fill: plate, radius: 6 });
   c.asset(b.logo ?? ZONE_ICON[kind] ?? "Icon/Network", r.x + 18, r.y + 10, 16);
   c.text(kind, r.x + 40, r.y + 12, TEXT.label, color("infra/zone/fg"));
-  c.text(b.text.Name ?? b.id, r.x + 40 + c.width(kind, TEXT.label) + 6, r.y + 11, TEXT.zoneName, color("text/secondary"));
+  c.text(name, nx, r.y + 11, TEXT.zoneName, color("text/secondary"));
+}
+
+/** The colour behind a point: the smallest filled container around it, or the page's. */
+function behind(containers: Array<{ b: SceneBox; r: Rect }>, self: SceneBox, x: number, y: number): string {
+  const around = containers
+    .filter(({ b, r }) => b !== self && b.component !== "Zone" && x >= r.x && y >= r.y && x <= r.x + r.w && y <= r.y + r.h)
+    .sort((p, q) => p.r.w * p.r.h - q.r.w * q.r.h)[0];
+  if (!around) return color("surface/canvas");
+  return around.b.component === "Host" ? color("infra/host/bg") : color("infra/card/bg");
 }
 
 /** A line along its route, an equilateral arrowhead at its end when it has one, as Figma's cap draws it at 1.5 px. */
@@ -347,20 +377,26 @@ export function sceneSvg(scene: SystemScene, placement: Placement, o: SvgOptions
   }
   y += GAP.section;
 
-  // The picture: containers, then lines, then boxes on top, then the lines' labels
+  // The picture: containers, then lines, then the containers' names and the boxes on top, then the lines' labels
   const top = y;
   const at = (r: Rect): Rect => ({ x: r.x + x, y: r.y + top, w: r.w, h: r.h });
   const placed = (id: string): Rect | undefined => (placement.boxes[id] ? at(placement.boxes[id] as Rect) : undefined);
-  for (const b of scene.boxes.filter((b) => b.container)) {
+  const containers = scene.boxes.filter((b) => b.container).flatMap((b) => {
     const r = placed(b.id);
-    if (!r) continue;
-    if (b.component === "Host") host(c, b, r);
+    return r ? [{ b, r }] : [];
+  });
+  for (const { b, r } of containers) {
+    if (b.component === "Host") host(c, r);
     else if (b.component === "Zone") zone(c, b, r);
     else card(c, b, r);
   }
   for (const e of scene.edges) {
     const route = placement.edges[e.id];
     if (route && route.points.length >= 2) edge(c, e, route.points.map((p) => ({ x: p.x + x, y: p.y + top })));
+  }
+  for (const { b, r } of containers) {
+    if (b.component === "Host") hostName(c, b, r);
+    else if (b.component === "Zone") zoneName(c, b, r, behind(containers, b, r.x + 18, r.y + 10));
   }
   for (const b of scene.boxes.filter((b) => !b.container)) {
     const r = placed(b.id);
