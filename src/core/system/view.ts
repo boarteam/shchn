@@ -15,6 +15,8 @@ import { type Element, type Relation, RELATION_KINDS, type RelationKind, type Sy
 //   hide: [mailer]                 # left out, with everything it holds
 //   relations: [calls, starts, writes, stands-in-for]
 //   titles: { worker: Order worker }   # this picture's own name for an element
+//   checks: rows                    # a check that says what it lets through as a wide Rule; cards by default
+//   legend: { call: "...", read: "...", chips: { Refuses: "..." } }   # a mark's meaning where the default does not fit
 //   layout:                         # where each box goes: decided once, by Claude or a person (`npm run system -- place`)
 //     direction: right
 //     columns:                      # per container: its columns, each a list of ids from top to bottom
@@ -55,6 +57,13 @@ export interface View {
   states: "steps" | "plain" | "none";
   /** The meaning of each mark in the legend, where the default does not fit this picture. */
   legend: Partial<Record<LegendMark, string>>;
+  /** The meaning of each action chip in the legend, by the chip's word ("Refuses", "Blocks for a day"). */
+  chips: Record<string, string>;
+  /**
+   * How a check is drawn: `cards` (the default), each a Check; `rows`, each check that says what it lets through a
+   * Rule, a wide row, for a picture of the rules a check is made of.
+   */
+  checks: "cards" | "rows";
   layout: Layout;
   drawn?: { page: string; frame?: string };
   /** A report's plan: drawn as a strip across its header, the report's phase marked, in the report's status. */
@@ -125,7 +134,7 @@ export interface Layout {
 /** The key of `layout.columns` for what sits at the picture's top level. */
 export const TOP = "picture";
 
-export const LEGEND_MARKS = ["call", "planned", "stands-in-for", "proved", "not-yet", "real"] as const;
+export const LEGEND_MARKS = ["call", "planned", "read", "stands-in-for", "proved", "not-yet", "real"] as const;
 export type LegendMark = (typeof LEGEND_MARKS)[number];
 
 /** Relations drawn unless a view lists its own: all but start order. */
@@ -183,18 +192,26 @@ function belowOf(value: unknown, at: string): Record<string, string> {
   return Object.fromEntries(Object.entries(value).map(([id, from]) => [id, text(from, `${at}.${id}`)]));
 }
 
+/** What a project sets once for all its views (config.yaml's `defaults:`), and a view may still say otherwise. */
+export interface ViewDefaults {
+  direction?: "right" | "down";
+}
+
 /** Reads a view from YAML. `file` names it in messages and, without an `id`, gives its id. */
-export function parseView(source: string, file: string): View {
+export function parseView(source: string, file: string, defaults: ViewDefaults = {}): View {
   let raw: unknown;
   try {
     raw = parse(source);
   } catch (error) {
     throw new SystemModelError(`${file}: not valid YAML: ${error instanceof Error ? error.message : String(error)}`);
   }
-  const d = dict(raw, file, ["id", "goal", "frame", "status", "as_of", "show", "hide", "relations", "titles", "logos", "images", "states", "legend", "layout", "drawn", "plan", "card"]);
+  const d = dict(raw, file, ["id", "goal", "frame", "status", "as_of", "show", "hide", "relations", "titles", "logos", "images", "states", "checks", "legend", "layout", "drawn", "plan", "card"]);
   const frame = dict(d.frame, `${file}: frame`, ["eyebrow", "title", "summary", "source"]);
   const layout = d.layout === undefined ? {} : dict(d.layout, `${file}: layout`, ["direction", "columns", "below"]);
-  const legend = d.legend === undefined ? {} : dict(d.legend, `${file}: legend`, LEGEND_MARKS);
+  const { chips: chipsRaw, ...legend } = d.legend === undefined ? {} : dict(d.legend, `${file}: legend`, [...LEGEND_MARKS, "chips"]);
+  const chips = chipsRaw === undefined ? {} : dict(chipsRaw, `${file}: legend.chips`, Object.keys(chipsRaw as object));
+  const checks = d.checks ?? "cards";
+  if (checks !== "cards" && checks !== "rows") throw new SystemModelError(`${file}: checks: expected cards or rows`);
   const titles = d.titles === undefined ? {} : dict(d.titles, `${file}: titles`, Object.keys(d.titles as object));
   const drawn = d.drawn === undefined ? undefined : dict(d.drawn, `${file}: drawn`, ["page", "frame"]);
   const plan = d.plan === undefined ? undefined : dict(d.plan, `${file}: plan`, ["id", "phase", "title", "note", "marker"]);
@@ -203,7 +220,7 @@ export function parseView(source: string, file: string): View {
     if (!RELATION_KINDS.includes(r as RelationKind)) throw new SystemModelError(`${file}: relations[${i}]: expected one of ${RELATION_KINDS.join(", ")}, got "${r}"`);
     return r as RelationKind;
   });
-  const direction = layout.direction ?? "right";
+  const direction = layout.direction ?? defaults.direction ?? "right";
   if (direction !== "right" && direction !== "down") throw new SystemModelError(`${file}: layout.direction: expected right or down`);
   const show = texts(d.show, `${file}: show`);
   if (show.length === 0) throw new SystemModelError(`${file}: show: name at least one element`);
@@ -227,6 +244,8 @@ export function parseView(source: string, file: string): View {
     images: flag(d.images, `${file}: images`, false),
     states: statesOf(d.states, `${file}: states`),
     legend: Object.fromEntries(Object.entries(legend).map(([k, v]) => [k, text(v, `${file}: legend.${k}`)])),
+    chips: Object.fromEntries(Object.entries(chips).map(([k, v]) => [k, text(v, `${file}: legend.chips.${k}`)])),
+    checks,
     layout: {
       direction,
       ...(layout.columns === undefined ? {} : { columns: columnsOf(layout.columns, `${file}: layout.columns`) }),

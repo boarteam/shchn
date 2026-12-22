@@ -10,18 +10,18 @@ import { checkPlacement } from "../src/core/system/placement";
 import { type SceneBox, type SystemScene, systemScene } from "../src/core/system/scene";
 import { type PlanData, barWidths, parsePlan, planStrip, stripMinWidth } from "../src/core/system/plan";
 import { cardOf, cardSvg } from "../src/core/system/card";
-import { FONTS, iconsOf, sceneSvg } from "../src/core/system/svg";
+import { FONTS, frameText, iconsOf, sceneSvg } from "../src/core/system/svg";
 import type { TextMeasure } from "../src/core/system/svgTheme";
 import { type View, parseView, selectView } from "../src/core/system/view";
 import type { SceneJson } from "../src/core/system/web";
 import { planFromMarkdown, planYaml, sizeOf } from "../tools/lib/extract/plan";
 import { evidenceExtraction, evidenceYaml, parseEvidence } from "../tools/lib/systemExtract";
 import { dataFor, pinDoneViews, pinView } from "../tools/lib/systemPin";
-import { pngOf, readMeasures, renderPng, svgOf, writeMeasures } from "../tools/lib/systemSvg";
+import { pngOf, readMeasures, renderPng, svgOf, textOf, writeMeasures } from "../tools/lib/systemSvg";
 import { teaserOf } from "../tools/lib/systemTeaser";
 import { sceneJsonOf } from "../tools/lib/systemWeb";
 import { placementBrief, placingRules, writePlacement } from "../tools/lib/systemPlace";
-import { loadProject, readPlans } from "../tools/lib/systemProject";
+import { configFrom, loadProject, readPlans } from "../tools/lib/systemProject";
 
 const SHOP = new URL("../examples/system/shop/.shchn/", import.meta.url).pathname;
 
@@ -666,10 +666,10 @@ relations:
     return m;
   };
 
-  it("is a Zone of kind Engine, named with its platform, its icon the logo of its technology", () => {
+  it("is a Zone of kind Engine, named with its platform, with an icon of its own and its technology's logo top-right", () => {
     const engine = systemScene(model, view).boxes.find((b) => b.id === "engine");
-    expect(engine).toMatchObject({ component: "Zone", variant: { Kind: "Engine" }, text: { Name: "Docker Engine · linux/amd64" }, logo: "Logo/Docker" });
-    expect(iconsOf(engine as SceneBox).icon).toBe("Logo/Docker");
+    expect(engine).toMatchObject({ component: "Zone", variant: { Kind: "Engine" }, text: { Name: "Docker Engine · linux/amd64" }, logo: "Logo/Docker", flags: { "Show logo": true, "Show name": true } });
+    expect(iconsOf(engine as SceneBox).icon).toBe("Icon/Engine");
     const facts = checkView(model, view).backlog.map((f) => `${f.kind}:${f.of}`);
     expect(facts).toContain("technology:engine");
     expect(facts).not.toContain("technology:net");
@@ -694,10 +694,11 @@ elements:
     );
     const boxes = systemScene(cats, catsView).boxes;
     const zone = (id: string): SceneBox => boxes.find((b) => b.id === id) as SceneBox;
-    expect(zone("cluster")).toMatchObject({ component: "Zone", variant: { Kind: "Engine" }, logo: "Logo/Kubernetes" });
-    expect(iconsOf(zone("cluster")).icon).toBe("Logo/Kubernetes");
-    expect(zone("docker").logo).toBeUndefined();
-    expect(iconsOf(zone("docker")).icon).toBe("Logo/Docker");
+    expect(zone("cluster")).toMatchObject({ component: "Zone", variant: { Kind: "Engine" }, logo: "Logo/Kubernetes", flags: { "Show logo": true } });
+    expect(iconsOf(zone("cluster")).icon).toBe("Icon/Engine");
+    // An engine that names no technology shows Docker's logo, in its top-right corner as every zone's
+    expect(zone("docker")).toMatchObject({ logo: "Logo/Docker", flags: { "Show logo": true } });
+    expect(iconsOf(zone("docker")).icon).toBe("Icon/Engine");
     expect(cardOf(cats, catsView, undefined).where.map((w) => w.logo)).toEqual(["Logo/macOS", "Logo/Kubernetes", "Logo/Docker"]);
   });
 
@@ -911,6 +912,163 @@ describe("a report's card", () => {
       const a = await teaserOf(loadProject(root), "installation-1");
       expect(a.subarray(1, 4).toString()).toBe("PNG");
       expect((await teaserOf(loadProject(root), "installation-1")).equals(a)).toBe(true);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 30_000);
+});
+
+describe("the checks on a request's path", () => {
+  // The Shop behind an edge service that filters requests: who sends them, the checks each passes, what each does to a
+  // request it stops, and where a request ends. Invented, as every example here.
+  const EDGE_SHOP = `writer: hand
+elements:
+  - { id: internet, kind: zone, type: internet, title: The internet }
+  - { id: shopper, kind: external, type: live, in: internet, role: sender, actor: person, title: A shopper, caption: browses and buys }
+  - { id: bot, kind: external, type: live, in: internet, role: sender, actor: bot, threat: true, title: A bot, caption: tries every coupon code }
+  - { id: edge, kind: zone, type: edge, tech: cloudflare, title: Front door }
+  - { id: first, kind: zone, type: step, step: 1, in: edge, title: Rules }
+  - { id: edge-rules, kind: service, in: first, role: check, does: [blocks, challenges], title: Bot rules, stops: networks that sent bots before, lets_through: any other network }
+  - { id: edge-header, kind: service, in: edge, title: Edge header, adds: a header that proves the request came through the edge }
+  - { id: server, kind: host, type: production, title: The shop's server }
+  - { id: guard, kind: zone, type: script, in: server, title: Cart guard }
+  - { id: cart-guard, kind: service, in: guard, role: check, does: [refuses], title: Price check, stops: an order whose price was changed in the browser }
+  - { id: other-shops, kind: service, in: guard, role: check, does: [redirects], title: Old address, stops: a request for the shop's old address }
+  - { id: deny-list, kind: store, type: list, in: guard, title: Deny list }
+  - { id: refused, kind: outcome, type: refused, in: server, title: Refused, caption: an error page; nothing runs }
+  - { id: shop, kind: service, in: server, title: The shop }
+relations:
+  - { from: shopper, to: edge-rules, kind: calls }
+  - { from: bot, to: edge-rules, kind: calls }
+  - { from: edge-rules, to: edge-header, kind: calls }
+  - { from: edge-header, to: cart-guard, kind: calls }
+  - { from: cart-guard, to: refused, kind: calls }
+  - { from: cart-guard, to: shop, kind: calls }
+  - { from: cart-guard, to: deny-list, kind: reads }
+  - { from: other-shops, to: deny-list, kind: reads }
+  - { from: other-shops, to: deny-list, kind: writes }
+`;
+  const model = loadModel([{ file: "model/hand.yaml", text: EDGE_SHOP }]);
+  const viewOf = (extra = "") => parseView(`goal: G\nframe: { eyebrow: SHOP · EDGE, title: What a request to the shop passes, summary: [Every request passes the edge first.], source: "the shop's rules" }\nshow: [internet, edge, server]\nstates: none\n${extra}`, "views/edge.yaml");
+  const box = (scene: SystemScene, id: string): SceneBox => scene.boxes.find((b) => b.id === id) as SceneBox;
+
+  it("draws a sender as an Actor, a check as a Check with its chip, a transform, an outcome and the new zones", () => {
+    const scene = systemScene(model, viewOf());
+    expect(box(scene, "shopper")).toMatchObject({ component: "Actor", variant: { Kind: "Person", Threat: "No" }, text: { Name: "A shopper", Caption: "Browses and buys" } });
+    expect(box(scene, "bot")).toMatchObject({ component: "Actor", variant: { Kind: "Bot", Threat: "Yes" } });
+    expect(box(scene, "edge-rules")).toMatchObject({ component: "Check", text: { Name: "Bot rules", Stops: "Networks that sent bots before" }, chip: { label: "Blocks or challenges", tone: "Stop" } });
+    expect(box(scene, "other-shops").chip).toEqual({ label: "Redirects", tone: "Redirect" });
+    expect(box(scene, "edge-header")).toMatchObject({ component: "Transform", text: { Does: "A header that proves the request came through the edge" }, chip: { label: "Adds", tone: "Change" } });
+    expect(box(scene, "refused")).toMatchObject({ component: "Outcome", variant: { Kind: "Refused" }, text: { Caption: "An error page; nothing runs" } });
+    expect(box(scene, "deny-list")).toMatchObject({ component: "Store", variant: { Kind: "List" } });
+    // A zone shows its technology's logo top-right, a step its number, and one named for its kind the kind alone
+    expect(box(scene, "edge")).toMatchObject({ component: "Zone", variant: { Kind: "Edge" }, logo: "Logo/Cloudflare", flags: { "Show logo": true, "Show name": true } });
+    expect(iconsOf(box(scene, "edge")).icon).toBe("Icon/Edge");
+    expect(box(scene, "first")).toMatchObject({ variant: { Kind: "Step" }, text: { Step: "Step 1", Name: "Rules" } });
+    expect(iconsOf(box(scene, "first")).label).toBe("Step 1");
+    expect(box(scene, "internet")).toMatchObject({ variant: { Kind: "Internet" }, flags: { "Show name": false } });
+    expect(box(scene, "guard")).toMatchObject({ variant: { Kind: "Script" } });
+    // None of them carries Badges or a logo
+    for (const id of ["shopper", "edge-rules", "edge-header", "refused"]) expect(box(scene, id)).toMatchObject({ tags: [], flags: {} });
+    expect(box(scene, "edge-rules").logo).toBeUndefined();
+  });
+
+  it("draws a check that says what it lets through as a Rule on a picture of a check's rules", () => {
+    expect(box(systemScene(model, viewOf("checks: rows\n")), "edge-rules")).toMatchObject({ component: "Rule", text: { Stops: "Networks that sent bots before", "Lets through": "Any other network" } });
+    // and a check that does not say it stays a Check
+    expect(box(systemScene(model, viewOf("checks: rows\n")), "cart-guard").component).toBe("Check");
+    expect(error(() => viewOf("checks: tiles\n"))).toMatch(/checks: expected cards or rows/);
+  });
+
+  it("draws a read from what is read to the one that reads it, dashed, unless a call or a write joins the two already", () => {
+    const scene = systemScene(model, viewOf());
+    const reads = scene.edges.filter((e) => e.kind === "Read");
+    expect(reads).toEqual([{ id: "reads:cart-guard -> deny-list", from: "deny-list", to: "cart-guard", kind: "Read", planned: false, arrow: true }]);
+    expect(scene.edges.some((e) => e.from === "other-shops" && e.to === "deny-list" && e.kind === "Call")).toBe(true);
+  });
+
+  it("gives the legend a row per chip word first, then the lines, each in the view's words where it gives them", () => {
+    const scene = systemScene(model, viewOf('legend: { read: "A list read for every request", chips: { Refuses: "The shop answers with an error" } }\n'));
+    expect(scene.legend.rows.map((r) => r.chip?.label ?? r.mark)).toEqual(["Blocks", "Challenges", "Adds", "Refuses", "Redirects", "call", "read"]);
+    expect(scene.legend.rows.find((r) => r.chip?.label === "Refuses")?.meaning).toBe("The shop answers with an error");
+    expect(scene.legend.rows.find((r) => r.chip?.label === "Adds")?.chip?.tone).toBe("Change");
+    expect(scene.legend.rows.find((r) => r.chip?.label === "Redirects")?.chip?.tone).toBe("Redirect");
+    expect(scene.legend.rows.find((r) => r.mark === "read")).toMatchObject({ edge: "Read", meaning: "A list read for every request" });
+  });
+
+  it("asks no state of a sender or an outcome, and counts a check's words as facts a person gave", () => {
+    const result = checkView(model, parseView("goal: G\nframe: { eyebrow: E, title: T }\nshow: [internet, edge, server]\n", "views/v.yaml"));
+    expect(result.warnings.filter((w) => /^(shopper|bot|refused|internet|edge):.*no state/.test(w))).toEqual([]);
+    const words = result.backlog.filter((f) => f.kind === "words").map((f) => f.of);
+    expect(words).toContain("edge-rules");
+    expect(words).toContain("refused");
+  });
+
+  const fake: TextMeasure = { width: (t, st) => [...t].length * st.size * 0.6, extents: (st) => ({ ascender: st.size, descender: -st.size * 0.25 }) };
+  const measured = (scene: SystemScene): Measures => {
+    const m: Measures = { boxes: {}, containers: {}, labels: {} };
+    for (const b of scene.boxes) {
+      if (b.container) m.containers[b.id] = { top: 34, left: 18, right: 18, bottom: 18, minWidth: 200, minHeight: 52 };
+      else m.boxes[b.id] = { w: 220, h: 86 };
+    }
+    return m;
+  };
+
+  it("is drawn without Figma: every part's text and chip, a read dashed, a zone's logo top-right", async () => {
+    const scene = systemScene(model, viewOf());
+    const placement = await layoutScene(scene, measured(scene));
+    const assets = Object.fromEntries(["Icon/Edge", "Icon/Filter", "Icon/Key", "Icon/Person", "Icon/Bot", "Icon/Refused", "Logo/Cloudflare"].map((n) => [n, { w: 16, h: 16, svg: `<path data-asset="${n}"/>` }]));
+    const { svg } = sceneSvg(scene, placement, { assets, measure: fake });
+    for (const text of ["A shopper", "A bot", "Bot rules", "Blocks or challenges", "Adds", "Redirects", "Refused", "EDGE", "STEP 1", "SCRIPT", "LIST"]) expect(svg).toContain(text);
+    // The internet zone is named by its kind alone
+    expect(svg).not.toContain(">The internet</text>");
+    for (const asset of ["Icon/Edge", "Icon/Key", "Icon/Bot", "Icon/Refused", "Logo/Cloudflare"]) expect(svg).toContain(`data-asset="${asset}"`);
+    expect(svg).toContain('stroke-dasharray="5 4"');
+    // A threat's outline, a refusal's and a redirect's colours
+    for (const hex of ["#f87171", "#fee2e2", "#eff6ff"]) expect(svg).toContain(hex);
+  });
+
+  it("draws the picture alone with --body, and prints the frame's text for the page", async () => {
+    const scene = systemScene(model, viewOf());
+    const placement = await layoutScene(scene, measured(scene));
+    const full = sceneSvg(scene, placement, { assets: {}, measure: fake });
+    const body = sceneSvg(scene, placement, { assets: {}, measure: fake, body: true });
+    expect(full.svg).toContain("What a request to the shop passes");
+    // Its <title> still names it for a screen reader; nothing of the frame is drawn
+    for (const text of ["What a request to the shop passes", "SHOP · EDGE", "the shop's rules", "Every request passes the edge first."]) expect(body.svg).not.toContain(`>${text}</text>`);
+    expect(body.svg).toContain("LEGEND");
+    expect(body.width).toBeLessThan(full.width);
+    expect(frameText(scene)).toBe("**SHOP · EDGE**\n\n# What a request to the shop passes\n\nEvery request passes the edge first.\n\n_the shop's rules_\n");
+  });
+
+  it("takes the project's defaults: the flow's direction, and the frame's text on the page", () => {
+    const root = mkdtempSync(join(tmpdir(), "shchn-defaults-"));
+    try {
+      expect(configFrom(root, "defaults: { direction: down, frame: page }\n").defaults).toEqual({ direction: "down", frame: "page" });
+      expect(configFrom(root, undefined).defaults).toEqual({ frame: "image" });
+      expect(error(() => configFrom(root, "defaults: { frame: poster }\n"))).toMatch(/defaults.frame: expected image or page/);
+      expect(parseView("goal: G\nframe: { eyebrow: E, title: T }\nshow: [a]\n", "views/v.yaml", { direction: "down" }).layout.direction).toBe("down");
+      expect(parseView("goal: G\nframe: { eyebrow: E, title: T }\nshow: [a]\nlayout: { direction: right }\n", "views/v.yaml", { direction: "down" }).layout.direction).toBe("right");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("draws a measured project's picture alone when its config says the frame's text is the page's", async () => {
+    const root = mkdtempSync(join(tmpdir(), "shchn-edge-"));
+    try {
+      mkdirSync(join(root, ".shchn", "model"), { recursive: true });
+      mkdirSync(join(root, ".shchn", "views"), { recursive: true });
+      writeFileSync(join(root, ".shchn", "config.yaml"), "defaults: { direction: down, frame: page }\n");
+      writeFileSync(join(root, ".shchn", "model", "hand.yaml"), EDGE_SHOP);
+      writeFileSync(join(root, ".shchn", "views", "edge.yaml"), "goal: G\nframe: { eyebrow: SHOP · EDGE, title: What a request to the shop passes }\nshow: [internet, edge, server]\nstates: none\n");
+      const project = loadProject(root);
+      expect(project.views.get("edge")?.layout.direction).toBe("down");
+      writeMeasures(project, "edge", measured(systemScene(project.model, project.views.get("edge") as View)));
+      const picture = await svgOf(loadProject(root), "edge");
+      expect(picture.svg).not.toContain(">What a request to the shop passes</text>");
+      expect((await svgOf(loadProject(root), "edge", undefined, false)).svg).toContain(">What a request to the shop passes</text>");
+      expect(textOf(loadProject(root), "edge")).toContain("# What a request to the shop passes");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

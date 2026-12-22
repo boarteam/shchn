@@ -1,7 +1,7 @@
 {
   "about": "The design system's published components the system pictures are built from, by name, with the key a file that uses the library imports them by. Written by `npm run system -- library`, from the design file.",
   "file": "uXleHZDGwIuBGfobMzhrZl",
-  "read": "2026-12-12",
+  "read": "2026-12-22",
   "components": {
     "Report frame": {
       "key": "943e2f16552d688f75864f6305667426ae8387b3",
@@ -55,6 +55,30 @@
       "key": "1ede682cff249a7ff8ed4c044e9b2194b83b0f94",
       "set": true
     },
+    "Check": {
+      "key": "9ae81b07ff5872bace53a43785827303708518a5",
+      "set": false
+    },
+    "Rule": {
+      "key": "810bb7ce01e99395a0caefbf5643dc511375a5e6",
+      "set": false
+    },
+    "Transform": {
+      "key": "1b2475a88646dc3537d877cd63cc551c5f861a3b",
+      "set": false
+    },
+    "Actor": {
+      "key": "d060c441b67caeb72edf70e60d3a11b50281cd33",
+      "set": true
+    },
+    "Outcome": {
+      "key": "a090b8a25820c01e6bc92d0903fbfda2c3002626",
+      "set": true
+    },
+    "Action chip": {
+      "key": "cc873b28114e25ed9a57c071f27fcd85b46f9dd8",
+      "set": true
+    },
     "Logo/Traefik": {
       "key": "fff02edcb9021ab1db536ffe99f48874b8df58ee",
       "set": false
@@ -105,6 +129,10 @@
     },
     "Logo/Kubernetes": {
       "key": "47366b85958abbdc84fb98d74daeeee463aad046",
+      "set": false
+    },
+    "Logo/Cloudflare": {
+      "key": "91cd96aa501ee8743656a3a9c499d3b2d92082c7",
       "set": false
     }
   }

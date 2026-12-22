@@ -5,7 +5,7 @@ import { parseArgs } from "node:util";
 import { type Measures, layoutScene, missingMeasures } from "../../src/core/system/layout";
 import { SystemModelError } from "../../src/core/system/model";
 import { systemScene } from "../../src/core/system/scene";
-import { FONTS, type SvgAsset, sceneSvg } from "../../src/core/system/svg";
+import { FONTS, type SvgAsset, frameText, sceneSvg } from "../../src/core/system/svg";
 import { fail } from "./cli";
 import { loadFonts } from "./systemFonts";
 import { type PictureData, dataFor } from "./systemPin";
@@ -14,7 +14,11 @@ import { type Project, loadProject, viewOf } from "./systemProject";
 // A view as one standalone SVG, and as a PNG, from the same data as its Figma picture,
 // with no Figma and no LLM:
 //
-//   npm run system -- svg <project> <view> [--out picture.svg] [--png picture.png]
+//   npm run system -- svg <project> <view> [--out picture.svg] [--png picture.png] [--body | --full]
+//   npm run system -- text <project> <view>          # the frame's text, for the page a body-only image is shown on
+//
+// With `--body`, or `defaults: { frame: page }` in config.yaml, the image is the picture and its
+// legend alone, and its eyebrow, title, summary and source are the page's, printed by `text`.
 //
 // The boxes are at the sizes Figma measured, kept with the view in
 // .shchn/measures/<view>.json (the measure pass writes it, through the plugin or the
@@ -54,8 +58,8 @@ export interface Picture {
   glyphs: Map<string, Set<string>>;
 }
 
-/** The view as one standalone SVG, its fonts embedded. `data` is what it is drawn from: `dataFor`'s by default. */
-export async function svgOf(project: Project, viewId: string, data?: PictureData): Promise<Picture> {
+/** The view as one standalone SVG, its fonts embedded. `data` is what it is drawn from: `dataFor`'s by default; `body`, the picture alone, the project's `defaults.frame` by default. */
+export async function svgOf(project: Project, viewId: string, data?: PictureData, body = project.config.defaults.frame === "page"): Promise<Picture> {
   const view = viewOf(project, viewId);
   const from = data ?? dataFor(project, view);
   const scene = systemScene(from.model, view, from.plans);
@@ -64,13 +68,27 @@ export async function svgOf(project: Project, viewId: string, data?: PictureData
   if (missing.length > 0) throw new SystemModelError(`${viewId}: no measure for ${missing.join(", ")}: the picture changed since it was measured; run the measure pass again`);
   const placement = await layoutScene(scene, measures);
   const fonts = await loadFonts();
-  const result = sceneSvg(scene, placement, { assets: assetsOf(), measure: fonts.measure });
+  const result = sceneSvg(scene, placement, { assets: assetsOf(), measure: fonts.measure, body });
   return { ...result, svg: result.svg.replace(FONTS, await fonts.fontFaces(result.glyphs)) };
 }
 
 /** The view's full picture as PNG: its SVG rendered by resvg, at `scale` (2 by default, as the teaser: a post's image is read on screens of two pixels to the point, where one at 1× blurs). `data` as for `svgOf`; the same bytes every run. */
-export async function pngOf(project: Project, viewId: string, data?: PictureData, scale = 2): Promise<Buffer> {
-  return renderPng(await svgOf(project, viewId, data), scale);
+export async function pngOf(project: Project, viewId: string, data?: PictureData, scale = 2, body?: boolean): Promise<Buffer> {
+  return renderPng(await svgOf(project, viewId, data, body), scale);
+}
+
+/** The view's frame text, as the page that shows its body-only image prints it. */
+export function textOf(project: Project, viewId: string, data?: PictureData): string {
+  const view = viewOf(project, viewId);
+  const from = data ?? dataFor(project, view);
+  return frameText(systemScene(from.model, view, from.plans));
+}
+
+export function textCommand(args: string[]): void {
+  const { positionals } = parseArgs({ args, allowPositionals: true });
+  const [root, viewId] = positionals;
+  if (!root || !viewId) fail("Usage: npm run system -- text <project> <view>");
+  process.stdout.write(textOf(loadProject(root), viewId));
 }
 
 /** A picture as PNG, by resvg, at `scale`, set in the same font subsets: the same bytes every run. */
@@ -97,11 +115,16 @@ export async function renderPng(picture: Picture, scale = 1): Promise<Buffer> {
 }
 
 export async function svgCommand(args: string[]): Promise<void> {
-  const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { out: { type: "string" }, png: { type: "string" }, scale: { type: "string", default: "1" } } });
+  const { values, positionals } = parseArgs({
+    args,
+    allowPositionals: true,
+    options: { out: { type: "string" }, png: { type: "string" }, scale: { type: "string", default: "1" }, body: { type: "boolean" }, full: { type: "boolean" } },
+  });
   const [root, viewId] = positionals;
-  if (!root || !viewId) fail("Usage: npm run system -- svg <project> <view> [--out picture.svg] [--png picture.png [--scale 2]]");
+  if (!root || !viewId) fail("Usage: npm run system -- svg <project> <view> [--out picture.svg] [--png picture.png [--scale 2]] [--body | --full]");
+  if (values.body && values.full) fail("--body and --full: one or the other");
   const project = loadProject(root);
-  const picture = await svgOf(project, viewId);
+  const picture = await svgOf(project, viewId, undefined, values.body ? true : values.full ? false : undefined);
   if (values.out) {
     writeFileSync(values.out, picture.svg);
     process.stderr.write(`Wrote ${values.out} (${picture.width}×${picture.height}, ${picture.svg.length} characters)\n`);

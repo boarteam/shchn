@@ -278,7 +278,7 @@ export function cloudflareFragment(reading: CloudflareReading, settings: Cloudfl
   const notes: string[] = [];
   if (!active) notes.push(`${reading.zone}: the zone's status is "${reading.status}", not active: no check is said to be live`);
 
-  elements.push({ id: zoneId, kind: "zone", type: "owner", tech: "cloudflare", title: "Cloudflare", home: base, source: src(reading.zone) });
+  elements.push({ id: zoneId, kind: "zone", type: "edge", tech: "cloudflare", title: "Cloudflare", home: base, source: src(reading.zone) });
 
   const chain: Array<{ id: string; phase: string; rules: string[] }> = [];
   for (const p of PHASES) {

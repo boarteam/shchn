@@ -1,9 +1,15 @@
 import { MIN_BAR, PLAN_STATUSES, type PlanData, STATUS_VARIANT, STRIP_GAP } from "./plan";
 import type { Placement, Point, Rect } from "./layout";
 import { type SystemModel, relationKey, stateOf, stepOf } from "./model";
-import type { LegendRow, SceneTag, SystemScene } from "./scene";
+import type { LegendRow, SceneBox, SceneChip, SceneTag, SystemScene } from "./scene";
 import { type SvgAsset, iconsOf } from "./svg";
 import type { View } from "./view";
+
+/** The words a part of a request's path shows beside its name, and a step zone's number: none for the other boxes. */
+function wordsOf(b: SceneBox): Record<string, string> | undefined {
+  const keys = ["Stops", "Lets through", "Does", "Caption", "Step"].filter((k) => b.text[k] !== undefined);
+  return keys.length > 0 ? Object.fromEntries(keys.map((k) => [k, b.text[k] as string])) : undefined;
+}
 
 // A laid-out scene as JSON, for a page that draws the picture itself in the browser
 // (with zoom, drag, and a part's facts on click), from the same data and placement as
@@ -57,6 +63,9 @@ export interface SceneJson {
     labelIcon?: string;
     logo?: string;
     tags: SceneTag[];
+    /** A part of a request's path: its words (what a check stops and lets through, what a transform does, a sender's or an outcome's caption), a step zone's "Step 1", and its Action chip. */
+    text?: Record<string, string>;
+    chip?: SceneChip;
     /** Its state on its kind's scale, the note on it, and its step: not-yet, proved or real. */
     state?: { is: string; note?: string; step: string };
     x: number;
@@ -149,6 +158,8 @@ export function sceneJson(
         ...icons,
         ...(b.logo && b.flags["Show logo"] ? { logo: b.logo } : {}),
         tags: b.flags["Show badges"] ? b.tags : [],
+        ...(wordsOf(b) ? { text: wordsOf(b) } : {}),
+        ...(b.chip ? { chip: b.chip } : {}),
         ...stateFor(b.id),
         ...rect(placement.boxes[b.id] as Rect),
       };

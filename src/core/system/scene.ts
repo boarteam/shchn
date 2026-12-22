@@ -13,8 +13,10 @@ import { type LegendMark, type View, selectView, titleOf } from "./view";
 //   host                          Host             Kind = Development | Production |      Name; Detail = its state
 //                                                  Rehearsal | Temporary
 //   zone                          Zone             Kind = Network | Internet | Owner |    Name, then its platform where it has one
-//                                                  Site | Engine                          ("Docker Engine · linux/amd64"); the
-//                                                                                         variant carries its own icon
+//                                                  Site | Engine | Edge | Service |       ("Docker Engine · linux/amd64"), hidden when
+//                                                  Script | Step                          it only repeats the kind ("The internet");
+//                                                                                         a step's "Step 1"; the variant carries its
+//                                                                                         own icon, the tech's logo goes top-right
 //   service                       Service          State = Running | One-shot | Off       Name; its state, then the note on it,
 //                                                                                         as Tags in Badges; the state's Tag
 //                                                                                         in its step's variant (Not yet,
@@ -22,13 +24,30 @@ import { type LegendMark, type View, selectView, titleOf } from "./view";
 //   store                         Store            Kind = Database | Volume | Archive |   Name; state and note as Tags
 //                                                  Folder | Remote copy | Account
 //   external                      External system  Kind = Live | Development | Emulated   Name; state and note as Tags
-//   calls, starts, reads, writes  Edge             Kind = Call                            dashed while the connection is planned
+//   external, role: sender        Actor            Kind = Person | Bot (`actor`),         Name; Caption
+//                                                  Threat = No | Yes (`threat`)
+//   service, role: check          Check            (the view's checks: rows, with         Name; Stops (and Lets through); an Action
+//                                 (Rule)           lets_through: a Rule)                  chip from `does` or `action`, its Tone
+//                                                                                         Redirect for a redirect, Stop otherwise
+//   service with `adds`, no role  Transform                                               Name; Does; a Change chip, "Adds"
+//   outcome                       Outcome          Kind = Refused | Redirected            Caption
+//   calls, starts, writes         Edge             Kind = Call                            dashed while the connection is planned
+//   reads                         Edge             Kind = Read                            from what is read to the reader, dashed grey
 //   stands-in-for                 Edge             Kind = Stands in for                   no arrowhead; a Tag at its middle
 //
 // The technology behind a box (`tech`) is its logo, in its top-right corner; a host's is its
 // operating system's (`os`).
 
-export type BoxComponent = "Host" | "Zone" | "Service" | "Store" | "External system";
+export type BoxComponent = "Host" | "Zone" | "Service" | "Store" | "External system" | "Check" | "Rule" | "Transform" | "Actor" | "Outcome";
+
+/** The Action chip's tone: what a check or a transform does to a request. */
+export type ChipTone = "Stop" | "Redirect" | "Change";
+
+/** The Action chip on a Check, a Rule or a Transform: what it does to a request, in a word. */
+export interface SceneChip {
+  label: string;
+  tone: ChipTone;
+}
 
 export interface SceneBox {
   id: string;
@@ -44,6 +63,8 @@ export interface SceneBox {
   logo?: string;
   /** The Tags in its Badges slot: a state's own takes its step's variant, a note's is plain. */
   tags: SceneTag[];
+  /** A Check's, a Rule's or a Transform's Action chip. */
+  chip?: SceneChip;
 }
 
 /** The Tag's Step variant: how real a state is. */
@@ -54,7 +75,7 @@ export interface SceneTag {
   step: StepVariant;
 }
 
-export type EdgeComponent = "Call" | "Stands in for";
+export type EdgeComponent = "Call" | "Read" | "Stands in for";
 
 export interface SceneEdge {
   id: string;
@@ -69,13 +90,14 @@ export interface SceneEdge {
   label?: string;
 }
 
-/** A row of the legend: a line's sample, or a state's Tag in its step's variant. */
+/** A row of the legend: a line's sample, a state's Tag in its step's variant, or an Action chip. */
 export interface LegendRow {
-  mark: LegendMark;
+  mark: LegendMark | "chip";
   meaning: string;
   edge?: EdgeComponent;
   planned?: boolean;
   tag?: SceneTag;
+  chip?: SceneChip;
 }
 
 export interface SystemScene {
@@ -97,8 +119,19 @@ export interface SystemScene {
 // ---------- the mapping's small tables ----------
 
 const HOST_KIND: Record<string, string> = { development: "Development", production: "Production", rehearsal: "Rehearsal", temporary: "Temporary" };
-const ZONE_KIND: Record<string, string> = { network: "Network", internet: "Internet", owner: "Owner", site: "Site", engine: "Engine" };
-const STORE_KIND: Record<string, string> = { database: "Database", volume: "Volume", archive: "Archive", folder: "Folder", "remote-copy": "Remote copy", account: "Account" };
+const ZONE_KIND: Record<string, string> = {
+  network: "Network",
+  internet: "Internet",
+  owner: "Owner",
+  site: "Site",
+  engine: "Engine",
+  edge: "Edge",
+  service: "Service",
+  script: "Script",
+  step: "Step",
+};
+const STORE_KIND: Record<string, string> = { database: "Database", volume: "Volume", archive: "Archive", folder: "Folder", "remote-copy": "Remote copy", account: "Account", list: "List" };
+const OUTCOME_KIND: Record<string, string> = { refused: "Refused", redirected: "Redirected" };
 const EXTERNAL_KIND: Record<string, string> = { live: "Live", development: "Development", emulated: "Emulated" };
 
 /** The technologies the library has a logo for, by the id a model uses. */
@@ -112,6 +145,7 @@ export const LOGOS: Record<string, string> = {
   "github-actions": "Logo/GitHub Actions",
   docker: "Logo/Docker",
   kubernetes: "Logo/Kubernetes",
+  cloudflare: "Logo/Cloudflare",
 };
 
 /** The operating systems the library has a logo for, by a host's `os`. */
@@ -122,11 +156,59 @@ export const OS_LOGOS: Record<string, string> = {
   debian: "Logo/Debian",
 };
 
-const LEGEND: Record<"call" | "planned" | "stands-in-for", string> = {
+const LEGEND: Record<"call" | "planned" | "read" | "stands-in-for", string> = {
   call: "Calls; the arrow points at the one called",
   planned: "A planned call, not built yet",
+  read: "Read every time it runs; the arrow points at the one that reads",
   "stands-in-for": "Stands in for the real system; nothing flows along it",
 };
+
+/** What an action chip's word means, where the view says nothing of it. */
+const CHIP_MEANING: Record<string, string> = {
+  blocks: "Stops the request before it reaches what is behind the check",
+  challenges: "Asks the sender to prove it is a person; a script cannot",
+  refuses: "Answers with an error; nothing behind the check runs",
+  redirects: "Sends the request elsewhere instead of an error",
+  adds: "Changes the request and passes it on",
+};
+
+/** A fact that may be one word or a list of them, as a list. */
+function wordsOf(e: Element, key: string): string[] {
+  const v = fact(e, key);
+  return Array.isArray(v) ? v.map(String) : v === undefined ? [] : [String(v)];
+}
+
+/** A check's chip: its `action` where it gives one, otherwise what it `does`, "Blocks or challenges". */
+function checkChip(e: Element): SceneChip {
+  const does = wordsOf(e, "does");
+  const action = textFact(e, "action");
+  return { label: action ?? capitalise(does.join(" or ") || "stops"), tone: does.includes("redirects") ? "Redirect" : "Stop" };
+}
+
+/** The legend's rows for the chips on the picture: a check's `action` as it is, otherwise each word it `does`. */
+function chipRows(view: View, elements: Element[], boxes: SceneBox[]): LegendRow[] {
+  const rows: LegendRow[] = [];
+  const seen = new Set<string>();
+  // In the model's order, which is the order a person wrote the path in, rather than the boxes' (containers first)
+  for (const e of elements) {
+    const b = boxes.find((x) => x.id === e.id);
+    if (!b?.chip) continue;
+    const action = textFact(e, "action");
+    const words = b.component === "Transform" || action ? [b.chip.label] : wordsOf(e, "does").map(capitalise);
+    for (const label of words) {
+      if (seen.has(label)) continue;
+      seen.add(label);
+      const tone: ChipTone = b.component === "Transform" ? "Change" : /^redirect/i.test(label) ? "Redirect" : "Stop";
+      rows.push({ mark: "chip", meaning: view.chips[label] ?? CHIP_MEANING[label.toLowerCase()] ?? `${label} the request`, chip: { label, tone } });
+    }
+  }
+  return rows;
+}
+
+/** "The internet" repeats the kind Internet: a zone so named shows its kind alone. */
+function repeatsKind(name: string, kind: string): boolean {
+  return name.toLowerCase().replace(/^the\s+/, "") === kind.toLowerCase();
+}
 
 const STEP_VARIANT: Record<Step, StepVariant> = { "not-yet": "Not yet", proved: "Proved", real: "Real" };
 
@@ -246,13 +328,16 @@ export function systemScene(model: SystemModel, view: View, plans: ReadonlyMap<s
       state && e.kind !== "host" && e.kind !== "zone"
         ? [{ label: capitalise(state.is), step }, ...(state.note ? [{ label: capitalise(state.note), step: "Proved" as const }] : [])]
         : [];
-    // A host's logo is its operating system's; an engine's, the technology it is (the renderers draw Docker's for one that
-    // names none); any other zone's icon is its variant's own; every other box's logo, the technology behind it.
-    const tech = e.kind === "host" ? textFact(e, "os") : e.kind === "zone" ? (textFact(e, "type") === "engine" ? textFact(e, "tech") : undefined) : textFact(e, "tech");
+    // A host's logo is its operating system's; every other box's and every zone's, the technology behind it, in its
+    // top-right corner. An engine shows Docker's where it names none.
+    const tech = e.kind === "host" ? textFact(e, "os") : (textFact(e, "tech") ?? (e.kind === "zone" && textFact(e, "type") === "engine" ? "docker" : undefined));
     const logo = view.logos && tech ? (e.kind === "host" ? OS_LOGOS : LOGOS)[tech] : undefined;
     if (view.logos && tech && !logo) notes.push(`${e.id}: no logo for "${tech}" in the library; drawn without one`);
     const withLogo = (flags: Record<string, boolean>): Record<string, boolean> => ({ ...flags, "Show logo": logo !== undefined });
     const base = { id: e.id, ...(parent ? { parent } : {}), container: holds.has(e.id), ...(logo ? { logo } : {}) };
+    // A check, a transform, a sender and an outcome have no logo and no Badges
+    const plain = { id: e.id, ...(parent ? { parent } : {}), container: holds.has(e.id), flags: {}, tags: [] };
+    const words = (key: string): string => capitalise(textFact(e, key) ?? "");
     switch (e.kind) {
       case "host":
         return {
@@ -266,17 +351,29 @@ export function systemScene(model: SystemModel, view: View, plans: ReadonlyMap<s
       case "zone":
       {
         const platform = textFact(e, "platform");
+        const kind = ZONE_KIND[textFact(e, "type") ?? "network"] ?? "Network";
         return {
           ...base,
           container: true,
           component: "Zone",
-          variant: { Kind: ZONE_KIND[textFact(e, "type") ?? "network"] ?? "Network" },
-          text: { Name: platform ? `${name} · ${platform}` : name },
-          flags: {},
+          variant: { Kind: kind },
+          text: { Name: platform ? `${name} · ${platform}` : name, ...(kind === "Step" ? { Step: `Step ${String(fact(e, "step") ?? 1)}` } : {}) },
+          flags: withLogo({ "Show name": !repeatsKind(name, kind) || platform !== undefined }),
           tags: [],
         };
       }
       case "service": {
+        const role = textFact(e, "role");
+        if (role === "check") {
+          const letsThrough = textFact(e, "lets_through");
+          if (view.checks === "rows" && letsThrough) {
+            return { ...plain, component: "Rule", variant: {}, text: { Name: name, Stops: words("stops"), "Lets through": capitalise(letsThrough) }, chip: checkChip(e) };
+          }
+          return { ...plain, component: "Check", variant: {}, text: { Name: name, Stops: words("stops") }, chip: checkChip(e) };
+        }
+        if (role === undefined && textFact(e, "adds") !== undefined) {
+          return { ...plain, component: "Transform", variant: {}, text: { Name: name, Does: words("adds") }, chip: { label: textFact(e, "action") ?? "Adds", tone: "Change" } };
+        }
         const off = fact(e, "off") === true;
         const runs = textFact(e, "runs");
         const image = textFact(e, "image");
@@ -298,7 +395,17 @@ export function systemScene(model: SystemModel, view: View, plans: ReadonlyMap<s
           flags: withLogo({ "Show detail": false, "Show badges": tags.length > 0 }),
           tags,
         };
+      case "outcome":
+        return { ...plain, component: "Outcome", variant: { Kind: OUTCOME_KIND[textFact(e, "type") ?? "refused"] ?? "Refused" }, text: { Caption: capitalise(textFact(e, "caption") ?? textFact(e, "brief") ?? "") } };
       case "external":
+        if (textFact(e, "role") === "sender") {
+          return {
+            ...plain,
+            component: "Actor",
+            variant: { Kind: textFact(e, "actor") === "bot" ? "Bot" : "Person", Threat: fact(e, "threat") === true ? "Yes" : "No" },
+            text: { Name: name, Caption: capitalise(textFact(e, "caption") ?? textFact(e, "brief") ?? "") },
+          };
+        }
         return {
           ...base,
           component: "External system",
@@ -323,24 +430,31 @@ export function systemScene(model: SystemModel, view: View, plans: ReadonlyMap<s
     const state = stateOf(model, key);
     const planned = state?.is === "planned";
     if (r.kind === "stands-in-for") return { id: `${r.kind}:${key}`, from: r.from, to: r.to, kind: "Stands in for", planned, arrow: false, label: r.label ?? "Stands in for" };
+    // A read flows from what is read to the one that reads it, where the arrow points
+    if (r.kind === "reads") return { id: `${r.kind}:${key}`, from: r.to, to: r.from, kind: "Read", planned, arrow: true, ...(r.label ? { label: r.label } : {}) };
     if (!CALL_KINDS.has(r.kind)) notes.push(`${key}: ${r.kind} has no mark; drawn as a call`);
     return { id: `${r.kind}:${key}`, from: r.from, to: r.to, kind: "Call", planned, arrow: true, ...(r.label ? { label: r.label } : {}) };
   });
-  // Two relations between the same pair (a call and a write) are one line.
+  // Two relations between the same pair (a call and a write) are one line, and so is a read beside a call or a write
+  // between the same two: the line drawn for the call says that they are joined.
   const seen = new Set<string>();
+  const joined = new Set(edges.filter((e) => e.kind === "Call").map((e) => `${e.from}->${e.to}`));
   const drawnEdges = edges.filter((e) => {
+    if (e.kind === "Read" && (joined.has(`${e.to}->${e.from}`) || joined.has(`${e.from}->${e.to}`))) return false;
     const pair = `${e.kind}:${e.from}->${e.to}`;
     if (seen.has(pair)) return false;
     seen.add(pair);
     return true;
   });
 
-  const rows: LegendRow[] = [];
+  // The chips first, as the boxes they sit on come before the lines between them; then the lines; then the steps
+  const rows: LegendRow[] = chipRows(view, selection.elements, boxes);
   const row = (mark: keyof typeof LEGEND, edge: EdgeComponent, planned: boolean): void => {
     rows.push({ mark, meaning: view.legend[mark] ?? LEGEND[mark], edge, planned });
   };
   if (drawnEdges.some((e) => e.kind === "Call" && !e.planned)) row("call", "Call", false);
   if (drawnEdges.some((e) => e.kind === "Call" && e.planned)) row("planned", "Call", true);
+  if (drawnEdges.some((e) => e.kind === "Read")) row("read", "Read", false);
   if (drawnEdges.some((e) => e.kind === "Stands in for")) row("stands-in-for", "Stands in for", false);
   rows.push(...stepRows(model, view, ordered));
 

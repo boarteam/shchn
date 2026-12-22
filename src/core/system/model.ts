@@ -14,7 +14,7 @@ import { parse } from "yaml";
 //   read: [deploy/compose.yml]            # what the writer read
 //   elements:
 //     - id: api                           # unique across the model
-//       kind: service                     # host, zone, service, store or external
+//       kind: service                     # host, zone, service, store, external or outcome
 //       in: private                       # the element it sits in
 //       runs: always                      # a service: always or one-shot
 //       image: shop-api                   # anything else is a free property
@@ -34,20 +34,27 @@ import { parse } from "yaml";
 //
 // Kinds, and the property that picks each one's variant:
 //   host      type: development | production | rehearsal | temporary; os: macos | linux | ubuntu | debian
-//   zone      type: network | internet | owner | site | engine; an engine's platform: linux/amd64, and its tech
-//             (docker, kubernetes), whose logo is its icon: Docker's when it names none
-//   service   runs: always | one-shot; off: true while it is switched off
-//   store     type: database | volume | archive | folder | remote-copy | account
-//   external  type: live | development | emulated
+//   zone      type: network | internet | owner | site | engine | edge | service | script | step; its tech's logo
+//             in its top-right corner (an engine's is Docker's when it names none); an engine's platform:
+//             linux/amd64; a step's `step`, its number in the order the steps run
+//   service   runs: always | one-shot; off: true while it is switched off. With `role: check`, a protection a
+//             request passes: `does` (what it does to a request it stops: blocks, refuses, redirects…), `stops`,
+//             `lets_through`, and `action`, the chip's own words where `does` does not say it. With `adds` and no
+//             role, something a request passes that changes it
+//   store     type: database | volume | archive | folder | remote-copy | account | list
+//   external  type: live | development | emulated. With `role: sender`, who sends requests: `actor: person | bot`,
+//             `threat: true`, and `caption`, what it sends in a reader's words
+//   outcome   type: refused | redirected: where a request ends; `caption`, what the sender gets
 
-export const ELEMENT_KINDS = ["host", "zone", "service", "store", "external"] as const;
+export const ELEMENT_KINDS = ["host", "zone", "service", "store", "external", "outcome"] as const;
 export type ElementKind = (typeof ELEMENT_KINDS)[number];
 
 export const TYPES: Record<Exclude<ElementKind, "service">, readonly string[]> = {
   host: ["development", "production", "rehearsal", "temporary"],
-  zone: ["network", "internet", "owner", "site", "engine"],
-  store: ["database", "volume", "archive", "folder", "remote-copy", "account"],
+  zone: ["network", "internet", "owner", "site", "engine", "edge", "service", "script", "step"],
+  store: ["database", "volume", "archive", "folder", "remote-copy", "account", "list"],
   external: ["live", "development", "emulated"],
+  outcome: ["refused", "redirected"],
 };
 export const RUNS = ["always", "one-shot"] as const;
 
@@ -63,6 +70,8 @@ export const STATES: Record<ElementKind | "connection", readonly string[]> = {
   connection: ["planned", "works on the rehearsal", "works on a real host"],
   host: ["planned", "ordered", "handed over", "ready", "running the suite"],
   zone: ["planned", "built"],
+  // Where a request ends has no state of its own: it is as real as the check that sends a request there
+  outcome: [],
 };
 
 /**
@@ -80,6 +89,7 @@ const STEP_OF: Record<ElementKind, Record<string, Step>> = {
   external: { "stand-in": "not-yet", "no access yet": "not-yet", "can connect": "proved", "can read": "real", "can write": "real" },
   host: { planned: "not-yet", ordered: "not-yet", "handed over": "not-yet", ready: "proved", "running the suite": "proved" },
   zone: { planned: "not-yet", built: "proved" },
+  outcome: {},
 };
 
 export type Value = string | number | boolean | string[];

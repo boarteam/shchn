@@ -135,7 +135,7 @@ export function writePlacement(project: Project, viewId: string, answer: string)
   const text = doc.toString(KEEP);
   let next;
   try {
-    next = parseView(text, file);
+    next = parseView(text, file, project.config.defaults);
   } catch (error) {
     return [error instanceof Error ? error.message : String(error)];
   }

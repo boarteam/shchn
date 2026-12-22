@@ -66,7 +66,7 @@ describe("the cloudflare extractor", () => {
   const element = (id: string) => fragment.elements.find((e) => e.id === id);
 
   it("writes the zone, and each check in it with what it does and where it is in the dashboard", () => {
-    expect(element("cloudflare")).toEqual({ id: "cloudflare", kind: "zone", type: "owner", tech: "cloudflare", title: "Cloudflare", home: "https://dash.cloudflare.com/?to=/:account/shop.example/", source: `${FILE}: shop.example` });
+    expect(element("cloudflare")).toEqual({ id: "cloudflare", kind: "zone", type: "edge", tech: "cloudflare", title: "Cloudflare", home: "https://dash.cloudflare.com/?to=/:account/shop.example/", source: `${FILE}: shop.example` });
     expect(element("cloudflare-custom")).toEqual({
       id: "cloudflare-custom",
       kind: "service",

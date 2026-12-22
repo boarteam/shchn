@@ -15,7 +15,7 @@ A project keeps its pictures beside its code, in `.shchn/`:
 
 ```
 .shchn/
-  config.yaml          the design file and the library; the extractors' settings; what to capture
+  config.yaml          the design file and the library; the extractors' settings; what to capture; defaults
   local.yaml           this machine's own, never committed: where other repositories are, settings kept private
   .gitignore           local.yaml
   model/               the system: fragments, merged by id
@@ -59,13 +59,14 @@ overrides:
 | Element `kind` | What picks its variant | Its states, weakest to strongest |
 |---|---|---|
 | `host` | `type`: development, production, rehearsal, temporary | planned · ordered · handed over · ready · running the suite |
-| `zone` | `type`: network, internet, owner, site | planned · built |
+| `zone` | `type`: network, internet, owner, site, engine, edge, service, script, step (a step's `step`, its number) | planned · built |
 | `service` | `runs`: always, one-shot; `off: true` while switched off | planned · built · rehearsed · deployed · live |
 | `store` | `type`: database, volume, archive, folder, remote-copy, account | planned · written · restorable · restorable to a second |
-| `external` | `type`: live, development, emulated | stand-in · no access yet · can connect · can read · can write |
+| `external` | `type`: live, development, emulated. With `role: sender`, who sends requests: `actor` (person, bot), `threat: true`, `caption` | stand-in · no access yet · can connect · can read · can write; a sender has none |
+| `outcome` | `type`: refused, redirected: where a request ends; `caption`, what the sender gets | none: it is as real as the check that sends a request there |
 | a relation, as `from -> to` | | planned · works on the rehearsal · works on a real host |
 
-Every element may have `in` (what holds it), `title` (its name on a picture, a title with a capital letter), `tech` (the technology behind it, for its logo) and any other property. Relations are `calls`, `starts`, `reads`, `writes`, `starts-after` (start order, never drawn) and `stands-in-for`. A state has a `proof`, and is never stronger than it; `note` is said after it ("partial: no restore yet").
+Every element may have `in` (what holds it), `title` (its name on a picture, a title with a capital letter), `tech` (the technology behind it, for its logo; a zone's too, in its top-right corner) and any other property. A `service` with `role: check` is a protection a request passes: `does` (what it does to a request it stops: blocks, challenges, refuses, redirects), `stops`, `lets_through`, and `action`, its chip's own words where `does` does not say them ("Blocks for a day"). A `service` with `adds` and no role is something a request passes that changes it. Relations are `calls`, `starts`, `reads`, `writes`, `starts-after` (start order, never drawn) and `stands-in-for`. A state has a `proof`, and is never stronger than it; `note` is said after it ("partial: no restore yet").
 
 **Merging.** Elements join by id. A fact two writers give differently is an error, unless the hand fragment lists it under `overrides` with the reason, `<id>.kind` included. The same fact from a person and an extractor is the extractor's: it is read, not given. An element is declared by the extractor that saw it, where one did.
 
@@ -179,7 +180,7 @@ runs those `config.yaml` lists under `extract:`, each writing `model/<name>.yaml
 | `compose` | Asks Docker (`docker compose config`, every profile, nothing interpolated) for `file`; `env` files name the images | Each network as a zone; each service (a database's image makes it a store) with `in`, `runs`, `profile`, `image`, `tech` for a known image, health check, published ports; named volumes; `depends_on` as `starts-after`; volume mounts as `reads` or `writes` |
 | `proxy` | An nginx configuration or template (`file`), the proxy's service id (`service`), the template's placeholders (`env`) | A `calls` from the proxy to each upstream a `location` passes to, the locations in its source |
 | `plan` | Per plan id: a Markdown plan (`file`, in the repository `from` names, the project's own by default) with a **status table** (a column of phase ids, `#`, and a mark in each row's first cell: ✅ done, 🔍 in review, ⏳ in progress, ⬜ not started) and a **size table** (a column naming the phase, `Part`, and its size, `Size`: a number or "a to b", whose middle counts; ¼ ½ ¾ allowed; only a cell's first number or range). Columns and marks can be renamed (`id`, `part`, `size`, `marks`) | `plans/<id>.yaml`: the phases that have a size, in the status table's order, grouped by the number their id starts with, each with its status and **its share of the sum**, never the size; the repository and the commit that last changed the plan, and its path only when it is the project's own |
-| `cloudflare` | A reading of Cloudflare's API for one zone (`file`), which `fetch` writes: each Ruleset Engine phase's rules (id, name, action, enabled), its ruleset's version and day, and the zone's IP access rules (mode and the kind of thing named). Never an expression, a rate limit's numbers, an address, a header or a note | The zone, as a zone; each phase it uses as a check inside it (`role: check`, `does` from its enabled rules' actions, `rules` counted, `home` its page in the dashboard), with a `calls` from each phase to the next in the order Cloudflare runs them (custom rules, rate limiting, managed rules); the IP access rules as a check with no call, since Cloudflare evaluates them outside that order; a state per check, `live` while one of its rules is enabled in an active zone, its proof the ruleset's version. `checks` picks which (the request header transform only when named), `ids` names them as the model already does, and `rules: true` writes each rule as an element too, `part_of` its check, with the link to its own page, each enabled rule calling the next in its ruleset's order and the last of a phase the first of the next |
+| `cloudflare` | A reading of Cloudflare's API for one zone (`file`), which `fetch` writes: each Ruleset Engine phase's rules (id, name, action, enabled), its ruleset's version and day, and the zone's IP access rules (mode and the kind of thing named). Never an expression, a rate limit's numbers, an address, a header or a note | The zone, as a zone of type `edge`; each phase it uses as a check inside it (`role: check`, `does` from its enabled rules' actions, `rules` counted, `home` its page in the dashboard), with a `calls` from each phase to the next in the order Cloudflare runs them (custom rules, rate limiting, managed rules); the IP access rules as a check with no call, since Cloudflare evaluates them outside that order; a state per check, `live` while one of its rules is enabled in an active zone, its proof the ruleset's version. `checks` picks which (the request header transform only when named), `ids` names them as the model already does, and `rules: true` writes each rule as an element too, `part_of` its check, with the link to its own page, each enabled rule calling the next in its ruleset's order and the last of a phase the first of the next |
 | `marks` | The `shchn:` comments in the files `files` lists, in the repository `from` names (the project's own by default), from its working tree or at `ref`: what a developer wrote beside the code it describes | An element per mark, with the facts it gives and its file as `source`; a relation for each id it names under a relation kind (`calls: [web]`, or `{ to: api, label: /api/ }`) |
 | NestJS | [`tools/nest-extract.cjs`](../tools/nest-extract.cjs) | An application's inside: [nestjs-visualizations.md](nestjs-visualizations.md) |
 
@@ -256,16 +257,21 @@ A view with no placement yet is drafted by **ELK** (layered, containers nested, 
 | In the model | Component | Variant | On it |
 |---|---|---|---|
 | host | Host | Kind from `type` | Name; Detail = its state; its operating system's logo from `os` (macos, linux, ubuntu, debian) |
-| zone | Zone | Kind from `type`; an `engine` is Kind=Engine, its icon the logo of its `tech` (the Zone's `Logo`), Docker's when it names none; any other zone's icon is its variant's own | Name, then its `platform` where it has one: "Docker Engine · linux/amd64" |
+| zone | Zone | Kind from `type`; each kind's icon is its own, and its `tech`'s logo goes in its top-right corner (`Logo`, `Show logo`), an engine's Docker's when it names none | Name, then its `platform` where it has one: "Docker Engine · linux/amd64"; hidden (`Show name`) when it only repeats the kind, as "The internet" does; a step's `Step`, "Step 1" |
 | service | Service | State: Running, One-shot, Off | Name; its state, then its note, as Tags: the state's in its step's variant (Not yet, Proved, Real), the note's plain |
 | store | Store | Kind from `type` | Name; state and note as Tags |
 | external | External system | Kind from `type` | Name; state and note as Tags |
-| calls, starts, reads, writes | Edge | Call | Dashed while the connection is planned |
+| external, `role: sender` | Actor | Kind from `actor` (Person, Bot); Threat Yes for `threat: true` | Name; Caption |
+| service, `role: check` | Check, or Rule on a view with `checks: rows` when it says what it lets through | | Name; Stops (and Lets through); its exposed Action chip: `action`, or what it `does` ("Blocks or challenges"), Tone Redirect for a redirect, Stop otherwise |
+| service with `adds`, no role | Transform | | Name; Does; a Change chip, "Adds" |
+| outcome | Outcome | Kind from `type` (Refused, Redirected) | Caption |
+| calls, starts, writes | Edge | Call | Dashed while the connection is planned |
+| reads | Edge | Read | From what is read to the one that reads it, dashed grey; none where a call or a write joins the two already |
 | stands-in-for | Edge | Stands in for | No arrowhead; a Tag at its middle |
-| `tech` | Logo | | postgresql, traefik, nginx, nextjs, nestjs, bash, github-actions, docker |
+| `tech` | Logo | | postgresql, traefik, nginx, nextjs, nestjs, bash, github-actions, docker, kubernetes, cloudflare |
 | a report's plan | Plan strip, in the Report frame (Show plan) | Plan step: Status, Current; Plan key item: Status | A group of bars per phase number, each bar's width from the layout; the count, the key, the note |
 
-The legend has a row for each step on the picture when a Not yet or Real Tag is there, beside the Proved one, each with a Tag of its step and the states it names ("Not there yet: planned, a stand-in, no access yet"). The picture is a Report frame with the view's text, whose Content slot holds a Body: the Picture (containers resized to their places, edges as lines along ELK's routes in the library Edge's own style, then **each container's name over the lines, on a plate the colour of what is behind it**, boxes on top, labels), then **the legend in a band of its own** (rule 6): across the picture's width, 24 px below a 1 px rule drawn in the legend's own border colour, holding only the marks that appear. The legend is never part of the layout, so nothing of the picture shares its row. A line that crosses a container's name passes under it, wherever the layout routes the line: the name is never moved out of a line's way (a padding that shifts it only fits one route, and reads as a mistake). The SVG draws it the same way. Components are imported from the published library by the keys in [`tools/figma/library.json`](../tools/figma/library.json), so it draws in any file that uses the library.
+The legend has a row for each chip word first ("Blocks", "Refuses"; a check's `action` as it is), in the model's order, its meaning the view's (`legend: { chips: { Refuses: "..." } }`) or a plain default; then a row per kind of line (`call`, `planned`, `read`, `stands-in-for`); then a row for each step on the picture when a Not yet or Real Tag is there, beside the Proved one, each with a Tag of its step and the states it names ("Not there yet: planned, a stand-in, no access yet"). The samples stand in one column, 96 wide or as wide as the widest sample, so that every meaning starts on one edge. The picture is a Report frame with the view's text, whose Content slot holds a Body: the Picture (containers resized to their places, edges as lines along ELK's routes in the library Edge's own style, then **each container's name over the lines, on a plate the colour of what is behind it**, boxes on top, labels), then **the legend in a band of its own** (rule 6): across the picture's width, 24 px below a 1 px rule drawn in the legend's own border colour, holding only the marks that appear. The legend is never part of the layout, so nothing of the picture shares its row. A line that crosses a container's name passes under it, wherever the layout routes the line: the name is never moved out of a line's way (a padding that shifts it only fits one route, and reads as a mistake). The SVG draws it the same way. Components are imported from the published library by the keys in [`tools/figma/library.json`](../tools/figma/library.json), so it draws in any file that uses the library.
 
 ### With the plugin: no LLM
 
@@ -290,7 +296,16 @@ npm run system -- draw <project> <view> --measures result.json [--replace [<id>]
 ### Without Figma: SVG and PNG
 
 ```bash
-npm run system -- svg <project> <view> --out picture.svg [--png picture.png --scale 2]
+npm run system -- svg <project> <view> --out picture.svg [--png picture.png --scale 2] [--body | --full]
+npm run system -- text <project> <view>     # the frame's text, as Markdown, for the page a body-only image is shown on
+```
+
+`--body` draws the picture and its legend alone, with no margin: no eyebrow, plan, title, summary or source, which a page that shows the image carries as its own text instead (`text` prints them). A project that always ships its images that way says so once, in `config.yaml`, and `--full` overrides it for one image:
+
+```yaml
+defaults:
+  direction: down     # every view's flow, unless its layout says otherwise
+  frame: page         # the frame's text is the page's, not the image's: svg draws the body alone
 ```
 
 The same scene and placement as one standalone SVG ([`svg.ts`](../src/core/system/svg.ts)), for a page or an image built from the same data, with no Figma and no LLM. The boxes are where the placement puts them, **at the sizes Figma measured**: the measure pass keeps them with the view, `measures/<view>.json` (the plugin's draw and `draw --measures` both write it), and the SVG refuses a view never measured, or one that gained a box since. Inside each box everything is the library component's own: its paddings, gaps, colours (the Light mode of the Color collection, mirrored in [`svgTheme.ts`](../src/core/system/svgTheme.ts)), text styles, icons and logos. The text is measured by HarfBuzz with Inter and JetBrains Mono (the `@fontsource` files, OFL) and set where Figma sets it.
@@ -358,6 +373,9 @@ The fonts are the page's to load: Inter and JetBrains Mono at the weights the te
 - **ELK gives an edge's points relative to the container the edge names**, not to the root (the first draft only).
 - **A box drawn at another size than it was laid out at** means something about it changed after it was measured; the draw pass warns, and the measure pass is run again. It first caught the Tag's Not yet and Real variants counting their stroke in their size, 2 px more than the plain one: fixed in the library, so a box no longer grows when its state changes step.
 - **A YAML document written back reflows the whole file** unless told not to: the view is written with no line folding and no padding inside brackets.
+- **The connector hides what is hidden**: with `skipInvisibleInstanceChildren` on, as the connector runs, a slot hidden by its flag (a box's Badges with Show badges off) is not among an instance's children, so a box "has no slot". The runtime turns it off.
+- **A variant cloned inside its set loses every property binding**: its texts, its logo's swap and visibility, and its slots, which come back as plain frames. A new variant made that way is bound again by hand, its slots made with `createSlot()` and pointed at the set's existing slot property (and the property `createSlot()` added deleted).
+- **An instance cannot widen a slot its main component fixes**, but it may make it hug: the legend's Sample slot hugs a column frame of the widest sample's width when one is wider than 96.
 - **The plan strip is an instance nested in the Report frame**, and a nested instance's properties are named by its own `componentProperties`, not the frame's definitions; its slots are reached through it, not the frame (whose slot search stops at instances).
 
 ## Not built yet
@@ -365,4 +383,6 @@ The fonts are the page's to load: Inter and JetBrains Mono at the weights the te
 - Evidence from a rehearsal: states and calls read from a run, not given by hand ([the plan, phase 5](plans/pictures-from-data.md)). A captured command's answer is the first form of it.
 - The web viewer drawing these scenes interactively; the SVG above is the static form.
 - Sizes for a view never measured in Figma: today the SVG needs the measure pass once.
-- Process and Actor, and the other edge kinds, which the design system has not drawn yet.
+- Process, and the edge kinds beyond Call, Read and Stands in for, which the design system has not drawn yet.
+- A placed layout that flows down: `layout.columns` are laid side by side whatever `direction` says; only ELK's draft follows it, so a picture that reads top to bottom is placed by hand for now.
+- A check's rules drawn inside a Zone of kind Step from the check they are part of (`part_of`): such a picture is composed by hand.

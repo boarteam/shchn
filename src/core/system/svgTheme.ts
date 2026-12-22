@@ -37,6 +37,16 @@ export const COLOR = {
   "plan/not-started/bg": "#f1f5f9",
   "plan/not-started/border": "#cbd5e1",
   "plan/current/border": "#0f172a",
+  // Since 2026-12-22: what a check or a transform does to a request, where a request ends, and a sender that means harm
+  "action/stop/bg": "#fee2e2",
+  "action/stop/fg": "#b91c1c",
+  "action/redirect/bg": "#eff6ff",
+  "action/redirect/fg": "#1d4ed8",
+  "outcome/refused/bg": "#fee2e2",
+  "outcome/refused/border": "#fca5a5",
+  "outcome/redirected/bg": "#dbeafe",
+  "outcome/redirected/border": "#93c5fd",
+  "actor/threat/border": "#f87171",
 } as const;
 
 export type ColorToken = keyof typeof COLOR;
@@ -76,6 +86,12 @@ export const TEXT = {
   count: style("Inter", 400, 12, 16),
   title: style("Inter", 600, 20, 28),
   summary: style("Inter", 400, 16, 24),
+  /** Body/Small: what a check stops, a sender's caption */
+  body: style("Inter", 400, 12, 16),
+  /** An outcome's caption: Inter Regular 11/14 */
+  caption: style("Inter", 400, 11, 14),
+  /** An Action chip's word: JetBrains Mono Regular 11, its line as Figma sets it automatically */
+  chip: style("JetBrains Mono", 400, 11, 15),
 } as const;
 
 /** How text is measured: the fonts' own advances and extents, through whoever holds the font files. */
