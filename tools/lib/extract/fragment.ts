@@ -15,6 +15,7 @@ export interface ExtractedRelation {
   to: string;
   kind: RelationKind;
   source: string;
+  label?: string;
 }
 
 /** A state an extractor read, with what proves it: never stronger than its proof. */

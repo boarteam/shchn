@@ -8,7 +8,7 @@ import { type View, pinOf } from "../../src/core/system/view";
 import { fail } from "./cli";
 import { fragmentYaml } from "./extract/fragment";
 import { planFromMarkdown, planYaml } from "./extract/plan";
-import { EVIDENCE, PLAN, evidenceExtraction, inputsOf, parseEvidence, planSettings, runExtractor, sourceOf } from "./systemExtract";
+import { EVIDENCE, PLAN, evidenceExtraction, fromOf, inputsOf, parseEvidence, planSettings, runExtractor, sourceOf } from "./systemExtract";
 import { type Project, type ProjectConfig, configFrom, loadProject, readPlans, viewOf } from "./systemProject";
 import { SELF, commitExists, dirtyPaths, headOf, listAt, showAt, sourceAt, withFilesAt } from "./systemSources";
 
@@ -57,7 +57,12 @@ export function textsAt(project: Project, commits: Record<string, string>): Text
   const fragments: Texts["fragments"] = [];
   for (const name of Object.keys(config.extract).filter((n) => n !== PLAN)) {
     const settings = config.extract[name];
-    const extraction = withFilesAt(self, sha, inputsOf(name, settings), (root) => runExtractor(root, name, settings));
+    // An extractor reads the project's own files, or another repository's, as the pin's commit of it has them
+    const from = fromOf(name, settings);
+    const commit = commits[from];
+    if (!commit) throw new SystemModelError(`the pin names no commit of ${from}, which the ${name} extractor reads`);
+    const source = from === SELF ? self : sourceOf(project.root, config, from);
+    const extraction = withFilesAt(source, commit, inputsOf(name, settings), (root) => runExtractor(root, name, settings));
     fragments.push({ file: `model/${name}.yaml`, text: fragmentYaml(extraction.fragment) });
   }
   const evidence = listAt(self, sha, ".shchn/evidence").filter(yaml);
@@ -148,14 +153,17 @@ function mustBeCommitted(project: Project, config: ProjectConfig): Array<{ sourc
     ".shchn/config.yaml",
     ".shchn/evidence",
     ...readdirOr(join(project.dir, "model")).filter((f) => yaml(f) && !extracted.has(f) && f !== `${EVIDENCE}.yaml`).map((f) => `.shchn/model/${f}`),
-    ...Object.keys(config.extract).filter((n) => n !== PLAN).flatMap((n) => inputsOf(n, config.extract[n])),
   ];
   const out = [{ source: SELF, paths: own }];
+  const add = (from: string, paths: string[]): void => {
+    const known = out.find((o) => o.source === from);
+    if (known) known.paths.push(...paths);
+    else out.push({ source: from, paths: [...paths] });
+  };
+  for (const n of Object.keys(config.extract).filter((n) => n !== PLAN)) add(fromOf(n, config.extract[n]), inputsOf(n, config.extract[n]));
   for (const id of Object.keys(config.extract[PLAN] ?? {})) {
     const { from, file } = planSettings(config, id);
-    const known = out.find((o) => o.source === from);
-    if (known) known.paths.push(file);
-    else out.push({ source: from, paths: [file] });
+    add(from, [file]);
   }
   return out;
 }

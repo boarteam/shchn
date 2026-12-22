@@ -9,11 +9,12 @@ import { fail } from "./cli";
 import { type ApiAnswer, CHECK_KEYS, type CheckKey, type CloudflareSettings, PHASES, cloudflareFragment, parseReading, readingFromApi, readingYaml } from "./extract/cloudflare";
 import { composeFragment, parseEnvFile } from "./extract/compose";
 import { type ExtractedElement, type Extraction, fragmentYaml } from "./extract/fragment";
+import { type MarkedFile, marksFragment } from "./extract/marks";
 import { type PlanSettings, planFromMarkdown, planYaml } from "./extract/plan";
 import { proxyFragment } from "./extract/proxy";
 import { pinDoneViews } from "./systemPin";
 import { type ProjectConfig, loadProject, readConfig } from "./systemProject";
-import { SELF, type Source, lastChange, sourceAt } from "./systemSources";
+import { SELF, type Source, dirtyPaths, lastChange, sourceAt } from "./systemSources";
 
 // `npm run system -- extract <project> [<name>]...`: runs the extractors that the
 // project's .shchn/config.yaml lists under `extract:` (or only those named), each
@@ -39,6 +40,9 @@ import { SELF, type Source, lastChange, sourceAt } from "./systemSources";
 //       ids: { custom: edge-rules }     # optional: an id per check (custom, ratelimit, managed, access, transform)
 //       checks: [custom, ratelimit, managed, access]   # optional: the default; transform is written only when named
 //       rules: false                    # optional: each rule as an element of its own
+//     marks:
+//       from: app                       # optional: a repository local.yaml names; the project's own by default
+//       files: [.htaccess, web/prepend.php]   # the files whose `shchn:` comments are read (extract/marks.ts)
 //     plan:
 //       installation:                   # the plan's id, which a report's view names
 //         file: docs/installation-plan.md
@@ -68,16 +72,23 @@ import { SELF, type Source, lastChange, sourceAt } from "./systemSources";
 
 type Settings = Record<string, unknown>;
 
-/** An extractor of the model: the files it reads (for a pin and a read at a commit), and how it reads them. */
+/**
+ * An extractor of the model: the files it reads (for a pin and a read at a commit), and how it reads them.
+ * `run` reads under `root`, which is the project's root, or, for an extractor that names another
+ * repository in `from`, that repository's working tree; a pin gives either as its commit had it.
+ */
 export interface ModelExtractor {
   inputs(settings: Settings, at: string): string[];
   run(root: string, settings: Settings, at: string): Extraction;
+  /** The repository it reads when not the project's own: a source local.yaml names. */
+  from?(settings: Settings, at: string): string;
 }
 
 export const EXTRACTORS: Record<string, ModelExtractor> = {
   compose: { inputs: composeInputs, run: extractCompose },
   proxy: { inputs: (s, at) => [path(s.file, `${at}.file`)], run: extractProxy },
   cloudflare: { inputs: (s, at) => [path(s.file, `${at}.file`)], run: extractCloudflare },
+  marks: { inputs: (s, at) => marksSettings(s, at).files, run: extractMarks, from: (s, at) => marksSettings(s, at).from },
 };
 /** Not a fragment's writer: the plan extractor writes plans, and the evidence one reads the captures. */
 export const PLAN = "plan";
@@ -108,7 +119,7 @@ export async function extractCommand(args: string[]): Promise<void> {
       }
       continue;
     }
-    const extraction = name === EVIDENCE ? evidenceExtraction(readEvidence(root)) : runExtractor(root, name, config.extract[name], at);
+    const extraction = name === EVIDENCE ? evidenceExtraction(readEvidence(root)) : extractNow(root, config, name, at);
     const file = writeFragment(root, name, extraction);
     const { elements, relations } = extraction.fragment;
     process.stdout.write(`${name}: ${count(elements.length, "element")} and ${count(relations.length, "relation")} written to ${file}\n`);
@@ -149,6 +160,36 @@ export function inputsOf(name: string, settings: unknown, at = `${CONFIG}: extra
   const extractor = EXTRACTORS[name];
   if (!extractor) throw new SystemModelError(`${at}: shchn has no extractor "${name}"`);
   return extractor.inputs(settingsOf(settings, at), at);
+}
+
+/** The repository an extractor reads: `self`, or a source local.yaml names. */
+export function fromOf(name: string, settings: unknown, at = `${CONFIG}: extract.${name}`): string {
+  const extractor = EXTRACTORS[name];
+  if (!extractor) throw new SystemModelError(`${at}: shchn has no extractor "${name}"`);
+  return extractor.from ? extractor.from(settingsOf(settings, at), at) : SELF;
+}
+
+/**
+ * One model extractor of the config, run on what its repository holds today: the project's own
+ * files, or the working tree of the source it names, with a note for what is not committed there.
+ */
+export function extractNow(root: string, config: ProjectConfig, name: string, at = `${CONFIG}: extract.${name}`): Extraction {
+  const settings = config.extract[name];
+  const extraction = runExtractor(readRoot(root, config, name, at), name, settings, at);
+  const from = fromOf(name, settings, at);
+  if (from !== SELF) {
+    const dirty = dirtyPaths(sourceOf(root, config, from), inputsOf(name, settings, at));
+    if (dirty.length > 0) extraction.notes.push(`read with changes not yet committed in ${from}: ${dirty.join(", ")}; a pin needs them committed`);
+  }
+  return extraction;
+}
+
+/** The folder an extractor reads today: the project's root, or the working tree of the repository it names. */
+function readRoot(root: string, config: ProjectConfig, name: string, at: string): string {
+  const from = fromOf(name, config.extract[name], at);
+  if (from === SELF) return root;
+  if (!config.sources[from]) throw new SystemModelError(`${at}.from: "${from}" is not a source of .shchn/local.yaml (sources: ${Object.keys(config.sources).join(", ") || "none"})`);
+  return sourceOf(root, config, from).root;
 }
 
 function settingsOf(settings: unknown, at: string): Settings {
@@ -320,6 +361,23 @@ function only(settings: Settings, at: string, keys: string[]): void {
 function path(value: unknown, at: string): string {
   if (typeof value !== "string" || value.trim() === "") throw new SystemModelError(`${at}: expected a path relative to the project's root`);
   return value;
+}
+
+// ---------- marks: what a person wrote beside the code ----------
+
+function marksSettings(s: Settings, at: string): { from: string; files: string[] } {
+  only(s, at, ["from", "files"]);
+  if (!Array.isArray(s.files) || s.files.length === 0 || !s.files.every((f) => typeof f === "string" && f.trim() !== "")) {
+    throw new SystemModelError(`${at}.files: expected the files to read, a list of paths from the repository's root`);
+  }
+  if (s.from !== undefined && (typeof s.from !== "string" || s.from.trim() === "")) throw new SystemModelError(`${at}.from: expected the name of a source in .shchn/local.yaml`);
+  return { from: s.from === undefined ? SELF : s.from, files: s.files as string[] };
+}
+
+function extractMarks(root: string, settings: Settings, at: string): Extraction {
+  const { from, files } = marksSettings(settings, at);
+  const read: MarkedFile[] = files.map((file) => ({ source: from === SELF ? file : `${from}:${file}`, text: readText(root, file, `${at}.files`) }));
+  return marksFragment(read);
 }
 
 function readText(root: string, file: string, at: string): string {

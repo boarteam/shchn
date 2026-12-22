@@ -180,6 +180,7 @@ runs those `config.yaml` lists under `extract:`, each writing `model/<name>.yaml
 | `proxy` | An nginx configuration or template (`file`), the proxy's service id (`service`), the template's placeholders (`env`) | A `calls` from the proxy to each upstream a `location` passes to, the locations in its source |
 | `plan` | Per plan id: a Markdown plan (`file`, in the repository `from` names, the project's own by default) with a **status table** (a column of phase ids, `#`, and a mark in each row's first cell: ✅ done, 🔍 in review, ⏳ in progress, ⬜ not started) and a **size table** (a column naming the phase, `Part`, and its size, `Size`: a number or "a to b", whose middle counts; ¼ ½ ¾ allowed; only a cell's first number or range). Columns and marks can be renamed (`id`, `part`, `size`, `marks`) | `plans/<id>.yaml`: the phases that have a size, in the status table's order, grouped by the number their id starts with, each with its status and **its share of the sum**, never the size; the repository and the commit that last changed the plan, and its path only when it is the project's own |
 | `cloudflare` | A reading of Cloudflare's API for one zone (`file`), which `fetch` writes: each Ruleset Engine phase's rules (id, name, action, enabled), its ruleset's version and day, and the zone's IP access rules (mode and the kind of thing named). Never an expression, a rate limit's numbers, an address, a header or a note | The zone, as a zone; each phase it uses as a check inside it (`role: check`, `does` from its enabled rules' actions, `rules` counted, `home` its page in the dashboard), with a `calls` from each phase to the next in the order Cloudflare runs them (custom rules, rate limiting, managed rules); the IP access rules as a check with no call, since Cloudflare evaluates them outside that order; a state per check, `live` while one of its rules is enabled in an active zone, its proof the ruleset's version. `checks` picks which (the request header transform only when named), `ids` names them as the model already does, and `rules: true` writes each rule as an element too, `part_of` its check, with the link to its own page |
+| `marks` | The `shchn:` comments in the files `files` lists, in the repository `from` names (the project's own by default): what a developer wrote beside the code it describes | An element per mark, with the facts it gives and its file as `source`; a relation for each id it names under a relation kind (`calls: [web]`, or `{ to: api, label: /api/ }`) |
 | NestJS | [`tools/nest-extract.cjs`](../tools/nest-extract.cjs) | An application's inside: [nestjs-visualizations.md](nestjs-visualizations.md) |
 
 ### Fetched: what a service's API answers, kept as a file
@@ -200,6 +201,39 @@ extract:
 ```
 
 The token needs, on that zone only: Zone Read, Zone WAF Read (the rulesets), Firewall Services Read (the IP access rules), and Transform Rules Read for the request header transforms. A phase the token may not read is noted and left out, never taken for absent; a managed ruleset that runs with no rule in the zone is not seen.
+
+### Marked: what is written beside the code
+
+Some facts live in code no extractor understands: an Apache section that refuses a request, the PHP file a server runs before every page, a script cron starts. Rather than keep them in the hand fragment, far from the code, a developer writes them **in a comment inside the code they describe**, and the `marks` extractor reads them back. The comment moves with the code, goes when the code goes, and is reviewed with it; a pin reads it as the pinned commit of its repository had it. It is still a person's words, not a reading of what the code does: the extractor proves only that the code carrying them is in the repository.
+
+A mark starts with `shchn:` right after a comment leader (`#`, `;`, `//`, `/*`, `*`, `--`). It is YAML: a block of the comment lines indented under it, or a mapping on the same line. Every key is a fact of the element, except the relation kinds (`calls`, `reads`, `writes`, `starts`, `starts-after`, `stands-in-for`), which name the ids it points at; `id` is required, and `source` is the file itself:
+
+```apache
+# --- Only the edge reaches the shop ---
+# shchn:
+#   id: gateway
+#   kind: service
+#   role: check
+#   does: [refuses]
+#   title: Only the edge
+#   calls: [web, { to: api, label: /api/ }]
+<If "-z req('X-Edge')">
+    Require all denied
+</If>
+```
+
+```php
+// shchn: { id: cart-guard, kind: service, title: Cart guard, reads: [db] }
+```
+
+```yaml
+extract:
+  marks:
+    from: code                    # optional: a repository local.yaml names
+    files: [deploy/gateway.conf, web/front.php]
+```
+
+A listed file with no mark is noted; a mark that is not a mapping, has no id, or marks an element another mark already has, stops the extraction with the file and line. A fact both a mark and the hand fragment give the same way counts as the mark's; one they give differently is an error unless the hand fragment overrides it.
 
 ## Drawing a view
 
