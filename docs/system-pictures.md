@@ -90,6 +90,7 @@ layout:                             # where each box goes: decided once, see bel
     private: [[gateway, monitor], [router], [web, admin, api], [migrations, db, payments-emulator]]
     laptop: [[private], [ops, backups]]
   below: {payments: payments-emulator}
+  level: {router: gateway}            # optional: a box whose column moves so that it sits level with another
 drawn: { page: Installation, frame: "12:345" }
 status: in review                   # a report's: its phase's status
 as_of: 2026-12-11                   # follows HEAD; pinned when the phase lands (below)
@@ -102,7 +103,7 @@ The strip draws no title, no count and no marker over the report's own bar: the 
 
 ### Where the boxes go: the placement
 
-**Where each box goes is decided once per picture, by Claude or a person, by the rules in ["Placing the boxes"](nestjs-visualizations.md#placing-the-boxes), and kept in the view** as `layout.columns`: for each container on the picture (a host, a zone; `picture` for the top level when it holds more than one box), its columns from left to right, each a list of the boxes it holds from top to bottom. A zone is a box of its host; a container holding one box needs no entry. `layout.below` maps a box set apart from the flow to the box it hangs from (an outside system under the emulator that stands in for it). Every redraw follows the placement, so a changed state, note or name needs no one to place anything again; it is decided again only when the picture gains or loses a box.
+**Where each box goes is decided once per picture, by Claude or a person, by the rules in ["Placing the boxes"](nestjs-visualizations.md#placing-the-boxes), and kept in the view** as `layout.columns`: for each container on the picture (a host, a zone; `picture` for the top level when it holds more than one box), its columns from left to right, each a list of the boxes it holds from top to bottom. A zone is a box of its host; a container holding one box needs no entry. `layout.below` maps a box set apart from the flow to the box it hangs from (an outside system under the emulator that stands in for it). `layout.level` maps a box to the box it sits level with (rule 5): a column is centred on its row, so a box alone in a column beside a tall one sits in the middle, wherever what calls it is; with `level` its column moves, inside its container, until the two share a middle, and a line between them runs straight across. The box named must be placed first, in an earlier column or container; otherwise the column stays centred and the layout says why. Every redraw follows the placement, so a changed state, note or name needs no one to place anything again; it is decided again only when the picture gains or loses a box.
 
 ```bash
 npm run system -- place <project> <view>                  # the brief: the rules, the boxes, the lines, the placement there is

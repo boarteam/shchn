@@ -370,6 +370,17 @@ describe("the layout", () => {
     expect(down.label).toBeDefined();
   });
 
+  it("moves a column so that a box sits level with the box it names, and says when it cannot", async () => {
+    const { placed } = await laidOut((v) => ({ ...v, layout: { ...v.layout, level: { router: "gateway" } } }));
+    const middle = (id: string) => placed.boxes[id]!.y + placed.boxes[id]!.h / 2;
+    expect(Math.abs(middle("router") - middle("gateway"))).toBeLessThanOrEqual(1);
+    expect(placed.notes).toEqual([]);
+    // The database is in a later column: the router stays centred, and the note says why.
+    const later = await laidOut((v) => ({ ...v, layout: { ...v.layout, level: { router: "db" } } }));
+    expect(later.placed.boxes.router!.y).not.toBe(placed.boxes.router!.y);
+    expect(later.placed.notes.some((n) => /^router is not level with db/.test(n))).toBe(true);
+  });
+
   it("reports a line that runs under a box", async () => {
     // The migrations moved into a column of their own between the API's column and the database's, in the API's row.
     const { placed } = await laidOut((v) => ({

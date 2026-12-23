@@ -13,7 +13,9 @@ import { TOP } from "./view";
 //     that holds a container, less the sides of a container that only wraps another
 //     (an engine around a network), so that the wrapper does not widen the row; never
 //     under 40; the boxes of a column 28 px apart and lined up on its
-//     leading edge (rule 7 of a picture); each column centred on its row;
+//     leading edge (rule 7 of a picture); each column centred on its row, unless one of
+//     its boxes sits level with another (`layout.level`): then the column moves, inside
+//     its container, so that the two share a middle, the other placed first;
 //   - a container as large as its padding (measured in Figma) and its columns;
 //   - a box set below the flow (`layout.below`) 40 px under everything, starting at
 //     the leading edge of the column of the box it hangs from, joined by a straight
@@ -194,11 +196,33 @@ function placeByColumns(scene: SystemScene, m: Measures): Placement & { columns:
 
   const boxes: Placement["boxes"] = {};
   const columns = new Map<string, Column>();
+  const level = scene.layout.level ?? {};
+  const notes: string[] = [];
+  /** Where a column starts: centred on its row, or moved so that a box of it sits level with the box it names. */
+  const columnTop = (col: { ids: string[]; h: number }, y0: number, rowH: number): number => {
+    const centred = y0 + Math.round((rowH - col.h) / 2);
+    let offset = 0;
+    for (const id of col.ids) {
+      const with_ = level[id];
+      const s = size(id);
+      if (with_) {
+        const other = boxes[with_];
+        if (!other) {
+          notes.push(`${id} is not level with ${with_}, which is placed after it: name a box in an earlier column or container`);
+          return centred;
+        }
+        const wanted = Math.round(other.y + other.h / 2 - s.h / 2) - offset;
+        return Math.min(Math.max(wanted, y0), y0 + rowH - col.h);
+      }
+      offset += s.h + GAP.box;
+    }
+    return centred;
+  };
   const place = (container: string, x0: number, y0: number): void => {
     const b = block(container);
     let x = x0;
     b.cols.forEach((col, index) => {
-      let y = y0 + Math.round((b.h - col.h) / 2);
+      let y = columnTop(col, y0, b.h);
       for (const id of col.ids) {
         const s = size(id);
         boxes[id] = { x, y, w: s.w, h: s.h };
@@ -214,7 +238,7 @@ function placeByColumns(scene: SystemScene, m: Measures): Placement & { columns:
   };
   place(TOP, 0, 0);
   const top = block(TOP);
-  const placement = { width: top.w, height: top.h, boxes, edges: {} as Placement["edges"], notes: [] as string[], columns };
+  const placement = { width: top.w, height: top.h, boxes, edges: {} as Placement["edges"], notes, columns };
   for (const e of scene.edges) {
     if (below.has(e.from) || below.has(e.to) || !boxes[e.from] || !boxes[e.to]) continue;
     placement.edges[e.id] = { points: route(e, placement, columns, scene) };

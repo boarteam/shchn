@@ -278,7 +278,7 @@ layout:
 2. **A column holds boxes of one role in the flow**, and you can name it: the entry, the routing, the applications, the data and its stand-ins. A box that fits no column's name is in the wrong one.
 3. **What watches or runs the others does not start the flow**, even when its arrows point into it. A watcher sits in the column of the first thing it checks, under it. A person's tool, or anything else that acts on the whole, comes after the flow, in a column of its own, outside the zone it acts on when it runs outside it.
 4. **What belongs to a box sits next to it**: a store under the one that alone writes it (the backups under the operator's tool); a real system under the stand-in that imitates it, set apart from the flow (rule 7).
-5. **Within a column, a box sits level with what calls it**, or with most of its callers, so that lines run short and straight; the box the main path goes through stays in the middle.
+5. **Within a column, a box sits level with what calls it**, or with most of its callers, so that lines run short and straight; the box the main path goes through stays in the middle. A column is centred on its row, so a box alone in a column beside a taller one can end up level with nothing: then the placement says which box it sits level with, under `level`, and its column moves until the two share a middle.
 6. **Fewer crossings first, then shorter lines, then fewer bends.** A line never runs under a box.
 7. **A planned box takes the place it will have when built**, so the picture does not move when it lands.
 8. **When a box comes or goes, move as few others as possible.** Readers lay the pictures of successive phases side by side.

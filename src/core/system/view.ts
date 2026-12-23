@@ -23,6 +23,7 @@ import { type Element, type Relation, RELATION_KINDS, type RelationKind, type Sy
 //       private: [[proxy], [web, api], [db]]
 //       laptop: [[private], [ops]]
 //     below: { payments: payments-emulator }   # a box set apart from the flow, and the box it hangs from
+//     level: { emulator: api }      # a box whose column moves so that it sits level with the box that calls it
 //   drawn: { page: Installation, frame: "12:345" }
 //   status: in review               # a report's: its phase's
 //   as_of: 2026-12-11               # follows HEAD; pinned once its phase lands: { date, commits: { self: 3f2a9c1, plans: 9b1e0d4 } }
@@ -123,12 +124,15 @@ export interface ViewPlan {
  * Where each box goes. `columns` maps each container (a host or a zone, or `picture` for the top level) to its
  * columns, each a list of the ids it holds, top to bottom; a zone is a box of its host. Without `columns` a
  * layout engine places the boxes as a first draft. `below` maps a box set apart from the flow to the box it
- * hangs from.
+ * hangs from. `level` maps a box to the box it sits level with (rule 5, a box level with what calls it): its
+ * column moves up or down, inside its container, so that the two share a middle, which a column centred on its
+ * row cannot always give.
  */
 export interface Layout {
   direction: "right" | "down";
   columns?: Record<string, string[][]>;
   below: Record<string, string>;
+  level?: Record<string, string>;
 }
 
 /** The key of `layout.columns` for what sits at the picture's top level. */
@@ -185,9 +189,9 @@ function columnsOf(value: unknown, at: string): Record<string, string[][]> {
   );
 }
 
-function belowOf(value: unknown, at: string): Record<string, string> {
+function belowOf(value: unknown, at: string, example = "the box it hangs from, as { payments: payments-emulator }"): Record<string, string> {
   if (value === undefined || value === null) return {};
-  if (Array.isArray(value)) throw new SystemModelError(`${at}: expected a mapping from each box to the box it hangs from, as { payments: payments-emulator }`);
+  if (Array.isArray(value)) throw new SystemModelError(`${at}: expected a mapping from each box to ${example}`);
   if (typeof value !== "object") throw new SystemModelError(`${at}: expected a mapping`);
   return Object.fromEntries(Object.entries(value).map(([id, from]) => [id, text(from, `${at}.${id}`)]));
 }
@@ -207,7 +211,7 @@ export function parseView(source: string, file: string, defaults: ViewDefaults =
   }
   const d = dict(raw, file, ["id", "goal", "frame", "status", "as_of", "show", "hide", "relations", "titles", "logos", "images", "states", "checks", "legend", "layout", "drawn", "plan", "card"]);
   const frame = dict(d.frame, `${file}: frame`, ["eyebrow", "title", "summary", "source"]);
-  const layout = d.layout === undefined ? {} : dict(d.layout, `${file}: layout`, ["direction", "columns", "below"]);
+  const layout = d.layout === undefined ? {} : dict(d.layout, `${file}: layout`, ["direction", "columns", "below", "level"]);
   const { chips: chipsRaw, ...legend } = d.legend === undefined ? {} : dict(d.legend, `${file}: legend`, [...LEGEND_MARKS, "chips"]);
   const chips = chipsRaw === undefined ? {} : dict(chipsRaw, `${file}: legend.chips`, Object.keys(chipsRaw as object));
   const checks = d.checks ?? "cards";
@@ -250,6 +254,7 @@ export function parseView(source: string, file: string, defaults: ViewDefaults =
       direction,
       ...(layout.columns === undefined ? {} : { columns: columnsOf(layout.columns, `${file}: layout.columns`) }),
       below: belowOf(layout.below, `${file}: layout.below`),
+      level: belowOf(layout.level, `${file}: layout.level`, "the box it sits level with, as { emulator: api }"),
     },
     ...(drawn ? { drawn: { page: text(drawn.page, `${file}: drawn.page`), ...(drawn.frame === undefined ? {} : { frame: text(String(drawn.frame), `${file}: drawn.frame`) }) } } : {}),
     ...(plan
@@ -306,6 +311,10 @@ export function viewIds(view: View): Array<{ id: string; at: string }> {
     ...Object.entries(view.layout.below).flatMap(([id, from]) => [
       { id, at: "layout.below" },
       { id: from, at: `layout.below.${id}` },
+    ]),
+    ...Object.entries(view.layout.level ?? {}).flatMap(([id, with_]) => [
+      { id, at: "layout.level" },
+      { id: with_, at: `layout.level.${id}` },
     ]),
     ...(view.card?.rows ?? []).flatMap((r, i) => r.of.map((id) => ({ id, at: `card.rows[${i}].of` }))),
     ...(view.card?.where ?? []).map((w, i) => ({ id: w.of, at: `card.where[${i}].of` })),

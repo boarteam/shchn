@@ -43,6 +43,11 @@ export function checkPlacement(model: SystemModel, view: View, command = "npm ru
     if (!shown.has(id)) errors.push(`layout.below: "${id}" is not on the picture`);
     if (!shown.has(from)) errors.push(`layout.below.${id}: it hangs from "${from}", which is not on the picture`);
   }
+  for (const [id, with_] of Object.entries(view.layout.level ?? {})) {
+    if (!shown.has(id)) errors.push(`layout.level: "${id}" is not on the picture`);
+    if (!shown.has(with_)) errors.push(`layout.level.${id}: it sits level with "${with_}", which is not on the picture`);
+    if (Object.keys(view.layout.below).includes(id)) errors.push(`layout.level: "${id}" is set below the flow, and is in no column to move`);
+  }
   if (!columns) return errors;
 
   const holds = containersOf(model, view, selection);

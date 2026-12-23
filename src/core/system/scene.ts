@@ -109,7 +109,7 @@ export interface SystemScene {
   boxes: SceneBox[];
   edges: SceneEdge[];
   legend: { heading: string; rows: LegendRow[] };
-  layout: { direction: "RIGHT" | "DOWN"; columns?: Record<string, string[][]>; below: Record<string, string> };
+  layout: { direction: "RIGHT" | "DOWN"; columns?: Record<string, string[][]>; below: Record<string, string>; level?: Record<string, string> };
   /** A report's plan, as a strip across its header: the Report frame's Plan. */
   plan?: PlanStrip;
   /** What the model has that the picture leaves out or cannot draw, and why. */
@@ -474,6 +474,7 @@ export function systemScene(model: SystemModel, view: View, plans: ReadonlyMap<s
       direction: view.layout.direction === "down" ? "DOWN" : "RIGHT",
       ...(view.layout.columns ? { columns: view.layout.columns } : {}),
       below: view.layout.below,
+      level: view.layout.level ?? {},
     },
     ...(plan ? { plan } : {}),
     notes,

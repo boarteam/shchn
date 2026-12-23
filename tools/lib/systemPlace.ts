@@ -108,6 +108,7 @@ export function placementBrief(project: Project, viewId: string, command = "npm 
     "  columns:",
     "    <container>: [[<id>, ...], [<id>, ...]]   # its columns, left to right, each top to bottom",
     "  below: { <id>: <the id it hangs from> }      # a box set apart from the flow, if any",
+    "  level: { <id>: <the id it sits level with> }  # a box whose column moves so that it is level with what calls it, if any",
     "```",
     "",
     `Every box on the picture goes exactly once into a column of the container it sits in ("sits in" above); a zone is a box of its host; a container that holds one box needs no entry; the top level is \`${TOP}\` when it holds more than one box. A box under \`below\` is in no column. Then: \`${command} <project> ${view.id} --write <file>\`.`,
