@@ -34,7 +34,8 @@ import { parse } from "yaml";
 //
 // Kinds, and the property that picks each one's variant:
 //   host      type: development | production | rehearsal | temporary; os: macos | linux | ubuntu | debian
-//   zone      type: network | internet | owner | site | engine | edge | service | script | step; its tech's logo
+//   zone      type: network | internet | owner | account | site | engine | edge | service | script | step (an account
+//             is an owner zone that is an account on a cloud: "Our AWS account"); its tech's logo
 //             in its top-right corner (an engine's is Docker's when it names none); an engine's platform:
 //             linux/amd64; a step's `step`, its number in the order the steps run
 //   service   runs: always | one-shot; off: true while it is switched off. With `role: check`, a protection a
@@ -45,18 +46,24 @@ import { parse } from "yaml";
 //   external  type: live | development | emulated. With `role: sender`, who sends requests: `actor: person | bot`,
 //             `threat: true`, and `caption`, what it sends in a reader's words
 //   outcome   type: refused | redirected: where a request ends; `caption`, what the sender gets
+//
+// Any element may say which environment it belongs to, `env`: development | production | rehearsal | temporary |
+// preview | staging. A picture that shows parts of two or more environments marks each part with its environment's
+// badge; a host's kind is its own badge already.
 
 export const ELEMENT_KINDS = ["host", "zone", "service", "store", "external", "outcome"] as const;
 export type ElementKind = (typeof ELEMENT_KINDS)[number];
 
 export const TYPES: Record<Exclude<ElementKind, "service">, readonly string[]> = {
   host: ["development", "production", "rehearsal", "temporary"],
-  zone: ["network", "internet", "owner", "site", "engine", "edge", "service", "script", "step"],
+  zone: ["network", "internet", "owner", "account", "site", "engine", "edge", "service", "script", "step"],
   store: ["database", "volume", "archive", "folder", "remote-copy", "account", "list"],
   external: ["live", "development", "emulated"],
   outcome: ["refused", "redirected"],
 };
 export const RUNS = ["always", "one-shot"] as const;
+/** The environments an element may belong to (`env`): each is a kind of the library's Environment badge. */
+export const ENVIRONMENTS = ["development", "production", "rehearsal", "temporary", "preview", "staging"] as const;
 
 /** What one thing does to another. Every kind but starts-after and stands-in-for is drawn as a call, the arrow at the one acted on. */
 export const RELATION_KINDS = ["calls", "starts", "reads", "writes", "starts-after", "stands-in-for"] as const;
@@ -433,6 +440,8 @@ function checkElement(e: Element): void {
   }
   const off = e.facts.off?.value;
   if (off !== undefined && typeof off !== "boolean") throw new SystemModelError(`${at}.off: expected true or false`);
+  const env = e.facts.env?.value;
+  if (env !== undefined) oneOf(env, ENVIRONMENTS, `${at}.env`);
 }
 
 function stateScale(of: string, elements: Map<string, Element>, relations: Relation[]): { kind: string; states: readonly string[] } | undefined {

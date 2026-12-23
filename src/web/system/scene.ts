@@ -89,18 +89,28 @@ const BADGE: Record<string, { fill?: ColorToken; text: ColorToken; dashed: boole
   Temporary: { text: "env/outline", dashed: true },
   Production: { fill: "env/production/bg", text: "env/production/fg", dashed: false },
   Development: { fill: "env/development/bg", text: "env/development/fg", dashed: false },
+  Preview: { fill: "env/preview/bg", text: "env/preview/fg", dashed: false },
+  Staging: { fill: "env/staging/bg", text: "env/staging/fg", dashed: false },
 };
+
+const badgeWidth = (kind: string): number => 8 + 12 + 4 + width(kind, TEXT.label) + 8;
+
+/** An Environment badge, 18 high: its icon and its kind. Returns its width. */
+function badge(g: Element, scene: SceneJson, kind: string, icon: string | undefined, x: number, y: number): number {
+  const b = BADGE[kind] ?? (BADGE.Development as (typeof BADGE)[string]);
+  const w = badgeWidth(kind);
+  rect(g, { x, y, w, h: 18 }, { ...(b.fill ? { fill: color(b.fill) } : {}), ...(b.dashed ? { stroke: color("env/outline"), dash: [3, 2] } : {}), radius: 9 });
+  asset(g, scene, icon, x + 8, y + 3, 12);
+  text(g, kind, x + 24, y + 3, TEXT.label, color(b.text));
+  return w;
+}
 
 function host(g: Element, scene: SceneJson, b: Box): void {
   rect(g, b, { fill: color("infra/host/bg"), stroke: color("infra/host/border"), sw: 1.5, radius: 12 });
   asset(g, scene, b.icon, b.x + 18, b.y + 15, 16);
   text(g, b.name, b.x + 42, b.y + 15, TEXT.hostName, color("text/primary"));
   const kind = b.label ?? "Development";
-  const badge = BADGE[kind] ?? (BADGE.Development as (typeof BADGE)[string]);
-  const bx = b.x + 42 + width(b.name, TEXT.hostName) + 8;
-  rect(g, { x: bx, y: b.y + 14, w: 8 + 12 + 4 + width(kind, TEXT.label) + 8, h: 18 }, { ...(badge.fill ? { fill: color(badge.fill) } : {}), ...(badge.dashed ? { stroke: color("env/outline"), dash: [3, 2] } : {}), radius: 9 });
-  asset(g, scene, b.labelIcon, bx + 8, b.y + 17, 12);
-  text(g, kind, bx + 24, b.y + 17, TEXT.label, color(badge.text));
+  badge(g, scene, kind, b.labelIcon, b.x + 42 + width(b.name, TEXT.hostName) + 8, b.y + 14);
   if (b.detail) text(g, b.detail, b.x + 18, b.y + 34, TEXT.detail, color("text/secondary"));
   asset(g, scene, b.logo, b.x + b.w - 32, b.y + 12, 16);
 }
@@ -131,6 +141,7 @@ function card(g: Element, scene: SceneJson, b: Box): void {
     text(g, b.label, x, b.y + 12, TEXT.label, color("infra/fg"));
   }
   let tx = b.x + 14;
+  if (b.env) tx += badge(g, scene, b.env, b.envIcon, tx, b.y + 32) + 4;
   for (const t of b.tags) tx += tag(g, t, tx, b.y + 32) + 4;
   asset(g, scene, b.logo, b.x + b.w - 28, b.y + 8, 16);
 }
@@ -336,8 +347,9 @@ function legend(root: Element, scene: SceneJson): void {
   html("h4", "", box, scene.legend.heading);
   for (const row of scene.legend.rows) {
     const r = html("div", "shchn-legend-row", box);
-    const sample = el("svg", { width: row.tag ? 12 + width(row.tag.label, TEXT.tag) : 96, height: row.tag ? 18 : 16 }, r);
+    const sample = el("svg", { width: row.tag ? 12 + width(row.tag.label, TEXT.tag) : row.env ? badgeWidth(row.env) : 96, height: row.tag || row.env ? 18 : 16 }, r);
     if (row.tag) tag(sample, row.tag, 0, 0);
+    else if (row.env) badge(sample, scene, row.env, row.envIcon, 0, 0);
     else if (row.edge) line(sample, { kind: row.edge, planned: row.planned ?? false, arrow: row.edge === "Call" }, [{ x: 0, y: 8 }, { x: 96, y: 8 }]);
     r.append(row.meaning);
   }

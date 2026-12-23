@@ -1216,3 +1216,71 @@ relations:
     }
   }, 30_000);
 });
+
+describe("environments on a picture", () => {
+  const ENVS = `writer: hand
+elements:
+  - { id: cloud, kind: zone, type: account, title: Our cloud account }
+  - { id: shared, kind: host, type: development, in: cloud, title: A shared machine }
+  - { id: preview, kind: service, env: preview, in: shared, title: Preview }
+  - { id: staging, kind: service, env: staging, in: shared, title: Staging }
+  - { id: db, kind: store, type: database, env: staging, in: shared, title: Database }
+  - { id: production, kind: host, type: production, env: production, in: cloud, title: Production }
+  - { id: payments, kind: external, type: live, title: Payments }
+relations:
+  - { from: staging, to: payments, kind: calls }
+  - { from: production, to: payments, kind: calls }
+`;
+  const model = (): SystemModel => loadModel([{ file: "model/hand.yaml", text: ENVS }]);
+  const view = (show = "[cloud, payments]", extra = ""): View => parseView(`goal: g\nframe: { eyebrow: E, title: T }\nshow: ${show}\nstates: none\n${extra}`, "views/v.yaml");
+  const fake: TextMeasure = { width: (t, s) => [...t].length * s.size * 0.6, extents: (s) => ({ ascender: s.size, descender: -s.size * 0.25 }) };
+
+  it("marks each part with its environment's badge where a picture shows two or more, the legend saying each once", () => {
+    const scene = systemScene(model(), view());
+    const at = (id: string) => scene.boxes.find((b) => b.id === id)!;
+    expect([at("preview").env, at("staging").env, at("db").env]).toEqual(["Preview", "Staging", "Staging"]);
+    expect(at("db").flags["Show badges"]).toBe(true);
+    // A host's kind is its own badge; a part with no environment has none
+    expect(at("production").env).toBeUndefined();
+    expect(at("payments").env).toBeUndefined();
+    expect(scene.legend.rows.filter((r) => r.mark === "env")).toEqual([
+      { mark: "env", meaning: "A part of preview", env: "Preview" },
+      { mark: "env", meaning: "A part of staging", env: "Staging" },
+    ]);
+    const said = systemScene(model(), view(undefined, 'legend: { environments: { preview: "A part of preview, which gets every change" } }'));
+    expect(said.legend.rows.find((r) => r.env === "Preview")?.meaning).toBe("A part of preview, which gets every change");
+    // One environment on the picture: no colour needed to tell them apart
+    const alone = systemScene(model(), view("[preview]"));
+    expect(alone.boxes.every((b) => b.env === undefined)).toBe(true);
+    expect(alone.legend.rows.some((r) => r.mark === "env")).toBe(false);
+  });
+
+  it("draws a host that holds nothing by its header alone, and an account zone as the Zone's Account", () => {
+    const scene = systemScene(model(), view());
+    const at = (id: string) => scene.boxes.find((b) => b.id === id)!;
+    expect(at("production").flags["Show content"]).toBe(false);
+    expect(at("shared").flags["Show content"]).toBeUndefined();
+    expect(at("cloud").variant.Kind).toBe("Account");
+  });
+
+  it("refuses an environment the library has no badge for", () => {
+    expect(error(() => loadModel([{ file: "model/h.yaml", text: "writer: hand\nelements:\n  - { id: a, kind: service, env: qa }" }]))).toMatch(/env: expected one of development, production, rehearsal, temporary, preview, staging/);
+  });
+
+  it("draws the badges without Figma, in each environment's colours, their icons in the badge's text colour", async () => {
+    const scene = systemScene(model(), view());
+    const m: Measures = { boxes: {}, containers: {}, labels: {} };
+    for (const b of scene.boxes) {
+      if (b.container) m.containers[b.id] = { top: 42, left: 18, right: 18, bottom: 18, minWidth: 300, minHeight: 60 };
+      else m.boxes[b.id] = { w: 220, h: b.component === "Host" ? 44 : 57 };
+    }
+    const assets = Object.fromEntries(["Icon/Pencil", "Icon/Proof", "Icon/Person", "Icon/Account"].map((n) => [n, { w: 16, h: 16, svg: `<path data-asset="${n}" stroke="#334155"/>` }]));
+    const { svg } = sceneSvg(scene, await layoutScene(scene, m), { assets, measure: fake });
+    for (const hex of ["#7c3aed", "#0d9488", "#f97316"]) expect(svg).toContain(hex);
+    for (const icon of ["Icon/Pencil", "Icon/Proof", "Icon/Person"]) expect(svg).toContain(`data-asset="${icon}" stroke="#ffffff"`);
+    // The zone's own icon keeps the neutral colour
+    expect(svg).toContain('data-asset="Icon/Account" stroke="#334155"');
+    // The production host is drawn as a host, by its header: its name and its badge, not as a card
+    expect(svg).toContain(">Production</text>");
+  });
+});

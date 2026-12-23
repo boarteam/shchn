@@ -2,7 +2,7 @@ import { MIN_BAR, PLAN_STATUSES, type PlanData, STATUS_VARIANT, STRIP_GAP } from
 import type { Placement, Point, Rect } from "./layout";
 import { type SystemModel, relationKey, stateOf, stepOf } from "./model";
 import type { LegendRow, SceneBox, SceneChip, SceneTag, SystemScene } from "./scene";
-import { type SvgAsset, iconsOf } from "./svg";
+import { BADGE_ICON, type SvgAsset, iconsOf } from "./svg";
 import type { View } from "./view";
 
 /** The words a part of a request's path shows beside its name, and a step zone's number: none for the other boxes. */
@@ -63,6 +63,9 @@ export interface SceneJson {
     labelIcon?: string;
     logo?: string;
     tags: SceneTag[];
+    /** Its environment's badge, first in its badges, and the badge's icon: on a picture of two or more environments. */
+    env?: string;
+    envIcon?: string;
     /** A part of a request's path: its words (what a check stops and lets through, what a transform does, a sender's or an outcome's caption), a step zone's "Step 1", and its Action chip. */
     text?: Record<string, string>;
     chip?: SceneChip;
@@ -74,7 +77,8 @@ export interface SceneJson {
     h: number;
   }>;
   edges: Array<{ id: string; from: string; to: string; kind: string; planned: boolean; arrow: boolean; points: Point[]; label?: string; labelAt?: Point; about?: About }>;
-  legend: { heading: string; rows: LegendRow[] };
+  /** The legend; an environment's row names its badge's icon. */
+  legend: { heading: string; rows: Array<LegendRow & { envIcon?: string }> };
   plan?: {
     id: string;
     title: string;
@@ -134,6 +138,11 @@ export function sceneJson(
   assets: Record<string, SvgAsset>,
 ): SceneJson {
   const used = new Set<string>();
+  const legendIcon = (env: string): string | undefined => {
+    const icon = BADGE_ICON[env];
+    if (icon) used.add(icon);
+    return icon;
+  };
   const stateFor = (id: string): { state?: { is: string; note?: string; step: string } } => {
     const s = stateOf(model, id);
     const step = stepOf(model, id);
@@ -144,7 +153,8 @@ export function sceneJson(
     .filter((b) => placement.boxes[b.id])
     .map((b) => {
       const icons = iconsOf(b);
-      for (const name of [icons.icon, icons.labelIcon, b.flags["Show logo"] ? b.logo : undefined]) if (name) used.add(name);
+      const envIcon = b.env ? BADGE_ICON[b.env] : undefined;
+      for (const name of [icons.icon, icons.labelIcon, envIcon, b.flags["Show logo"] ? b.logo : undefined]) if (name) used.add(name);
       const about = aboutOf(model.elements.get(b.id)?.facts);
       return {
         id: b.id,
@@ -158,6 +168,7 @@ export function sceneJson(
         ...icons,
         ...(b.logo && b.flags["Show logo"] ? { logo: b.logo } : {}),
         tags: b.flags["Show badges"] ? b.tags : [],
+        ...(b.env && envIcon ? { env: b.env, envIcon } : {}),
         ...(wordsOf(b) ? { text: wordsOf(b) } : {}),
         ...(b.chip ? { chip: b.chip } : {}),
         ...stateFor(b.id),
@@ -219,7 +230,7 @@ export function sceneJson(
     size: { width: round(placement.width), height: round(placement.height) },
     boxes,
     edges,
-    legend: scene.legend,
+    legend: { ...scene.legend, rows: scene.legend.rows.map((r) => (r.env ? { ...r, envIcon: legendIcon(r.env) } : r)) },
     ...(scene.plan && view.plan
       ? {
           plan: {

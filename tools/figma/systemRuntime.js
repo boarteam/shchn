@@ -152,6 +152,8 @@ async function box(spec, parent) {
   } else if (spec.component !== 'Host' && spec.component !== 'Zone') {
     const badges = slot(node, 'Badges');
     empty(badges);
+    // Its environment's badge first, on a picture of two or more environments; then its state and the note on it
+    if (spec.env) append(badges, await instance('Environment badge', { variant: { Kind: spec.env } }));
     for (const t of spec.tags) append(badges, await tag(t.label, t.step));
     // A slot given one child keeps its empty size when Figma draws it, though the API reports the right one;
     // turning the slot off and on lays it out again.
@@ -192,6 +194,8 @@ async function legend(parent) {
       append(sample, await instance('Action chip', { variant: { Tone: row.chip.tone }, text: { Label: row.chip.label } }));
     } else if (row.tag) {
       append(sample, await tag(row.tag.label, row.tag.step));
+    } else if (row.env) {
+      append(sample, await instance('Environment badge', { variant: { Kind: row.env } }));
     } else {
       const edge = append(sample, await instance('Edge', { variant: { Kind: row.edge } }));
       if (row.planned) {

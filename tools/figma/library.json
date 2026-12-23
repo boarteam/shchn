@@ -1,7 +1,7 @@
 {
   "about": "The design system's published components the system pictures are built from, by name, with the key a file that uses the library imports them by. Written by `npm run system -- library`, from the design file.",
   "file": "uXleHZDGwIuBGfobMzhrZl",
-  "read": "2026-12-22",
+  "read": "2026-12-23",
   "components": {
     "Report frame": {
       "key": "943e2f16552d688f75864f6305667426ae8387b3",
@@ -134,6 +134,10 @@
     "Logo/Cloudflare": {
       "key": "91cd96aa501ee8743656a3a9c499d3b2d92082c7",
       "set": false
+    },
+    "Environment badge": {
+      "key": "ee8341fb364146aa521075866b6c17cfedfcaaba",
+      "set": true
     }
   }
 }

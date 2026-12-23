@@ -1,4 +1,4 @@
-import { type Element, type ElementKind, type Relation, type Step, type SystemModel, SystemModelError, fact, hostOf, relationKey, stateOf, stepOf, textFact } from "./model";
+import { ENVIRONMENTS, type Element, type ElementKind, type Relation, type Step, type SystemModel, SystemModelError, fact, hostOf, relationKey, stateOf, stepOf, textFact } from "./model";
 import { type PlanData, type PlanStrip, planStatus, planStrip } from "./plan";
 import { type LegendMark, type View, selectView, titleOf } from "./view";
 
@@ -10,10 +10,12 @@ import { type LegendMark, type View, selectView, titleOf } from "./view";
 //
 //   In the model                  Component        Variant                                Text and tags
 //   ----------------------------  ---------------  -------------------------------------  ------------------------------------
-//   host                          Host             Kind = Development | Production |      Name; Detail = its state
-//                                                  Rehearsal | Temporary
+//   host                          Host             Kind = Development | Production |      Name; Detail = its state; drawn by its
+//                                                  Rehearsal | Temporary                  header alone (Show content off) when it
+//                                                                                         holds nothing on the picture
 //   zone                          Zone             Kind = Network | Internet | Owner |    Name, then its platform where it has one
-//                                                  Site | Engine | Edge | Service |       ("Docker Engine · linux/amd64"), hidden when
+//                                                  Account | Site | Engine | Edge |       ("Docker Engine · linux/amd64"), hidden when
+//                                                  Service |
 //                                                  Script | Step                          it only repeats the kind ("The internet");
 //                                                                                         a step's "Step 1"; the variant carries its
 //                                                                                         own icon, the tech's logo goes top-right
@@ -37,6 +39,10 @@ import { type LegendMark, type View, selectView, titleOf } from "./view";
 //
 // The technology behind a box (`tech`) is its logo, in its top-right corner; a host's is its
 // operating system's (`os`).
+//
+// On a picture that shows parts of two or more environments (`env`), each Service, Store and External system that
+// says its environment carries that environment's Environment badge, first in its Badges, and the legend explains
+// each badge once: colour marks the environment, as it marks a state.
 
 export type BoxComponent = "Host" | "Zone" | "Service" | "Store" | "External system" | "Check" | "Rule" | "Transform" | "Actor" | "Outcome";
 
@@ -65,6 +71,8 @@ export interface SceneBox {
   tags: SceneTag[];
   /** A Check's, a Rule's or a Transform's Action chip. */
   chip?: SceneChip;
+  /** The Environment badge's Kind, first in its Badges: on a picture of two or more environments. */
+  env?: string;
 }
 
 /** The Tag's Step variant: how real a state is. */
@@ -92,12 +100,14 @@ export interface SceneEdge {
 
 /** A row of the legend: a line's sample, a state's Tag in its step's variant, or an Action chip. */
 export interface LegendRow {
-  mark: LegendMark | "chip";
+  mark: LegendMark | "chip" | "env";
   meaning: string;
   edge?: EdgeComponent;
   planned?: boolean;
   tag?: SceneTag;
   chip?: SceneChip;
+  /** An Environment badge, by its Kind. */
+  env?: string;
 }
 
 export interface SystemScene {
@@ -123,6 +133,7 @@ const ZONE_KIND: Record<string, string> = {
   network: "Network",
   internet: "Internet",
   owner: "Owner",
+  account: "Account",
   site: "Site",
   engine: "Engine",
   edge: "Edge",
@@ -171,6 +182,9 @@ const CHIP_MEANING: Record<string, string> = {
   redirects: "Sends the request elsewhere instead of an error",
   adds: "Changes the request and passes it on",
 };
+
+/** The boxes that have a Badges slot, where a part's state and its environment's badge go. */
+const BADGED = new Set<BoxComponent>(["Service", "Store", "External system"]);
 
 /** A fact that may be one word or a list of them, as a list. */
 function wordsOf(e: Element, key: string): string[] {
@@ -424,6 +438,18 @@ export function systemScene(model: SystemModel, view: View, plans: ReadonlyMap<s
     if (p && !p.container) delete b.parent;
     else if (p && p.component !== "Host" && p.component !== "Zone") delete b.parent;
   }
+  // A host that holds nothing on this picture is drawn by its header alone, with no empty space under it
+  for (const b of boxes) if (b.component === "Host" && !b.container) b.flags["Show content"] = false;
+  // Colour marks the environment where a picture shows parts of two or more: each part carries its badge
+  const envOf = new Map(selection.elements.map((e) => [e.id, textFact(e, "env")]));
+  const badged = boxes.filter((b) => BADGED.has(b.component) && envOf.get(b.id) !== undefined);
+  const envs = ENVIRONMENTS.filter((env) => badged.some((b) => envOf.get(b.id) === env));
+  if (envs.length >= 2) {
+    for (const b of badged) {
+      b.env = capitalise(envOf.get(b.id) as string);
+      b.flags["Show badges"] = true;
+    }
+  }
 
   const edges = selection.relations.map((r: Relation): SceneEdge => {
     const key = relationKey(r.from, r.to);
@@ -451,6 +477,7 @@ export function systemScene(model: SystemModel, view: View, plans: ReadonlyMap<s
 
   // The chips first, as the boxes they sit on come before the lines between them; then the lines; then the steps
   const rows: LegendRow[] = chipRows(view, selection.elements, boxes);
+  if (envs.length >= 2) for (const env of envs) rows.push({ mark: "env", meaning: view.environments[env] ?? `A part of ${env}`, env: capitalise(env) });
   const row = (mark: keyof typeof LEGEND, edge: EdgeComponent, planned: boolean): void => {
     rows.push({ mark, meaning: view.legend[mark] ?? LEGEND[mark], edge, planned });
   };

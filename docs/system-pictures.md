@@ -59,14 +59,14 @@ overrides:
 | Element `kind` | What picks its variant | Its states, weakest to strongest |
 |---|---|---|
 | `host` | `type`: development, production, rehearsal, temporary | planned · ordered · handed over · ready · running the suite |
-| `zone` | `type`: network, internet, owner, site, engine, edge, service, script, step (a step's `step`, its number) | planned · built |
+| `zone` | `type`: network, internet, owner, account (an owner zone that is an account on a cloud: "Our AWS account"), site, engine, edge, service, script, step (a step's `step`, its number) | planned · built |
 | `service` | `runs`: always, one-shot; `off: true` while switched off | planned · built · rehearsed · deployed · live |
 | `store` | `type`: database, volume, archive, folder, remote-copy, account | planned · written · restorable · restorable to a second |
 | `external` | `type`: live, development, emulated. With `role: sender`, who sends requests: `actor` (person, bot), `threat: true`, `caption` | stand-in · no access yet · can connect · can read · can write; a sender has none |
 | `outcome` | `type`: refused, redirected: where a request ends; `caption`, what the sender gets | none: it is as real as the check that sends a request there |
 | a relation, as `from -> to` | | planned · works on the rehearsal · works on a real host |
 
-Every element may have `in` (what holds it), `title` (its name on a picture, a title with a capital letter), `tech` (the technology behind it, for its logo; a zone's too, in its top-right corner) and any other property. A `service` with `role: check` is a protection a request passes: `does` (what it does to a request it stops: blocks, challenges, refuses, redirects), `stops`, `lets_through`, and `action`, its chip's own words where `does` does not say them ("Blocks for a day"). A `service` with `adds` and no role is something a request passes that changes it. Relations are `calls`, `starts`, `reads`, `writes`, `starts-after` (start order, never drawn) and `stands-in-for`. A state has a `proof`, and is never stronger than it; `note` is said after it ("partial: no restore yet").
+Every element may have `in` (what holds it), `title` (its name on a picture, a title with a capital letter), `tech` (the technology behind it, for its logo; a zone's too, in its top-right corner), `env` (the environment it belongs to: development, production, rehearsal, temporary, preview, staging; any other is an error) and any other property. A `service` with `role: check` is a protection a request passes: `does` (what it does to a request it stops: blocks, challenges, refuses, redirects), `stops`, `lets_through`, and `action`, its chip's own words where `does` does not say them ("Blocks for a day"). A `service` with `adds` and no role is something a request passes that changes it. Relations are `calls`, `starts`, `reads`, `writes`, `starts-after` (start order, never drawn) and `stands-in-for`. A state has a `proof`, and is never stronger than it; `note` is said after it ("partial: no restore yet").
 
 **Merging.** Elements join by id. A fact two writers give differently is an error, unless the hand fragment lists it under `overrides` with the reason, `<id>.kind` included. The same fact from a person and an extractor is the extractor's: it is read, not given. An element is declared by the extractor that saw it, where one did.
 
@@ -84,7 +84,7 @@ show: [laptop, payments]            # each with everything it holds
 hide: [mailer]                      # left out, with everything it holds
 relations: [calls, starts, writes, stands-in-for]
 titles: { worker: Order worker }    # this picture's own name for an element
-legend: { call: "Calls, and works on the rehearsal; the arrow points at the one called" }
+legend: { call: "Calls, and works on the rehearsal; the arrow points at the one called", environments: { preview: "A part of preview, which gets every change" } }
 layout:                             # where each box goes: decided once, see below
   direction: right
   columns:
@@ -100,7 +100,7 @@ plan: { id: installation, phase: "1", title: THE INSTALLATION PLAN }
 
 The strip draws no title, no count and no marker over the report's own bar: the eyebrow above it already names the plan and the phase, the bars show where its phases stand, and the report's bar is outlined. `plan.title` and `plan.count` only name the strip for a screen reader on the page; a `marker` is still read and not drawn.
 
-`logos` (on by default) and `images` turn those marks on and off. `states` is `steps` by default: each part's state is a Tag in its step's colour, amber for not there yet, the plain chip for proved, blue for real ([the mapping](nestjs-visualizations.md#how-a-reports-picture-is-built)), its note a plain Tag after it; `plain` draws every Tag alike, `none` draws no state. `drawn` is where the picture is; the plugin writes `frame` back after it draws.
+`logos` (on by default) and `images` turn those marks on and off. `states` is `steps` by default: each part's state is a Tag in its step's colour, amber for not there yet, the plain chip for proved, blue for real ([the mapping](nestjs-visualizations.md#how-a-reports-picture-is-built)), its note a plain Tag after it; `plain` draws every Tag alike, `none` draws no state and every line solid, for a picture whose header says the states at once (on a picture of plans, a dash would say nothing). `drawn` is where the picture is; the plugin writes `frame` back after it draws.
 
 ### Where the boxes go: the placement
 
@@ -260,9 +260,10 @@ A view with no placement yet is drafted by **ELK** (layered, containers nested, 
 
 | In the model | Component | Variant | On it |
 |---|---|---|---|
-| host | Host | Kind from `type` | Name; Detail = its state; its operating system's logo from `os` (macos, linux, ubuntu, debian) |
+| host | Host | Kind from `type` | Name; Detail = its state; its operating system's logo from `os` (macos, linux, ubuntu, debian); drawn by its header alone (`Show content` off) when it holds nothing on the picture, with no empty space under it |
 | zone | Zone | Kind from `type`; each kind's icon is its own, and its `tech`'s logo goes in its top-right corner (`Logo`, `Show logo`), an engine's Docker's when it names none | Name, then its `platform` where it has one: "Docker Engine · linux/amd64"; hidden (`Show name`) when it only repeats the kind, as "The internet" does; a step's `Step`, "Step 1" |
 | service | Service | State: Running, One-shot, Off | Name; its state, then its note, as Tags: the state's in its step's variant (Not yet, Proved, Real), the note's plain |
+| `env`, on a picture of two or more environments | Environment badge, first in a Service's, Store's or External system's Badges | Kind from `env` (Preview, Staging, Production, Development, Rehearsal, Temporary) | Colour marks the environment as it marks a state; a picture of one environment draws none, and a host's kind is its own badge |
 | store | Store | Kind from `type` | Name; state and note as Tags |
 | external | External system | Kind from `type` | Name; state and note as Tags |
 | external, `role: sender` | Actor | Kind from `actor` (Person, Bot); Threat Yes for `threat: true` | Name; Caption |
@@ -275,7 +276,7 @@ A view with no placement yet is drafted by **ELK** (layered, containers nested, 
 | `tech` | Logo | | postgresql, traefik, nginx, nextjs, nestjs, bash, github-actions, docker, kubernetes, cloudflare |
 | a report's plan | Plan strip, in the Report frame (Show plan) | Plan step: Status, Current; Plan key item: Status | A group of bars per phase number, each bar's width from the layout; the count, the key, the note |
 
-The legend has a row for each chip word first ("Blocks", "Refuses"; a check's `action` as it is), in the model's order, its meaning the view's (`legend: { chips: { Refuses: "..." } }`) or a plain default; then a row per kind of line (`call`, `planned`, `read`, `stands-in-for`); then a row for each step on the picture when a Not yet or Real Tag is there, beside the Proved one, each with a Tag of its step and the states it names ("Not there yet: planned, a stand-in, no access yet"). The samples stand in one column, 96 wide or as wide as the widest sample, so that every meaning starts on one edge. The picture is a Report frame with the view's text, whose Content slot holds a Body: the Picture (containers resized to their places, edges as lines along ELK's routes in the library Edge's own style, then **each container's name over the lines, on a plate the colour of what is behind it**, boxes on top, labels), then **the legend in a band of its own** (rule 6): across the picture's width, 24 px below a 1 px rule drawn in the legend's own border colour, holding only the marks that appear. The legend is never part of the layout, so nothing of the picture shares its row. A line that crosses a container's name passes under it, wherever the layout routes the line: the name is never moved out of a line's way (a padding that shifts it only fits one route, and reads as a mistake). The SVG draws it the same way. Components are imported from the published library by the keys in [`tools/figma/library.json`](../tools/figma/library.json), so it draws in any file that uses the library.
+The legend has a row for each chip word first ("Blocks", "Refuses"; a check's `action` as it is), in the model's order, its meaning the view's (`legend: { chips: { Refuses: "..." } }`) or a plain default; then a row for each environment whose badge marks a part, its meaning the view's (`legend: { environments: { preview: "..." } }`) or "A part of preview"; then a row per kind of line (`call`, `planned`, `read`, `stands-in-for`); then a row for each step on the picture when a Not yet or Real Tag is there, beside the Proved one, each with a Tag of its step and the states it names ("Not there yet: planned, a stand-in, no access yet"). The samples stand in one column, 96 wide or as wide as the widest sample, so that every meaning starts on one edge. The picture is a Report frame with the view's text, whose Content slot holds a Body: the Picture (containers resized to their places, edges as lines along ELK's routes in the library Edge's own style, then **each container's name over the lines, on a plate the colour of what is behind it**, boxes on top, labels), then **the legend in a band of its own** (rule 6): across the picture's width, 24 px below a 1 px rule drawn in the legend's own border colour, holding only the marks that appear. The legend is never part of the layout, so nothing of the picture shares its row. A line that crosses a container's name passes under it, wherever the layout routes the line: the name is never moved out of a line's way (a padding that shifts it only fits one route, and reads as a mistake). The SVG draws it the same way. Components are imported from the published library by the keys in [`tools/figma/library.json`](../tools/figma/library.json), so it draws in any file that uses the library.
 
 ### With the plugin: no LLM
 

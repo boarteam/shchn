@@ -1,5 +1,5 @@
 import { parse } from "yaml";
-import { type Element, type Relation, RELATION_KINDS, type RelationKind, type SystemModel, SystemModelError, subtree, textFact } from "./model";
+import { type Element, ENVIRONMENTS, type Relation, RELATION_KINDS, type RelationKind, type SystemModel, SystemModelError, subtree, textFact } from "./model";
 
 // One picture of a system: what it draws from the model, and its own text. A view
 // is a file in the project's .shchn/views/, by example:
@@ -17,7 +17,7 @@ import { type Element, type Relation, RELATION_KINDS, type RelationKind, type Sy
 //   relations: [calls, starts, writes, stands-in-for]
 //   titles: { worker: Order worker }   # this picture's own name for an element
 //   checks: rows                    # a check that says what it lets through as a wide Rule; cards by default
-//   legend: { call: "...", read: "...", chips: { Refuses: "..." } }   # a mark's meaning where the default does not fit
+//   legend: { call: "...", read: "...", chips: { Refuses: "..." }, environments: { preview: "..." } }   # a mark's meaning where the default does not fit
 //   layout:                         # where each box goes: decided once, by Claude or a person (`npm run system -- place`)
 //     direction: right
 //     columns:                      # per container: its columns, each a list of ids from top to bottom
@@ -61,6 +61,8 @@ export interface View {
   legend: Partial<Record<LegendMark, string>>;
   /** The meaning of each action chip in the legend, by the chip's word ("Refuses", "Blocks for a day"). */
   chips: Record<string, string>;
+  /** The meaning of each environment's badge in the legend, by the environment (`preview`), where "A part of preview" does not fit. */
+  environments: Record<string, string>;
   /**
    * How a check is drawn: `cards` (the default), each a Check; `rows`, each check that says what it lets through a
    * Rule, a wide row, for a picture of the rules a check is made of.
@@ -214,8 +216,9 @@ export function parseView(source: string, file: string, defaults: ViewDefaults =
   const frame = dict(d.frame, `${file}: frame`, ["eyebrow", "title", "summary", "source", "width"]);
   if (frame.width !== undefined && frame.width !== "narrow") throw new SystemModelError(`${file}: frame.width: expected narrow, or nothing for the usual 1440 px`);
   const layout = d.layout === undefined ? {} : dict(d.layout, `${file}: layout`, ["direction", "columns", "below", "level"]);
-  const { chips: chipsRaw, ...legend } = d.legend === undefined ? {} : dict(d.legend, `${file}: legend`, [...LEGEND_MARKS, "chips"]);
+  const { chips: chipsRaw, environments: envsRaw, ...legend } = d.legend === undefined ? {} : dict(d.legend, `${file}: legend`, [...LEGEND_MARKS, "chips", "environments"]);
   const chips = chipsRaw === undefined ? {} : dict(chipsRaw, `${file}: legend.chips`, Object.keys(chipsRaw as object));
+  const environments = envsRaw === undefined ? {} : dict(envsRaw, `${file}: legend.environments`, [...ENVIRONMENTS]);
   const checks = d.checks ?? "cards";
   if (checks !== "cards" && checks !== "rows") throw new SystemModelError(`${file}: checks: expected cards or rows`);
   const titles = d.titles === undefined ? {} : dict(d.titles, `${file}: titles`, Object.keys(d.titles as object));
@@ -252,6 +255,7 @@ export function parseView(source: string, file: string, defaults: ViewDefaults =
     states: statesOf(d.states, `${file}: states`),
     legend: Object.fromEntries(Object.entries(legend).map(([k, v]) => [k, text(v, `${file}: legend.${k}`)])),
     chips: Object.fromEntries(Object.entries(chips).map(([k, v]) => [k, text(v, `${file}: legend.chips.${k}`)])),
+    environments: Object.fromEntries(Object.entries(environments).map(([k, v]) => [k, text(v, `${file}: legend.environments.${k}`)])),
     checks,
     layout: {
       direction,

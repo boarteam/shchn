@@ -108,14 +108,19 @@ export class Canvas {
     this.parts.push(`<path d="${d}" fill="none" stroke="${o.stroke}" stroke-width="${num(o.width)}" stroke-linejoin="round"${o.dash?.length ? ` stroke-dasharray="${o.dash.map(num).join(" ")}"` : ""}/>`);
   }
 
-  asset(name: string, x: number, y: number, size: number): void {
+  /** An icon or a logo as the library exports it; `tint` recolours an icon drawn in the neutral colour, as a badge's is in its text colour. */
+  asset(name: string, x: number, y: number, size: number, tint?: string): void {
     const a = this.o.assets[name];
     if (!a) return;
     const scale = size / a.w;
+    const svg = tint ? a.svg.replaceAll(ICON_INK, tint) : a.svg;
     // As Figma exports them: nothing is filled unless it says so
-    this.parts.push(`<g transform="translate(${num(x)} ${num(y)})${scale === 1 ? "" : ` scale(${num(scale)})`}" fill="none">${a.svg}</g>`);
+    this.parts.push(`<g transform="translate(${num(x)} ${num(y)})${scale === 1 ? "" : ` scale(${num(scale)})`}" fill="none">${svg}</g>`);
   }
 }
+
+/** The neutral colour the library's icons are drawn in, as they are exported. */
+const ICON_INK = "#334155";
 
 // ---------- the parts ----------
 
@@ -147,6 +152,7 @@ const ZONE_ICON: Record<string, string> = {
   Network: "Icon/Network",
   Internet: "Icon/Internet",
   Owner: "Icon/Owner",
+  Account: "Icon/Account",
   Site: "Icon/Site",
   Engine: "Icon/Engine",
   Edge: "Icon/Edge",
@@ -159,6 +165,7 @@ const ZONE_LINE: Record<string, { width: number; dash?: number[] }> = {
   Network: { width: 1.5, dash: [6, 4] },
   Internet: { width: 1.5, dash: [6, 4] },
   Owner: { width: 1 },
+  Account: { width: 1 },
   Site: { width: 1.5, dash: [2, 3] },
   Engine: { width: 1.5 },
   Edge: { width: 1 },
@@ -175,7 +182,16 @@ const OUTCOME: Record<string, { fill: ColorToken; stroke: ColorToken; text: Colo
   Refused: { fill: "outcome/refused/bg", stroke: "outcome/refused/border", text: "action/stop/fg", icon: "Icon/Refused" },
   Redirected: { fill: "outcome/redirected/bg", stroke: "outcome/redirected/border", text: "action/redirect/fg", icon: "Icon/Redirect" },
 };
-const HOST_BADGE_ICON: Record<string, string> = { Rehearsal: "Icon/Rehearsal", Temporary: "Icon/Temporary", Production: "Icon/Production", Development: "Icon/Development" };
+/** Each Environment badge's icon, by its Kind: a host's kind, and a part's environment. */
+export const BADGE_ICON: Record<string, string> = {
+  Rehearsal: "Icon/Rehearsal",
+  Temporary: "Icon/Temporary",
+  Production: "Icon/Person",
+  Development: "Icon/Development",
+  Preview: "Icon/Pencil",
+  Staging: "Icon/Proof",
+};
+const HOST_BADGE_ICON = BADGE_ICON;
 
 /** The icons a box's component shows, as the library draws it: its own, and its state's or its badge's. */
 export function iconsOf(b: SceneBox): { icon: string; label?: string; labelIcon?: string } {
@@ -309,6 +325,7 @@ function card(c: Canvas, b: SceneBox, r: Rect): void {
   }
   if (b.flags["Show badges"]) {
     x = r.x + 14;
+    if (b.env) x += envBadge(c, b.env, x, r.y + 32) + 4;
     for (const t of b.tags) x += tag(c, t, x, r.y + 32) + 4;
   }
   if (b.logo && b.flags["Show logo"]) c.asset(b.logo, r.x + r.w - 28, r.y + 8, 16);
@@ -317,9 +334,23 @@ function card(c: Canvas, b: SceneBox, r: Rect): void {
 const BADGE: Record<string, { icon: string; fill?: ColorToken; text: ColorToken; dashed: boolean }> = {
   Rehearsal: { icon: "Icon/Rehearsal", text: "env/outline", dashed: true },
   Temporary: { icon: "Icon/Temporary", text: "env/outline", dashed: true },
-  Production: { icon: "Icon/Production", fill: "env/production/bg", text: "env/production/fg", dashed: false },
+  Production: { icon: "Icon/Person", fill: "env/production/bg", text: "env/production/fg", dashed: false },
   Development: { icon: "Icon/Development", fill: "env/development/bg", text: "env/development/fg", dashed: false },
+  Preview: { icon: "Icon/Pencil", fill: "env/preview/bg", text: "env/preview/fg", dashed: false },
+  Staging: { icon: "Icon/Proof", fill: "env/staging/bg", text: "env/staging/fg", dashed: false },
 };
+
+const badgeWidth = (c: Canvas, kind: string): number => 8 + 12 + 4 + c.width(kind, TEXT.label) + 8;
+
+/** An Environment badge, 18 high: its icon and its kind in the badge's text colour. Returns its width. */
+function envBadge(c: Canvas, kind: string, x: number, y: number): number {
+  const badge = BADGE[kind] ?? (BADGE.Development as (typeof BADGE)[string]);
+  const w = badgeWidth(c, kind);
+  c.rect({ x, y, w, h: 18 }, { ...(badge.fill ? { fill: color(badge.fill) } : {}), ...(badge.dashed ? { stroke: color("env/outline"), strokeWidth: 1, dash: [3, 2] } : {}), radius: 9 });
+  c.asset(badge.icon, x + 8, y + 3, 12, color(badge.text));
+  c.text(kind, x + 24, y + 3, TEXT.label, color(badge.text));
+  return w;
+}
 
 // A container is drawn in two passes: its frame under the lines, and its name over them, on a plate
 // the colour of what is behind the name, so that a line crossing the name passes under it rather than
@@ -334,18 +365,15 @@ function host(c: Canvas, r: Rect): void {
 function hostName(c: Canvas, b: SceneBox, r: Rect): void {
   const name = b.text.Name ?? b.id;
   const kind = b.variant.Kind ?? "Development";
-  const badge = BADGE[kind] ?? (BADGE.Development as (typeof BADGE)[string]);
   const bx = r.x + 42 + c.width(name, TEXT.hostName) + 8;
-  const bw = 8 + 12 + 4 + c.width(kind, TEXT.label) + 8;
+  const bw = badgeWidth(c, kind);
   const detail = b.flags["Show detail"] && b.text.Detail ? b.text.Detail : "";
   const right = Math.max(bx + bw, detail ? r.x + 18 + c.width(detail, TEXT.detail) : 0);
   const bottom = detail ? r.y + 34 + TEXT.detail.lineHeight : r.y + 32;
   c.rect({ x: r.x + 18 - PLATE_X, y: r.y + 14 - PLATE_Y, w: right + PLATE_X - (r.x + 18 - PLATE_X), h: bottom + PLATE_Y - (r.y + 14 - PLATE_Y) }, { fill: color("infra/host/bg"), radius: 6 });
   c.asset("Icon/Host", r.x + 18, r.y + 15, 16);
   c.text(name, r.x + 42, r.y + 15, TEXT.hostName, color("text/primary"));
-  c.rect({ x: bx, y: r.y + 14, w: bw, h: 18 }, { ...(badge.fill ? { fill: color(badge.fill) } : {}), ...(badge.dashed ? { stroke: color("env/outline"), strokeWidth: 1, dash: [3, 2] } : {}), radius: 9 });
-  c.asset(badge.icon, bx + 8, r.y + 17, 12);
-  c.text(kind, bx + 24, r.y + 17, TEXT.label, color(badge.text));
+  envBadge(c, kind, bx, r.y + 14);
   if (detail) c.text(detail, r.x + 18, r.y + 34, TEXT.detail, color("text/secondary"));
   if (b.logo && b.flags["Show logo"]) c.asset(b.logo, r.x + r.w - 32, r.y + 12, 16);
 }
@@ -458,11 +486,11 @@ function strip(c: Canvas, p: PlanStrip, bars: number[], x: number, y: number): n
 }
 
 /** How high a legend row is: a chip's, a tag's or a line's. */
-const rowHeight = (r: LegendRow): number => (r.chip ? 4 + TEXT.chip.lineHeight : r.tag ? 18 : 16);
+const rowHeight = (r: LegendRow): number => (r.chip ? 4 + TEXT.chip.lineHeight : r.tag || r.env ? 18 : 16);
 
 /** The legend's sample column: 96, or its widest sample's width. */
 function sampleColumn(c: Canvas, rows: LegendRow[]): number {
-  return Math.max(LEGEND_SAMPLE, ...rows.map((r) => (r.chip ? chipWidth(c, r.chip) : r.tag ? tagWidth(c, r.tag.label) : 0)));
+  return Math.max(LEGEND_SAMPLE, ...rows.map((r) => (r.chip ? chipWidth(c, r.chip) : r.tag ? tagWidth(c, r.tag.label) : r.env ? badgeWidth(c, r.env) : 0)));
 }
 
 function legendSize(c: Canvas, rows: LegendRow[], heading: string): { w: number; h: number } {
@@ -487,6 +515,7 @@ function legend(c: Canvas, scene: SystemScene, x: number, y: number, width: numb
     const h = rowHeight(row);
     if (row.chip) chip(c, row.chip, x + 17, ry);
     else if (row.tag) tag(c, row.tag, x + 17, ry);
+    else if (row.env) envBadge(c, row.env, x + 17, ry);
     else if (row.edge) edge(c, { kind: row.edge, planned: row.planned ?? false, arrow: row.edge !== "Stands in for" }, [{ x: x + 17, y: ry + 8 }, { x: x + 17 + LEGEND_SAMPLE, y: ry + 8 }]);
     c.text(row.meaning, x + 17 + column + 8, ry + (h - 14) / 2, TEXT.small, color("text/secondary"));
     ry += h + 8;
@@ -551,7 +580,12 @@ export function sceneSvg(scene: SystemScene, placement: Placement, o: SvgOptions
   }
   for (const b of scene.boxes.filter((b) => !b.container)) {
     const r = placed(b.id);
-    if (r) card(c, b, r);
+    if (!r) continue;
+    // A host that holds nothing here is drawn by its header alone
+    if (b.component === "Host") {
+      host(c, r);
+      hostName(c, b, r);
+    } else card(c, b, r);
   }
   for (const e of scene.edges) {
     const label = placement.edges[e.id]?.label;
