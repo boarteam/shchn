@@ -411,6 +411,27 @@ describe("the layout", () => {
     expect(placed.notes.every((n) => /runs under/.test(n))).toBe(true);
   });
 
+  it("draws a planned line solid when the view leaves the states off", () => {
+    const { model, view } = shop();
+    const dashed = systemScene(model, view).edges.find((e) => e.from === "router" && e.to === "admin")!;
+    expect(dashed.planned).toBe(true);
+    const solid = systemScene(model, { ...view, states: "none" }).edges.find((e) => e.from === "router" && e.to === "admin")!;
+    expect(solid.planned).toBe(false);
+  });
+
+  it("puts a label its stretch is too short for beside the line, clear of the arrowhead", async () => {
+    const { model, view } = shop();
+    const scene = systemScene(model, view);
+    const m = measures(scene);
+    const edge = scene.edges.find((e) => e.from === "monitor" && e.to === "gateway")!;
+    edge.label = "Checks";
+    m.labels[edge.id] = { w: 60, h: 18 };
+    const placed = await layoutScene(scene, m);
+    const line = placed.edges[edge.id]!;
+    expect(line.points[0]!.x).toBe(line.points[1]!.x);
+    expect(line.label!.x).toBeGreaterThan(line.points[0]!.x);
+  });
+
   it("reports a line that runs under a box", async () => {
     // The migrations moved into a column of their own between the API's column and the database's, in the API's row.
     const { placed } = await laidOut((v) => ({

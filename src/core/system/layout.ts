@@ -476,7 +476,12 @@ function placeLabels(scene: SystemScene, m: Measures, p: Placement): void {
         if ((fits && !best.fits) || (fits === best.fits && len > best.len)) best = { a, b, len, fits };
       }
     }
-    route.label = { x: Math.round((best.a.x + best.b.x) / 2 - size.w / 2), y: Math.round((best.a.y + best.b.y) / 2 - size.h / 2) };
+    const middle = { x: (best.a.x + best.b.x) / 2, y: (best.a.y + best.b.y) / 2 };
+    // A label its stretch is too short for goes beside the line, not on it, so that it hides no arrowhead: right
+    // of a line that runs down, above one that runs across.
+    if (!best.fits && best.a.x === best.b.x) route.label = { x: Math.round(best.a.x + LABEL_SPACE / 2), y: Math.round(middle.y - size.h / 2) };
+    else if (!best.fits) route.label = { x: Math.round(middle.x - size.w / 2), y: Math.round(best.a.y - size.h - LABEL_SPACE / 2) };
+    else route.label = { x: Math.round(middle.x - size.w / 2), y: Math.round(middle.y - size.h / 2) };
   }
 }
 

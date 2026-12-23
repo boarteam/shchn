@@ -428,7 +428,9 @@ export function systemScene(model: SystemModel, view: View, plans: ReadonlyMap<s
   const edges = selection.relations.map((r: Relation): SceneEdge => {
     const key = relationKey(r.from, r.to);
     const state = stateOf(model, key);
-    const planned = state?.is === "planned";
+    // A view that leaves the states off (`states: none`, its header saying them all at once) draws its lines
+    // solid too: on a picture where everything is planned, a dash would say nothing.
+    const planned = view.states !== "none" && state?.is === "planned";
     if (r.kind === "stands-in-for") return { id: `${r.kind}:${key}`, from: r.from, to: r.to, kind: "Stands in for", planned, arrow: false, label: r.label ?? "Stands in for" };
     // A read flows from what is read to the one that reads it, where the arrow points
     if (r.kind === "reads") return { id: `${r.kind}:${key}`, from: r.to, to: r.from, kind: "Read", planned, arrow: true, ...(r.label ? { label: r.label } : {}) };
