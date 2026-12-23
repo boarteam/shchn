@@ -21,6 +21,12 @@ import { TOP } from "./view";
 //     the leading edge of the column of the box it hangs from, joined by a straight
 //     line down from that box's middle.
 //
+// A top-down flow (`direction: down`) is the same placement turned a quarter: its lists are rows, top to
+// bottom, laid out as columns on the boxes turned, and turned back.
+//
+// A channel between two columns is as wide as the widest label of a line that turns in it, and a label sits
+// on the longest stretch of its line it fits along.
+//
 // Edges are routed through the gaps between columns: from the side facing the box
 // called to the side facing back, turning in the channel next to the column called;
 // straight across when the two boxes share a row, straight down within a column.
@@ -88,6 +94,8 @@ export interface Placement {
 export const FRAME = { margin: 48, minWidth: 1440 };
 
 export const GAP = { column: 40, besideContainer: 80, box: 28, below: 40 };
+/** The room a line's label keeps on each side, in the channel it sits in and along its stretch. */
+export const LABEL_SPACE = 12;
 /** How much of a row two boxes must share for a line to run straight across. */
 const STRAIGHT = 20;
 
@@ -106,7 +114,14 @@ export function missingMeasures(scene: SystemScene, m: Measures): string[] {
 export async function layoutScene(scene: SystemScene, m: Measures): Promise<Placement> {
   const missing = missingMeasures(scene, m);
   if (missing.length > 0) throw new Error(`No measure for ${missing.join(", ")}: run the measure pass again`);
-  const placed = scene.layout.columns ? placeByColumns(scene, m) : { ...(await draftWithElk(scene, m)), columns: new Map<string, Column>() };
+  // A top-down flow is the same placement turned: its lists are rows, top to bottom, each left to right. It is laid
+  // out as columns on the boxes turned a quarter, and turned back.
+  const down = scene.layout.direction === "DOWN";
+  const placed = scene.layout.columns
+    ? down
+      ? { ...turned(placeByColumns(scene, turnedMeasures(m))), columns: new Map<string, Column>() }
+      : placeByColumns(scene, m)
+    : { ...(await draftWithElk(scene, m)), columns: new Map<string, Column>() };
   const { columns, ...placement } = placed;
   placeBelow(scene, m, placement, columns);
   placeLabels(scene, m, placement);
@@ -118,6 +133,28 @@ export async function layoutScene(scene: SystemScene, m: Measures): Promise<Plac
     placement.frame.plan = { width: strip, bars: barWidths(scene.plan.steps, strip) };
   }
   return placement;
+}
+
+// ---------- a top-down flow: the columns turned a quarter ----------
+
+const turnSize = (s: Size): Size => ({ w: s.h, h: s.w });
+function turnedMeasures(m: Measures): Measures {
+  const each = <T, U>(o: Record<string, T>, f: (v: T) => U): Record<string, U> => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, f(v)]));
+  return {
+    ...m,
+    boxes: each(m.boxes, turnSize),
+    labels: each(m.labels, turnSize),
+    containers: each(m.containers, (c) => ({ top: c.left, left: c.top, right: c.bottom, bottom: c.right, minWidth: c.minHeight, minHeight: c.minWidth })),
+  };
+}
+function turned(p: Placement): Placement {
+  return {
+    ...p,
+    width: p.height,
+    height: p.width,
+    boxes: Object.fromEntries(Object.entries(p.boxes).map(([id, r]) => [id, { x: r.y, y: r.x, w: r.h, h: r.w }])),
+    edges: Object.fromEntries(Object.entries(p.edges).map(([id, e]) => [id, { points: e.points.map((q) => ({ x: q.y, y: q.x })) }])),
+  };
 }
 
 // ---------- from the placement's columns ----------
@@ -165,6 +202,25 @@ function placeByColumns(scene: SystemScene, m: Measures): Placement & { columns:
     const gaps = cols.slice(1).map((_, i) =>
       holdsContainer[i] || holdsContainer[i + 1] ? Math.max(GAP.column, GAP.besideContainer - Math.max(wraps[i] ?? 0, wraps[i + 1] ?? 0)) : GAP.column,
     );
+    // A channel is as wide as the widest label of a line that turns in it, the channel next to the column called,
+    // so that the label sits in it clear of both columns.
+    const columnOf = new Map<string, number>();
+    cols.forEach((c, i) => c.ids.forEach((id) => columnOf.set(id, i)));
+    const indexOf = (id: string): number | undefined => {
+      for (let at: string | undefined = id; at; at = byId.get(at)?.parent) {
+        const i = columnOf.get(at);
+        if (i !== undefined) return i;
+      }
+      return undefined;
+    };
+    for (const e of scene.edges) {
+      const label = e.label ? m.labels[e.id] : undefined;
+      const from = indexOf(e.from);
+      const to = indexOf(e.to);
+      if (!label || from === undefined || to === undefined || from === to) continue;
+      const channel = from < to ? to - 1 : to;
+      gaps[channel] = Math.max(gaps[channel] ?? 0, label.w + 2 * LABEL_SPACE);
+    }
     const b = { cols, gaps, w: cols.reduce((sum, c) => sum + c.w, 0) + gaps.reduce((sum, g) => sum + g, 0), h: Math.max(0, ...cols.map((c) => c.h)) };
     blocks.set(container, b);
     return b;
@@ -411,11 +467,13 @@ function placeLabels(scene: SystemScene, m: Measures, p: Placement): void {
     const route = p.edges[e.id];
     const size = e.label ? m.labels[e.id] : undefined;
     if (!route || !size || route.points.length < 2) continue;
-    let best = { a: route.points[0] as Point, b: route.points[1] as Point, len: -1 };
+    // The longest stretch the label fits along, with room at both ends; the longest of all where none does.
+    let best = { a: route.points[0] as Point, b: route.points[1] as Point, len: -1, fits: false };
     for (let i = 1; i < route.points.length; i++) {
       for (const [a, b] of stretches(route.points[i - 1] as Point, route.points[i] as Point, containers)) {
         const len = Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
-        if (len > best.len) best = { a, b, len };
+        const fits = len >= (a.x === b.x ? size.h : size.w) + 2 * LABEL_SPACE;
+        if ((fits && !best.fits) || (fits === best.fits && len > best.len)) best = { a, b, len, fits };
       }
     }
     route.label = { x: Math.round((best.a.x + best.b.x) / 2 - size.w / 2), y: Math.round((best.a.y + best.b.y) / 2 - size.h / 2) };

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { backlogByKind, checkView } from "../src/core/system/check";
-import { GAP, type Measures, type Placement, layoutScene } from "../src/core/system/layout";
+import { GAP, LABEL_SPACE, type Measures, type Placement, layoutScene } from "../src/core/system/layout";
 import { type SystemModel, SystemModelError, loadModel, mergeFragments, parseFragment, stepOf } from "../src/core/system/model";
 import { checkPlacement } from "../src/core/system/placement";
 import { type SceneBox, type SystemScene, systemScene } from "../src/core/system/scene";
@@ -379,6 +379,36 @@ describe("the layout", () => {
     const later = await laidOut((v) => ({ ...v, layout: { ...v.layout, level: { router: "db" } } }));
     expect(later.placed.boxes.router!.y).not.toBe(placed.boxes.router!.y);
     expect(later.placed.notes.some((n) => /^router is not level with db/.test(n))).toBe(true);
+  });
+
+  it("widens a channel to hold the label of a line that turns in it, and puts the label there", async () => {
+    const { model, view } = shop();
+    const scene = systemScene(model, view);
+    const m = measures(scene);
+    const edge = scene.edges.find((e) => e.from === "router" && e.to === "web")!;
+    edge.label = "A long label";
+    m.labels[edge.id] = { w: 200, h: 18 };
+    const placed = await layoutScene(scene, m);
+    const router = placed.boxes.router!;
+    const web = placed.boxes.web!;
+    expect(web.x - (router.x + router.w)).toBeGreaterThanOrEqual(200 + 2 * LABEL_SPACE);
+    const label = placed.edges[edge.id]!.label!;
+    expect(label.x).toBeGreaterThanOrEqual(router.x + router.w);
+    expect(label.x + 200).toBeLessThanOrEqual(web.x);
+  });
+
+  it("lays a top-down flow out as the same placement turned: its lists are rows, top to bottom", async () => {
+    // The payments set below the flow join it as the last row: below names a right-hand flow's place.
+    const { placed } = await laidOut((v) => ({ ...v, layout: { direction: "down", columns: { ...v.layout.columns, picture: [["laptop"], ["payments"]] }, below: {} } }));
+    const at = (id: string) => placed.boxes[id]!;
+    expect(at("payments").y).toBeGreaterThanOrEqual(at("laptop").y + at("laptop").h);
+    // The gateway's list is the first row, the router's the next one down.
+    expect(at("router").y).toBeGreaterThanOrEqual(at("gateway").y + at("gateway").h);
+    // The monitor sits beside the gateway in its row, both lined up on the row's top.
+    expect(at("monitor").y).toBe(at("gateway").y);
+    expect(at("monitor").x).toBe(at("gateway").x + at("gateway").w + GAP.box);
+    // A placement made for a right-hand flow, turned, can send a line under a box: the layout says so.
+    expect(placed.notes.every((n) => /runs under/.test(n))).toBe(true);
   });
 
   it("reports a line that runs under a box", async () => {
