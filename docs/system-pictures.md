@@ -16,6 +16,7 @@ A project keeps its pictures beside its code, in `.shchn/`:
 ```
 .shchn/
   config.yaml          the design file and the library; the extractors' settings; what to capture; defaults
+  rules.md             the project's own rules for its pictures, read by the shchn skill after shchn's
   local.yaml           this machine's own, never committed: where other repositories are, settings kept private
   .gitignore           local.yaml
   model/               the system: fragments, merged by id
@@ -33,6 +34,8 @@ A project keeps its pictures beside its code, in `.shchn/`:
   measures/
     installation-1.json   the sizes Figma measured, kept by the measure pass: what the SVG is laid out from
 ```
+
+**`rules.md`** is what a session drawing the project's pictures follows beyond shchn's rules: who reads them, where they are drawn and shipped, the names that never go into shchn, and any rule of shchn's it replaces, named as "Instead of picture rule 13" or "Instead of step 2" of the [`shchn` skill](../skills/shchn/SKILL.md). A rule it does not name a replacement for adds to shchn's. The skill reads shchn's rules, the person's own and the project's at the start of every session that draws, and writes each rule a review states where it holds.
 
 **`local.yaml`** is this machine's and stays out of git: `sources:` names the repositories outside the project by a name the committed files use (`plans: /home/me/projects/handbook`), and its `extract:` is laid over `config.yaml`'s, key by key, for a setting that must not be committed, such as the path of a plan in a private repository.
 
