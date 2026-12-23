@@ -25,11 +25,19 @@ import { TOP } from "./view";
 // bottom, laid out as columns on the boxes turned, and turned back.
 //
 // A channel between two columns is as wide as the widest label of a line that turns in it, and a label sits
-// on the longest stretch of its line it fits along.
+// on the longest stretch of its line it fits along. A line that shares part of its way with another (lines into
+// one box, joining in a channel) carries its label on the first stretch of its own it fits along, counted from
+// the box it leaves, so that the label names one line.
 //
 // Edges are routed through the gaps between columns: from the side facing the box
 // called to the side facing back, turning in the channel next to the column called;
 // straight across when the two boxes share a row, straight down within a column.
+// Lines into one box that turn in one channel, one of them labelled, turn LEAD px before
+// that box's column, the channel widened to match, so that each keeps a run of its own across it.
+// A line between two boxes of one column, or between what two boxes of one column hold,
+// that cannot run straight down leaves from its trailing side and runs down a channel
+// beside the column, as wide as its label needs, back into the other's trailing side:
+// the way a narrow picture sends its lines to what sits under everything.
 // A line that would run under a box is reported.
 //
 // A view with no placement yet is laid out by ELK, as a first draft only.
@@ -98,6 +106,11 @@ export const GAP = { column: 40, besideContainer: 80, box: 28, below: 40 };
 export const LABEL_SPACE = 12;
 /** How much of a row two boxes must share for a line to run straight across. */
 const STRAIGHT = 20;
+/**
+ * How far before the box called the lines into it turn, when several of them, one labelled, share a channel: the
+ * rest of the channel is each line's own run, long enough for its label.
+ */
+export const LEAD = 32;
 
 /** Every size and inset the scene needs, or a message naming what is missing. */
 export function missingMeasures(scene: SystemScene, m: Measures): string[] {
@@ -167,7 +180,20 @@ interface Column {
   x2: number;
 }
 
+/** The width of the channel beside each column that a line runs down, by container and column. */
+type Sides = Map<string, number[]>;
+
+/**
+ * Placed once to learn which lines run down beside a column, and again with those channels as wide as their
+ * labels need. A channel only moves what is right of its column, so the second placing routes the same way.
+ */
 function placeByColumns(scene: SystemScene, m: Measures): Placement & { columns: Map<string, Column> } {
+  const first = placeOnce(scene, m, new Map());
+  if (first.sides.size === 0) return first.placement;
+  return placeOnce(scene, m, first.sides).placement;
+}
+
+function placeOnce(scene: SystemScene, m: Measures, sides: Sides): { placement: Placement & { columns: Map<string, Column> }; sides: Sides } {
   const byId = new Map(scene.boxes.map((b) => [b.id, b]));
   const below = new Set(Object.keys(scene.layout.below));
   const given = scene.layout.columns ?? {};
@@ -189,6 +215,8 @@ function placeByColumns(scene: SystemScene, m: Measures): Placement & { columns:
     h: number;
   }
   const sizes = new Map<string, Size>();
+  /** The lines into one box that share a channel with another, one of them labelled: they turn LEAD before it. */
+  const converging = new Set<string>();
   const blocks = new Map<string, Block>();
   const block = (container: string): Block => {
     const known = blocks.get(container);
@@ -213,14 +241,32 @@ function placeByColumns(scene: SystemScene, m: Measures): Placement & { columns:
       }
       return undefined;
     };
+    // Lines into one box that turn in one channel, one of them labelled, turn LEAD before its column: the channel
+    // holds the widest label on each line's own run, and the lead.
+    const into = new Map<string, { channel: number; lines: string[]; widest: number }>();
     for (const e of scene.edges) {
       const label = e.label ? m.labels[e.id] : undefined;
       const from = indexOf(e.from);
       const to = indexOf(e.to);
-      if (!label || from === undefined || to === undefined || from === to) continue;
+      if (from === undefined || to === undefined || from === to) continue;
       const channel = from < to ? to - 1 : to;
-      gaps[channel] = Math.max(gaps[channel] ?? 0, label.w + 2 * LABEL_SPACE);
+      if (label) gaps[channel] = Math.max(gaps[channel] ?? 0, label.w + 2 * LABEL_SPACE);
+      const key = `${e.to}\n${channel}`;
+      const group = into.get(key) ?? { channel, lines: [], widest: 0 };
+      group.lines.push(e.id);
+      group.widest = Math.max(group.widest, label?.w ?? 0);
+      into.set(key, group);
     }
+    for (const { channel, lines, widest } of into.values()) {
+      if (lines.length < 2 || widest === 0) continue;
+      gaps[channel] = Math.max(gaps[channel] ?? 0, widest + 2 * LABEL_SPACE + LEAD);
+      for (const id of lines) converging.add(id);
+    }
+    // A channel beside a column that a line runs down: after the last column it widens the block; before another,
+    // the gap holds it and the usual gap beyond it.
+    (sides.get(container) ?? []).forEach((w, i) => {
+      if (w) gaps[i] = Math.max(gaps[i] ?? 0, w + (i < cols.length - 1 ? GAP.column : 0));
+    });
     const b = { cols, gaps, w: cols.reduce((sum, c) => sum + c.w, 0) + gaps.reduce((sum, g) => sum + g, 0), h: Math.max(0, ...cols.map((c) => c.h)) };
     blocks.set(container, b);
     return b;
@@ -295,30 +341,86 @@ function placeByColumns(scene: SystemScene, m: Measures): Placement & { columns:
   place(TOP, 0, 0);
   const top = block(TOP);
   const placement = { width: top.w, height: top.h, boxes, edges: {} as Placement["edges"], notes, columns };
+  const wanted: Sides = new Map();
+  const ways = { columns, scene, byId, converging, sides };
   for (const e of scene.edges) {
     if (below.has(e.from) || below.has(e.to) || !boxes[e.from] || !boxes[e.to]) continue;
-    placement.edges[e.id] = { points: route(e, placement, columns, scene) };
+    const { points, beside } = route(e, placement, ways);
+    placement.edges[e.id] = { points };
+    if (!beside) continue;
+    // The channel beside a column holds the widest label of a line that runs down it, at both ends LABEL_SPACE.
+    const label = e.label ? m.labels[e.id] : undefined;
+    const widths = wanted.get(beside.container) ?? [];
+    widths[beside.index] = Math.max(widths[beside.index] ?? 0, label ? label.w + 2 * LABEL_SPACE : GAP.column);
+    wanted.set(beside.container, widths);
   }
-  return placement;
+  return { placement, sides: wanted };
 }
 
 const right = (r: Rect): number => r.x + r.w;
 const bottomOf = (r: Rect): number => r.y + r.h;
 const middleY = (r: Rect): number => Math.round(r.y + r.h / 2);
 
-/** Through the gaps between columns: across a shared row, down a shared column, else turning in a channel. */
-function route(e: SceneEdge, p: Placement, columns: Map<string, Column>, scene: SystemScene): Point[] {
+interface Ways {
+  columns: Map<string, Column>;
+  scene: SystemScene;
+  byId: Map<string, SceneBox>;
+  converging: Set<string>;
+  sides: Sides;
+}
+
+/**
+ * The column, of their nearest common container, that holds both ends of a line or what holds them; none when
+ * the two are in different columns there, or one holds the other.
+ */
+function sharedColumn(e: SceneEdge, ways: Ways): Column | undefined {
+  const chain = (id: string): string[] => {
+    const out: string[] = [];
+    for (let at: string | undefined = id; at; at = ways.byId.get(at)?.parent) out.push(at);
+    return out;
+  };
+  const ua = chain(e.from);
+  const ub = chain(e.to);
+  let i = ua.length - 1;
+  let j = ub.length - 1;
+  while (i >= 0 && j >= 0 && ua[i] === ub[j]) {
+    i--;
+    j--;
+  }
+  if (i < 0 || j < 0) return undefined;
+  const ca = ways.columns.get(ua[i] as string);
+  const cb = ways.columns.get(ub[j] as string);
+  return ca && cb && ca.container === cb.container && ca.index === cb.index ? ca : undefined;
+}
+
+/**
+ * Through the gaps between columns: across a shared row, down a shared column, else turning in a channel; down a
+ * channel beside a column when its two ends share one and cannot be joined straight.
+ */
+function route(e: SceneEdge, p: Placement, ways: Ways): { points: Point[]; beside?: Column } {
+  const { columns, scene } = ways;
   const a = p.boxes[e.from] as Rect;
   const b = p.boxes[e.to] as Rect;
   const ca = columns.get(e.from);
   const cb = columns.get(e.to);
   const sameColumn = ca && cb && ca.container === cb.container && ca.index === cb.index;
+  const shared = sharedColumn(e, ways);
+  // Down the channel beside the shared column: out of the trailing side, back into the other's trailing side.
+  const beside = (col: Column): { points: Point[]; beside: Column } => {
+    const x = col.x2 + (ways.sides.get(col.container)?.[col.index] ?? GAP.column);
+    const start = { x: right(a), y: middleY(a) };
+    const end = { x: right(b), y: middleY(b) };
+    return { points: [start, { x, y: start.y }, { x, y: end.y }, end], beside: col };
+  };
   const xFrom = Math.max(a.x, b.x);
   const xTo = Math.min(right(a), right(b));
   if (sameColumn || (xFrom < xTo && (bottomOf(a) <= b.y || bottomOf(b) <= a.y))) {
     const x = Math.round((xFrom + xTo) / 2);
-    return bottomOf(a) <= b.y ? [{ x, y: bottomOf(a) }, { x, y: b.y }] : [{ x, y: a.y }, { x, y: bottomOf(b) }];
+    const straight = bottomOf(a) <= b.y ? [{ x, y: bottomOf(a) }, { x, y: b.y }] : [{ x, y: a.y }, { x, y: bottomOf(b) }];
+    if (!shared || underBoxes(straight, p, [e.from, e.to], scene).length === 0) return { points: straight };
+    return beside(shared);
   }
+  if (shared) return beside(shared);
   const forward = b.x >= right(a);
   const yFrom = Math.max(a.y, b.y);
   const yTo = Math.min(bottomOf(a), bottomOf(b));
@@ -326,7 +428,7 @@ function route(e: SceneEdge, p: Placement, columns: Map<string, Column>, scene: 
   if (yTo - yFrom >= STRAIGHT) {
     const y = Math.round((yFrom + yTo) / 2);
     const straight = forward ? [{ x: right(a), y }, { x: b.x, y }] : [{ x: a.x, y }, { x: right(b), y }];
-    if (underBoxes(straight, p, [e.from, e.to], scene).length === 0) return straight;
+    if (underBoxes(straight, p, [e.from, e.to], scene).length === 0) return { points: straight };
   }
   const sibling = (c: Column | undefined, step: number): Column | undefined =>
     c ? [...columns.values()].find((x) => x.container === c.container && x.index === c.index + step) : undefined;
@@ -341,10 +443,13 @@ function route(e: SceneEdge, p: Placement, columns: Map<string, Column>, scene: 
     hi = Math.min(ca ? ca.x1 : a.x, sibling(cb, 1)?.x1 ?? Infinity);
     if (lo >= hi) hi = a.x;
   }
-  const x = Math.round((lo + hi) / 2);
+  // Lines that join on their way into one box turn just before it, each with a run of its own across the channel.
+  const middle = (lo + hi) / 2;
+  const turn = !ways.converging.has(e.id) ? middle : forward ? Math.max(middle, hi - LEAD) : Math.min(middle, lo + LEAD);
+  const x = Math.round(turn);
   const start = { x: forward ? right(a) : a.x, y: middleY(a) };
   const end = { x: forward ? b.x : right(b), y: middleY(b) };
-  return start.y === end.y ? [start, end] : [start, { x, y: start.y }, { x, y: end.y }, end];
+  return { points: start.y === end.y ? [start, end] : [start, { x, y: start.y }, { x, y: end.y }, end] };
 }
 
 // ---------- a first draft by ELK, for a view with no placement yet ----------
@@ -456,10 +561,11 @@ function placeBelow(scene: SystemScene, m: Measures, p: Placement, columns: Map<
   }
 }
 
-/** A label at the middle of its edge's longest straight run. */
 /**
- * A label goes at the middle of the longest stretch of its line, a stretch ending wherever the line crosses a
- * container's border: so it sits clear of a border, in the gap below a host rather than on its edge.
+ * A label goes at the middle of the longest stretch of its line it fits along, a stretch ending wherever the line
+ * crosses a container's border: so it sits clear of a border, in the gap below a host rather than on its edge. A
+ * line that shares part of its way with another carries it on the first stretch of its own it fits along, from
+ * the box it leaves: a label on a shared part could be either line's.
  */
 function placeLabels(scene: SystemScene, m: Measures, p: Placement): void {
   const containers = scene.boxes.filter((b) => b.container).map((b) => p.boxes[b.id]).filter((r): r is Rect => r !== undefined);
@@ -467,14 +573,23 @@ function placeLabels(scene: SystemScene, m: Measures, p: Placement): void {
     const route = p.edges[e.id];
     const size = e.label ? m.labels[e.id] : undefined;
     if (!route || !size || route.points.length < 2) continue;
+    const fits = (a: Point, b: Point): boolean => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) >= (a.x === b.x ? size.h : size.w) + 2 * LABEL_SPACE;
+    const all: Array<[Point, Point]> = [];
+    for (let i = 1; i < route.points.length; i++) all.push(...stretches(route.points[i - 1] as Point, route.points[i] as Point, containers));
+    const others = scene.edges.filter((o) => o.id !== e.id && p.edges[o.id]).map((o) => (p.edges[o.id] as { points: Point[] }).points);
+    const own = all.flatMap(([a, b]) => ownParts(a, b, others));
+    const sharesItsWay = own.reduce((sum, [a, b]) => sum + length(a, b), 0) < all.reduce((sum, [a, b]) => sum + length(a, b), 0);
+    const first = sharesItsWay ? own.find(([a, b]) => fits(a, b)) : undefined;
+    if (first) {
+      route.label = { x: Math.round((first[0].x + first[1].x) / 2 - size.w / 2), y: Math.round((first[0].y + first[1].y) / 2 - size.h / 2) };
+      continue;
+    }
     // The longest stretch the label fits along, with room at both ends; the longest of all where none does.
     let best = { a: route.points[0] as Point, b: route.points[1] as Point, len: -1, fits: false };
-    for (let i = 1; i < route.points.length; i++) {
-      for (const [a, b] of stretches(route.points[i - 1] as Point, route.points[i] as Point, containers)) {
-        const len = Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
-        const fits = len >= (a.x === b.x ? size.h : size.w) + 2 * LABEL_SPACE;
-        if ((fits && !best.fits) || (fits === best.fits && len > best.len)) best = { a, b, len, fits };
-      }
+    for (const [a, b] of all) {
+      const len = length(a, b);
+      const ok = fits(a, b);
+      if ((ok && !best.fits) || (ok === best.fits && len > best.len)) best = { a, b, len, fits: ok };
     }
     const middle = { x: (best.a.x + best.b.x) / 2, y: (best.a.y + best.b.y) / 2 };
     // A label its stretch is too short for goes beside the line, not on it, so that it hides no arrowhead: right
@@ -485,7 +600,42 @@ function placeLabels(scene: SystemScene, m: Measures, p: Placement): void {
   }
 }
 
-/** A straight segment cut where it crosses a container's border. */
+const length = (a: Point, b: Point): number => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+
+/** What of a straight stretch no other line runs along, in the stretch's own direction. */
+function ownParts(a: Point, b: Point, others: Point[][]): Array<[Point, Point]> {
+  const vertical = a.x === b.x;
+  const at = vertical ? a.x : a.y;
+  const along = (q: Point): number => (vertical ? q.y : q.x);
+  const point = (v: number): Point => (vertical ? { x: at, y: v } : { x: v, y: at });
+  const lo = Math.min(along(a), along(b));
+  const hi = Math.max(along(a), along(b));
+  // The other lines' runs on the same line as this stretch, clipped to it.
+  const taken: Array<[number, number]> = [];
+  for (const line of others) {
+    for (let i = 1; i < line.length; i++) {
+      const u = line[i - 1] as Point;
+      const v = line[i] as Point;
+      const same = vertical ? u.x === v.x && u.x === at : u.y === v.y && u.y === at;
+      if (!same) continue;
+      const s = Math.max(lo, Math.min(along(u), along(v)));
+      const t = Math.min(hi, Math.max(along(u), along(v)));
+      if (t > s) taken.push([s, t]);
+    }
+  }
+  taken.sort((x, y) => x[0] - y[0]);
+  const free: Array<[number, number]> = [];
+  let from = lo;
+  for (const [s, t] of taken) {
+    if (s > from) free.push([from, s]);
+    from = Math.max(from, t);
+  }
+  if (hi > from) free.push([from, hi]);
+  const parts = free.map(([s, t]): [Point, Point] => [point(s), point(t)]);
+  return along(a) <= along(b) ? parts : parts.reverse().map(([s, t]): [Point, Point] => [t, s]);
+}
+
+/** A straight segment cut where it crosses a container's border, in the segment's own direction. */
 function stretches(a: Point, b: Point, containers: Rect[]): Array<[Point, Point]> {
   const vertical = a.x === b.x;
   const lo = vertical ? Math.min(a.y, b.y) : Math.min(a.x, b.x);
@@ -497,10 +647,12 @@ function stretches(a: Point, b: Point, containers: Rect[]): Array<[Point, Point]
     for (const edge of vertical ? [r.y, bottomOf(r)] : [r.x, right(r)]) if (edge > lo && edge < hi) cuts.add(edge);
   }
   const at = [...cuts].sort((x, y) => x - y);
-  return at.slice(1).map((v, i) => {
+  const pieces = at.slice(1).map((v, i): [Point, Point] => {
     const u = at[i] as number;
     return vertical ? [{ x: a.x, y: u }, { x: a.x, y: v }] : [{ x: u, y: a.y }, { x: v, y: a.y }];
   });
+  const backwards = vertical ? a.y > b.y : a.x > b.x;
+  return backwards ? pieces.reverse().map(([u, v]): [Point, Point] => [v, u]) : pieces;
 }
 
 /** The boxes, containers aside, that a polyline runs under: through their inside, not along their edge. */

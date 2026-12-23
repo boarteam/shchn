@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { backlogByKind, checkView } from "../src/core/system/check";
-import { GAP, LABEL_SPACE, type Measures, type Placement, layoutScene } from "../src/core/system/layout";
+import { GAP, LABEL_SPACE, LEAD, type Measures, type Placement, layoutScene } from "../src/core/system/layout";
 import { type SystemModel, SystemModelError, loadModel, mergeFragments, parseFragment, stepOf } from "../src/core/system/model";
 import { checkPlacement } from "../src/core/system/placement";
 import { type SceneBox, type SystemScene, systemScene } from "../src/core/system/scene";
@@ -430,6 +430,69 @@ describe("the layout", () => {
     const line = placed.edges[edge.id]!;
     expect(line.points[0]!.x).toBe(line.points[1]!.x);
     expect(line.label!.x).toBeGreaterThan(line.points[0]!.x);
+  });
+
+  // A zone of two columns, the right one three boxes high, and one box outside it: the lines into that box tell
+  // how the layout routes lines that join, and lines that leave a column for what sits under it.
+  async function zoneAnd(columns: Record<string, string[][]>, lines: Array<[string, string, string?]>): Promise<{ scene: SystemScene; placed: Placement }> {
+    const box = (id: string, parent?: string, container = false): SceneBox => ({ id, parent, container, component: container ? "Zone" : "Service", variant: {}, text: {}, flags: {}, tags: [] });
+    const scene: SystemScene = {
+      name: "zone",
+      frame: { text: {}, flags: {} },
+      boxes: [box("zone", undefined, true), box("p", "zone"), box("q", "zone"), box("r", "zone"), box("s", "zone"), box("t")],
+      edges: lines.map(([from, to, label]) => ({ id: `calls:${from} -> ${to}`, from, to, kind: "Call", planned: false, arrow: true, label })),
+      legend: { heading: "Legend", rows: [] },
+      layout: { direction: "RIGHT", columns: { zone: [["p"], ["q", "r", "s"]], ...columns }, below: {} },
+      notes: [],
+    };
+    const m: Measures = { boxes: {}, containers: { zone: { top: 58, left: 18, right: 18, bottom: 18, minWidth: 300, minHeight: 76 } }, labels: {} };
+    for (const id of ["p", "q", "r", "s", "t"]) m.boxes[id] = { w: 160, h: 59 };
+    for (const e of scene.edges) if (e.label) m.labels[e.id] = { w: e.label.length * 10, h: 18 };
+    return { scene, placed: await layoutScene(scene, m) };
+  }
+  const middleOf = (r: { y: number; h: number }) => Math.round(r.y + r.h / 2);
+
+  it("turns lines that join on their way into one box just before it, each label on its own line's run", async () => {
+    // q above the box called and s below it: their lines join on the last stretch into it.
+    const { placed } = await zoneAnd({ picture: [["zone"], ["t"]] }, [["q", "t", "Reads"], ["s", "t", "Writes it all"]]);
+    const zone = placed.boxes.zone!;
+    const t = placed.boxes.t!;
+    // The channel holds the widest label, its room on both sides and the lead before the box called.
+    expect(t.x - (zone.x + zone.w)).toBeGreaterThanOrEqual(130 + 2 * LABEL_SPACE + LEAD);
+    for (const from of ["q", "s"]) {
+      const line = placed.edges[`calls:${from} -> t`]!;
+      expect(line.points[1]!.x, from).toBe(t.x - LEAD);
+      // Each label on the run its line alone takes, across the channel, not on the trunk the two share.
+      const label = line.label!;
+      expect(label.y + 9, from).toBe(middleOf(placed.boxes[from]!));
+      expect(label.x, from).toBeGreaterThanOrEqual(zone.x + zone.w);
+    }
+    expect(placed.notes).toEqual([]);
+  });
+
+  it("runs a line down a channel beside its column to a box under what holds it, where it cannot go straight", async () => {
+    const { placed } = await zoneAnd({ picture: [["zone", "t"]] }, [["q", "t", "Reads"], ["r", "t", "Writes it all"], ["p", "t"]]);
+    const zone = placed.boxes.zone!;
+    const t = placed.boxes.t!;
+    const channel = zone.x + zone.w + 130 + 2 * LABEL_SPACE;
+    // Out of the right side, down the channel beside the zone's column, back into the box's right side.
+    for (const from of ["q", "r"]) {
+      const a = placed.boxes[from]!;
+      const line = placed.edges[`calls:${from} -> t`]!;
+      expect(line.points, from).toEqual([
+        { x: a.x + a.w, y: middleOf(a) },
+        { x: channel, y: middleOf(a) },
+        { x: channel, y: middleOf(t) },
+        { x: t.x + t.w, y: middleOf(t) },
+      ]);
+      // The two share the channel below r: each label on its own run out of the zone.
+      expect(line.label!.y + 9, from).toBe(middleOf(a));
+      expect(line.label!.x, from).toBeGreaterThanOrEqual(zone.x + zone.w);
+    }
+    expect(placed.width).toBe(channel);
+    // What sits over the box goes straight down to it.
+    expect(placed.edges["calls:p -> t"]!.points).toHaveLength(2);
+    expect(placed.notes).toEqual([]);
   });
 
   it("reports a line that runs under a box", async () => {
