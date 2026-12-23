@@ -144,7 +144,8 @@ async function box(spec, parent) {
   let node = await instance(spec.component, { variant: spec.variant, text: spec.text, flags: spec.flags, logo: spec.logo });
   node.name = `${spec.component} ${spec.text.Name || spec.id}`;
   node = append(parent, node);
-  if (spec.container) {
+  if (spec.container || spec.component === 'Host' || spec.component === 'Zone') {
+    // A host or a zone that holds nothing on this picture is drawn empty, not with the library's example inside
     empty(slot(node, 'Content'));
   } else if (PARTS.has(spec.component)) {
     if (spec.chip) setChip(node, spec.chip);
