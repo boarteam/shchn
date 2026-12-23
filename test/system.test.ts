@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { backlogByKind, checkView } from "../src/core/system/check";
-import { GAP, LABEL_SPACE, LEAD, type Measures, type Placement, layoutScene } from "../src/core/system/layout";
+import { FRAME, GAP, LABEL_SPACE, LEAD, type Measures, type Placement, layoutScene } from "../src/core/system/layout";
 import { type SystemModel, SystemModelError, loadModel, mergeFragments, parseFragment, stepOf } from "../src/core/system/model";
 import { checkPlacement } from "../src/core/system/placement";
 import { type SceneBox, type SystemScene, systemScene } from "../src/core/system/scene";
@@ -493,6 +493,23 @@ describe("the layout", () => {
     // What sits over the box goes straight down to it.
     expect(placed.edges["calls:p -> t"]!.points).toHaveLength(2);
     expect(placed.notes).toEqual([]);
+  });
+
+  it("keeps a narrow frame as wide as its text, wider only for a picture that needs it", async () => {
+    const parsed = parseView("goal: g\nframe: { eyebrow: E, title: T, width: narrow }\nshow: [a]", "views/v.yaml");
+    expect(parsed.frame.width).toBe("narrow");
+    expect(error(() => parseView("goal: g\nframe: { eyebrow: E, title: T, width: wide }\nshow: [a]", "views/v.yaml"))).toMatch(/frame.width: expected narrow/);
+    const { scene, placed } = await zoneAnd({ picture: [["zone", "t"]] }, [["q", "t", "Reads"]]);
+    expect(placed.frame!.width).toBe(FRAME.minWidth);
+    const narrow = { ...scene, frame: { ...scene.frame, width: "narrow" as const } };
+    const m = await layoutScene(narrow, { boxes: Object.fromEntries(["p", "q", "r", "s", "t"].map((id) => [id, { w: 160, h: 59 }])), containers: { zone: { top: 58, left: 18, right: 18, bottom: 18, minWidth: 300, minHeight: 76 } }, labels: { "calls:q -> t": { w: 50, h: 18 } } });
+    expect(m.frame!.width).toBe(FRAME.narrowWidth);
+    // The Shop's picture is wider than the text: its frame holds it.
+    const { model, view } = shop();
+    const shopScene = systemScene(model, { ...view, frame: { ...view.frame, width: "narrow" } });
+    expect(shopScene.frame.width).toBe("narrow");
+    const wide = await layoutScene(shopScene, measures(shopScene));
+    expect(wide.frame!.width).toBe(Math.max(FRAME.narrowWidth, wide.width + 2 * FRAME.margin));
   });
 
   it("reports a line that runs under a box", async () => {

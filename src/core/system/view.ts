@@ -11,6 +11,7 @@ import { type Element, type Relation, RELATION_KINDS, type RelationKind, type Sy
 //     summary:
 //       - Everything here is rehearsed on a laptop.
 //     source: "Reports on: the installation plan, phase 1"
+//     width: narrow                 # as wide as its text, 1056 px, for a narrow screen; 1440 by default
 //   show: [laptop, payments]       # each element with everything it holds
 //   hide: [mailer]                 # left out, with everything it holds
 //   relations: [calls, starts, writes, stands-in-for]
@@ -35,7 +36,7 @@ import { type Element, type Relation, RELATION_KINDS, type RelationKind, type Sy
 export interface View {
   id: string;
   goal: string;
-  frame: { eyebrow: string; title: string; summary: string[]; source?: string };
+  frame: { eyebrow: string; title: string; summary: string[]; source?: string; width?: "narrow" };
   status?: string;
   /**
    * The moment the picture shows. A date alone: it follows HEAD, drawn from the sources as they are. With
@@ -210,7 +211,8 @@ export function parseView(source: string, file: string, defaults: ViewDefaults =
     throw new SystemModelError(`${file}: not valid YAML: ${error instanceof Error ? error.message : String(error)}`);
   }
   const d = dict(raw, file, ["id", "goal", "frame", "status", "as_of", "show", "hide", "relations", "titles", "logos", "images", "states", "checks", "legend", "layout", "drawn", "plan", "card"]);
-  const frame = dict(d.frame, `${file}: frame`, ["eyebrow", "title", "summary", "source"]);
+  const frame = dict(d.frame, `${file}: frame`, ["eyebrow", "title", "summary", "source", "width"]);
+  if (frame.width !== undefined && frame.width !== "narrow") throw new SystemModelError(`${file}: frame.width: expected narrow, or nothing for the usual 1440 px`);
   const layout = d.layout === undefined ? {} : dict(d.layout, `${file}: layout`, ["direction", "columns", "below", "level"]);
   const { chips: chipsRaw, ...legend } = d.legend === undefined ? {} : dict(d.legend, `${file}: legend`, [...LEGEND_MARKS, "chips"]);
   const chips = chipsRaw === undefined ? {} : dict(chipsRaw, `${file}: legend.chips`, Object.keys(chipsRaw as object));
@@ -237,6 +239,7 @@ export function parseView(source: string, file: string, defaults: ViewDefaults =
       title: text(frame.title, `${file}: frame.title`),
       summary,
       ...(frame.source === undefined ? {} : { source: text(frame.source, `${file}: frame.source`) }),
+      ...(frame.width === undefined ? {} : { width: "narrow" as const }),
     },
     ...(d.status === undefined ? {} : { status: text(d.status, `${file}: status`) }),
     ...(d.as_of === undefined ? {} : { asOf: asOfOf(d.as_of, `${file}: as_of`) }),

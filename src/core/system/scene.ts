@@ -104,7 +104,7 @@ export interface SystemScene {
   /** The picture's name on its page. */
   name: string;
   /** The Report frame's text properties. */
-  frame: { text: Record<string, string>; flags: Record<string, boolean> };
+  frame: { text: Record<string, string>; flags: Record<string, boolean>; width?: "narrow" };
   /** A container comes before what it holds. */
   boxes: SceneBox[];
   edges: SceneEdge[];
@@ -468,6 +468,7 @@ export function systemScene(model: SystemModel, view: View, plans: ReadonlyMap<s
     frame: {
       text: { Eyebrow: view.frame.eyebrow, Title: view.frame.title, Summary: summary, ...(view.frame.source ? { Source: view.frame.source } : {}) },
       flags: { "Show summary": summary.length > 0, "Show meta": false, "Show plan": plan !== undefined },
+      ...(view.frame.width ? { width: view.frame.width } : {}),
     },
     boxes,
     edges: drawnEdges,

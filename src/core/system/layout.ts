@@ -46,7 +46,8 @@ import { TOP } from "./view";
 // runtime builds. Every coordinate is in the picture's body, from its top-left corner.
 //
 // The Report frame is as wide as the picture and its margins, and never narrower than
-// FRAME.minWidth; a report's plan strip spans it, less the inset the measure pass
+// FRAME.minWidth, or FRAME.narrowWidth, its text column and margins, for a view whose frame
+// is narrow (`frame.width: narrow`); a report's plan strip spans it, less the inset the measure pass
 // found, and each bar's width is worked out here (plan.ts).
 
 export interface Size {
@@ -98,8 +99,8 @@ export interface Placement {
   frame?: { width: number; plan?: { width: number; bars: number[] } };
 }
 
-/** The Report frame's margin beside the picture, and its least width. */
-export const FRAME = { margin: 48, minWidth: 1440 };
+/** The Report frame's margin beside the picture, its least width, and its least width when narrow: its 960 px of text and margins. */
+export const FRAME = { margin: 48, minWidth: 1440, narrowWidth: 1056 };
 
 export const GAP = { column: 40, besideContainer: 80, box: 28, below: 40 };
 /** The room a line's label keeps on each side, in the channel it sits in and along its stretch. */
@@ -139,7 +140,7 @@ export async function layoutScene(scene: SystemScene, m: Measures): Promise<Plac
   placeBelow(scene, m, placement, columns);
   placeLabels(scene, m, placement);
   reportLinesUnderBoxes(scene, placement);
-  const width = Math.max(FRAME.minWidth, placement.width + 2 * FRAME.margin);
+  const width = Math.max(scene.frame.width === "narrow" ? FRAME.narrowWidth : FRAME.minWidth, placement.width + 2 * FRAME.margin);
   placement.frame = { width };
   if (scene.plan && m.frame) {
     const strip = width - m.frame.planInset;
