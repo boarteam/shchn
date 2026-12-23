@@ -1,7 +1,7 @@
 import type { Placement, Point, Rect } from "./layout";
 import type { PlanStrip } from "./plan";
 import type { ChipTone, LegendRow, SceneBox, SceneChip, SceneEdge, SceneTag, SystemScene } from "./scene";
-import { type ColorToken, TEXT, type TextMeasure, type TextStyle, color } from "./svgTheme";
+import { type ColorToken, TEXT, type TextMeasure, type TextStyle, color, tintIcon } from "./svgTheme";
 
 // A scene and its placement as one standalone SVG: the same picture the Figma runtime
 // builds from the library (tools/figma/systemRuntime.js), drawn by script with no Figma,
@@ -113,14 +113,11 @@ export class Canvas {
     const a = this.o.assets[name];
     if (!a) return;
     const scale = size / a.w;
-    const svg = tint ? a.svg.replaceAll(ICON_INK, tint) : a.svg;
+    const svg = tint ? tintIcon(a.svg, tint) : a.svg;
     // As Figma exports them: nothing is filled unless it says so
     this.parts.push(`<g transform="translate(${num(x)} ${num(y)})${scale === 1 ? "" : ` scale(${num(scale)})`}" fill="none">${svg}</g>`);
   }
 }
-
-/** The neutral colour the library's icons are drawn in, as they are exported. */
-const ICON_INK = "#334155";
 
 // ---------- the parts ----------
 

@@ -56,6 +56,11 @@ export const COLOR = {
 export type ColorToken = keyof typeof COLOR;
 export const color = (token: ColorToken): string => COLOR[token];
 
+/** The neutral colour every icon of the library is drawn in, as it is exported. */
+export const ICON_INK = COLOR["infra/fg"];
+/** An icon drawn in another colour: every stroke and fill in the neutral one takes `tint`, as a badge draws its icon in its text colour. */
+export const tintIcon = (svg: string, tint: string): string => svg.replaceAll(ICON_INK, tint);
+
 export type FontFamily = "Inter" | "JetBrains Mono";
 
 export interface TextStyle {

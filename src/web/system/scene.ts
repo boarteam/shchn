@@ -1,5 +1,5 @@
 import { barWidths, stripMinWidth } from "../../core/system/plan";
-import { COLOR, type ColorToken, TEXT, type TextStyle } from "../../core/system/svgTheme";
+import { COLOR, type ColorToken, TEXT, type TextStyle, tintIcon } from "../../core/system/svgTheme";
 import type { SceneJson } from "../../core/system/web";
 
 // A system picture drawn in the browser from its scene (`shchn.scene/1`, docs/system-pictures.md),
@@ -59,11 +59,12 @@ function rect(g: Element, r: { x: number; y: number; w: number; h: number }, o: 
   return node;
 }
 
-/** An icon or logo of the library, from the scene's assets: its markup parsed as SVG, with nothing in it that runs. */
-function asset(g: Element, scene: SceneJson, name: string | undefined, x: number, y: number, size: number): void {
+/** An icon or logo of the library, from the scene's assets: its markup parsed as SVG, with nothing in it that runs; `tint` recolours an icon, as a badge's is in its text colour. */
+function asset(g: Element, scene: SceneJson, name: string | undefined, x: number, y: number, size: number, tint?: string): void {
   const a = name ? scene.assets[name] : undefined;
   if (!a) return;
-  const doc = new DOMParser().parseFromString(`<svg xmlns="${SVG}">${a.svg}</svg>`, "image/svg+xml");
+  const markup = tint ? tintIcon(a.svg, tint) : a.svg;
+  const doc = new DOMParser().parseFromString(`<svg xmlns="${SVG}">${markup}</svg>`, "image/svg+xml");
   const holder = el("g", { transform: `translate(${x} ${y}) scale(${size / a.w})`, fill: "none" }, g);
   for (const bad of doc.querySelectorAll("script, foreignObject")) bad.remove();
   for (const node of doc.querySelectorAll("*")) for (const attr of [...node.attributes]) if (/^on/i.test(attr.name)) node.removeAttribute(attr.name);
@@ -100,7 +101,7 @@ function badge(g: Element, scene: SceneJson, kind: string, icon: string | undefi
   const b = BADGE[kind] ?? (BADGE.Development as (typeof BADGE)[string]);
   const w = badgeWidth(kind);
   rect(g, { x, y, w, h: 18 }, { ...(b.fill ? { fill: color(b.fill) } : {}), ...(b.dashed ? { stroke: color("env/outline"), dash: [3, 2] } : {}), radius: 9 });
-  asset(g, scene, icon, x + 8, y + 3, 12);
+  asset(g, scene, icon, x + 8, y + 3, 12, color(b.text));
   text(g, kind, x + 24, y + 3, TEXT.label, color(b.text));
   return w;
 }
@@ -199,8 +200,10 @@ function picture(scene: SceneJson, select: (id: string) => void): SVGSVGElement 
   }
   for (const b of scene.boxes.filter((x) => !x.container)) {
     const g = part(b.id);
-    card(g, scene, b);
-    outline(g, b, 8);
+    // A host that holds nothing here is drawn by its header alone
+    if (b.component === "Host") host(g, scene, b);
+    else card(g, scene, b);
+    outline(g, b, b.component === "Host" ? 12 : 8);
   }
   for (const e of scene.edges) if (e.label && e.labelAt) tag(svg, { label: e.label, step: "Proved" }, e.labelAt.x, e.labelAt.y);
   return svg;

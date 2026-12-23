@@ -10,8 +10,8 @@ import { checkPlacement } from "../src/core/system/placement";
 import { type SceneBox, type SystemScene, systemScene } from "../src/core/system/scene";
 import { type PlanData, barWidths, parsePlan, planStrip, stripMinWidth } from "../src/core/system/plan";
 import { cardOf, cardSvg } from "../src/core/system/card";
-import { FONTS, frameText, iconsOf, sceneSvg } from "../src/core/system/svg";
-import type { TextMeasure } from "../src/core/system/svgTheme";
+import { BADGE_ICON, FONTS, frameText, iconsOf, sceneSvg } from "../src/core/system/svg";
+import { type TextMeasure, tintIcon } from "../src/core/system/svgTheme";
 import { type View, parseView, selectView } from "../src/core/system/view";
 import type { SceneJson } from "../src/core/system/web";
 import { planFromMarkdown, planYaml, sizeOf } from "../tools/lib/extract/plan";
@@ -1282,5 +1282,15 @@ relations:
     expect(svg).toContain('data-asset="Icon/Account" stroke="#334155"');
     // The production host is drawn as a host, by its header: its name and its badge, not as a card
     expect(svg).toContain(">Production</text>");
+  });
+
+  it("draws every stroke of a badge's icon in the badge's colour: the library's icons hold no colour but the neutral one", () => {
+    const library = JSON.parse(readFileSync(new URL("../tools/figma/assets.json", import.meta.url), "utf8")) as { assets: Record<string, { svg: string }> };
+    for (const [kind, name] of Object.entries(BADGE_ICON)) {
+      const icon = library.assets[name];
+      expect(icon, `${kind}'s icon ${name}`).toBeDefined();
+      const colours = new Set(tintIcon((icon as { svg: string }).svg, "#ffffff").match(/#[0-9a-f]{3,8}\b|currentColor|rgb\(/gi));
+      expect([...colours], `${kind}'s icon ${name}`).toEqual(["#ffffff"]);
+    }
   });
 });
