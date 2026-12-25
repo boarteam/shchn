@@ -95,8 +95,9 @@ may show. The review corrects the rest.
 
 ## 4. The view
 
-- `frame`: an eyebrow naming the product, a title in plain words saying what the picture shows, a
-  summary of short points a reader outside the team follows, a source line that only says where
+- `frame`: an eyebrow naming the product, a title in plain words naming what the picture shows
+  (a phrase built on nouns, never a clause that opens with What, Where or How), a summary of
+  short points a reader outside the team follows, a source line that only says where
   the picture stands ("Proposed on <date>"). Picture rules 9 and 12: each thing said once, nothing
   the legend says, nothing obvious.
 - `show`/`hide`, `relations`, `states`, `titles`, the legend's meanings where the defaults do not
